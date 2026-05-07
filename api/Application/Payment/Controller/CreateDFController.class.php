@@ -332,27 +332,15 @@ class CreateDFController extends Controller
                 $this->showmessage("The merchant's currency error");
             }
         }
-        
-        // if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && $_SERVER['HTTP_X_FORWARDED_FOR']) {
-        //     $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        // } elseif (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-        //     $ip = $_SERVER['REMOTE_ADDR'];
-        // } else {
-        //     $ip = get_client_ip();
-        // }
-        
-        if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
+
+        if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && $_SERVER['HTTP_X_FORWARDED_FOR']) {
+            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
+        } elseif (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
             $ip = $_SERVER['REMOTE_ADDR'];
         } else {
             $ip = getRealIp();
         }
-        // $referer = getHttpReferer();//请求来源URL
 
-        // if ($this->merchants['df_domain'] != '') {
-        //     if (!checkDfDomain($referer, $this->merchants['df_domain'])) {
-        //         $this->showmessage('The request source domain name is inconsistent with the reported domain name');
-        //     }
-        // }
         if ($this->merchants['df_ip'] == '') {
             $this->showmessage('The submitted IP address has not been reported!');
         } elseif ($this->merchants['df_ip'] != '') {
