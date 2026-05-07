@@ -92,6 +92,17 @@ class H88PayPAKDFController extends PaymentController
         }
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
+        //验证IP白名单
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
+            try{
+                logApiAddNotify($orderid, 1, $re_data, $json_result);
+            }catch (\Exception $e) {
+                // var_dump($e);
+            }
+            return;
+        }
 
         $sign = $this->get_sign($re_data, $config['signkey']);
         if ($sign === $re_data["sign"]) {
@@ -103,7 +114,7 @@ class H88PayPAKDFController extends PaymentController
                 $this->changeStatus($Order['id'], 2, $data, $tableName);
                 // $this->handle($Order['id'], 2, $data, $tableName);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
-                $json_result = "OK";
+                $json_result = "success";
             } elseif ($re_data['state'] == "-2" || $re_data['state'] == "-3") {
                 //代付失败
                 $data = [
@@ -192,7 +203,6 @@ AAA;
             
         }
     }
-    
     //账户余额查询
     public function queryBalance2($config)
     {
@@ -211,7 +221,6 @@ AAA;
         }
         return $result_data;
     }
-    
     // public function PaymentVoucher($data, $config){
     //     if(isset($data['three_orderid'])){
     //         $post_data = [

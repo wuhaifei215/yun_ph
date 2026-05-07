@@ -102,6 +102,17 @@ class G7tPayDFController extends PaymentController
         }
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
+        //验证IP白名单
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
+            try{
+                logApiAddNotify($orderid, 1, $re_data, $json_result);
+            }catch (\Exception $e) {
+                // var_dump($e);
+            }
+            return;
+        }
 
         $sign = $this->get_sign($re_data, $config['signkey']);
         if ($sign === $re_data["sign"]) {
@@ -114,7 +125,7 @@ class G7tPayDFController extends PaymentController
                 // $this->handle($Order['id'], 2, $data, $tableName);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
             } elseif ($re_data['status'] == 2) {
-                if($query_re['status'] ===3){
+//                if($query_re['status'] ===3){
                     //代付失败
                     $data = [
                         'memo' => '代付失败',
@@ -122,9 +133,9 @@ class G7tPayDFController extends PaymentController
                     $this->changeStatus($Order['id'], 3, $data, $tableName);
                     // $this->handle($Order['id'], 3, $data, $tableName);
                     log_place_order($this->code . '_notifyurl', $orderid, "----代付失败");    //日志
-                }else{
-                    log_place_order($this->code . '_notifyurl', $orderid, "----失败订单。查询状态异常" . $query_re['status']);    //日志
-                }
+//                }else{
+//                    log_place_order($this->code . '_notifyurl', $orderid, "----失败订单。查询状态异常" . $query_re['status']);    //日志
+//                }
             }
             $json_result =  "success";
         } else {
@@ -232,7 +243,7 @@ AAA;
             }
         }
         $sign =strtolower(md5(rtrim($signPars,'&')));
-        log_place_order($this->code, $orderid . "----签名", rtrim($signPars,'&'));    //日志
+        log_place_order($this->code, "----签名", rtrim($signPars,'&'));    //日志
         return $sign; //最终的签名
 
     }

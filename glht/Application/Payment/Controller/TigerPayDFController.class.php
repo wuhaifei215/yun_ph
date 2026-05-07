@@ -21,7 +21,7 @@ class TigerPayDFController extends PaymentController
         } elseif ($data['type']=='Maya'){
             $type = 'maya';
         } else {
-            $return = ['status' => 3, 'msg' => '支付类型错误'];
+            $return = ['status' => 0, 'msg' => '支付类型错误'];
             return $return;
         }
         $post_data = array(
@@ -106,6 +106,18 @@ class TigerPayDFController extends PaymentController
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
         
+        //验证IP白名单
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
+            try{
+                logApiAddNotify($orderid, 1, $re_data, $json_result);
+            }catch (\Exception $e) {
+                // var_dump($e);
+            }
+            return;
+        }
+        
         $sign_data = [
             'orderId' => $re_data['orderId'],
             'orderStatus' => $re_data['orderStatus'],
@@ -124,7 +136,7 @@ class TigerPayDFController extends PaymentController
             } elseif ($re_data['orderStatus'] == 3 || $re_data['orderStatus'] == 4) {
                 //代付失败
                 $data = [
-                    'memo' => '代付失败-' . $re_data['orderStatusName'],
+                    'memo' => '代付失败-' . $re_data['reason'],
                 ];
                 $this->changeStatus($Order['id'], 3, $data, $tableName);
                 // $this->handle($Order['id'], 3, $data, $tableName);

@@ -100,6 +100,17 @@ class FiliPayDFGcashController extends PaymentController
         }
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
+        //验证IP白名单
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
+            try{
+                logApiAddNotify($orderid, 1, $re_data, $json_result);
+            }catch (\Exception $e) {
+                // var_dump($e);
+            }
+            return;
+        }
         
         $sign_arr = [
             'clientCode' => $re_data['clientCode'],
@@ -125,7 +136,7 @@ class FiliPayDFGcashController extends PaymentController
             } elseif ($re_data['status'] === "CANCEL") {
                 //代付失败
                 $data = [
-                    'memo' => '代付失败-' . $re_data['remark'],
+                    'memo' => '代付失败',
                 ];
                 $this->changeStatus($Order['id'], 3, $data, $tableName);
                 // $this->handle($Order['id'], 3, $data, $tableName);
@@ -187,29 +198,7 @@ AAA;
             $this->ajaxReturn(['status' => 1, 'msg' => '成功', 'data' => $html]);
         }
     }
-    
-    //账户余额查询
-    public function queryBalance2($config)
-    {
-        $post_data = array(
-                "clientCode" => $config['mch_id'], //商户号
-                "coinChain" =>"BANK",
-                "coinUnit" =>"PHP",
-                "requestTimestamp" => $this->getMillisecond(),
-            );
-        $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
-        log_place_order($this->code . '_queryBalance2', "提交", json_encode($post_data));    //日志
-        $returnContent = $this->http_get_json($config['serverreturn'], $post_data);
-        log_place_order($this->code . '_queryBalance2', "返回", $returnContent);    //日志
-        $returnContent = json_decode($returnContent,true);
-        $result = $returnContent['data'];
-        if($returnContent['code'] === 200){
-            $result_data['resultCode'] = "0";
-            $result_data['balance'] = $result['outBalance']['balance'];
-        }
-        return $result_data;
-    }
-    
+
     //代付订单查询
     public function PaymentQuery($data, $config)
     {

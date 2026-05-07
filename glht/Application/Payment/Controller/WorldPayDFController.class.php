@@ -96,6 +96,17 @@ class WorldPayDFController extends PaymentController
         }
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
+        //验证IP白名单
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
+            try{
+                logApiAddNotify($orderid, 1, $re_data, $json_result);
+            }catch (\Exception $e) {
+                // var_dump($e);
+            }
+            return;
+        }
 
         $sign = $this->get_sign($re_data, $config['signkey']);
         
@@ -277,8 +288,8 @@ AAA;
             $signStr .= $key . '=' . $value . '&';
         }
         $signStr .= 'sign=' . $sign_key;
-        // log_place_order($this->code, $orderid . "----签名", $signStr);    //日志
-        // log_place_order($this->code, $orderid . "----key", $sign_key);    //日志
+        log_place_order($this->code, $orderid . "----签名", $signStr);    //日志
+        log_place_order($this->code, $orderid . "----key", $sign_key);    //日志
         return md5($signStr);
     }
 }

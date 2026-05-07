@@ -166,14 +166,17 @@ class GcashHiPay222Controller extends PayController
             if (!$orderList) return;
             
             //验证IP白名单
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = getRealIp();
+            if ($this->verifyIpWhitelist($orderList['channel_id'], $orderid) !== true) {
+                log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp());    //日志
+                $json_result = "IP异常:" . $this->getClientIp();
+                try{
+                    logApiAddNotify($orderid, 0, $res_data, $json_result);
+                }catch (\Exception $e) {
+                    // var_dump($e);
+                }
+                return;
             }
-            $check_re = check_IP($orderList['channel_id'], $ip, $orderid);
-            if ($check_re !== true) return;
-    
+
             $sign = $this->get_sign($result, $orderList['key']);
             if ($sign == $result["sign"]) {
                 if($result['state'] === "2"){     //支付订单状态:0-订单生成,1-支付中,2-支付成功,3-支付失败,4-已撤销,5-已退款,6-订单关闭

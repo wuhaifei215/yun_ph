@@ -17,7 +17,7 @@ class MasterPayIndWakeDFController extends PaymentController
     public function PaymentExec($data, $config)
     {
         if(!in_array($data['type'],['IMPS', 'NEFT', 'RTGS', 'UPI'])){
-            $return = ['status' => 3, 'msg' => '支付类型错误'];
+            $return = ['status' => 0, 'msg' => '支付类型错误'];
             return $return;
         }
         $post_data = array(
@@ -101,15 +101,9 @@ class MasterPayIndWakeDFController extends PaymentController
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
         //验证IP白名单
-        if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-            $ip = $_SERVER['REMOTE_ADDR'];
-        } else {
-            $ip = getRealIp();
-        }
-        $check_re = checkNotifyurlIp($ip, $config['notifyip']);
-        if ($check_re !== true) {
-            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $ip.'==='.$config['notifyip']);    //日志
-            $json_result = "IP异常:" . $ip.'==='.$config['notifyip'];
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
             try{
                 logApiAddNotify($orderid, 1, $re_data, $json_result);
             }catch (\Exception $e) {
@@ -161,7 +155,7 @@ class MasterPayIndWakeDFController extends PaymentController
             log_place_order($this->code . '_queryBalance', "返回", $returnContent);    //日志
             $result = json_decode($returnContent,true);
             if($result['code'] === 200){
-                $withdrawAmount = $result['data']/100;  //代付余额
+                $withdrawAmount = $result['data'];  //代付余额
                 $html = <<<AAA
 <!-- CSS goes in the document HEAD or added to your external stylesheet -->
 <style type="text/css">
@@ -195,7 +189,7 @@ AAA;
         $result = json_decode($returnContent,true);
         if($result['code'] === 200){
             $result_data['resultCode'] = "0";
-            $result_data['balance'] = $result['data']/100;
+            $result_data['balance'] = $result['data'];
         }
         return $result_data;
     }

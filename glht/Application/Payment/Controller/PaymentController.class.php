@@ -25,10 +25,10 @@ class PaymentController extends Controller
     public function __construct(){
         parent::__construct();
         if(PHP_SAPI !== 'cli' && isset($_REQUEST['opt']) && $_REQUEST['opt'] == 'exec' && !session('admin_submit_df')) {
-            showError('没有权限');
+            showError('Permission denied');
         }
         if(PHP_SAPI !== 'cli' && ACTION_NAME == 'PaymentExec' && !session('admin_submit_df')) {
-            showError('没有权限');
+            showError('Permission denied');
         }
         
     }
@@ -41,7 +41,7 @@ class PaymentController extends Controller
             $where['id'] = $code;
         }
         $list = M('PayForAnother')->where($where)->find();
-        $list || showError('支付方式错误');
+        $list || showError('Wrong payment method');
 
 
 // 		//---------------------------子账号风控start------------------------------------
@@ -175,7 +175,7 @@ class PaymentController extends Controller
             $lists = $Wttklistmodel->table($tableName)->where($where)->find();
         }
         
-        $lists || showError('无该代付订单或订单当前状态不允许该操作！');
+        $lists || showError('There is no such payment order or the current order status does not allow this operation！');
         foreach($lists as $k => $v){
             $lists[$k]['additional'] = json_decode($v['additional'],true);
         }
@@ -187,10 +187,10 @@ class PaymentController extends Controller
     protected function checkMoney($uid,$money){
         $where = ['id' => $uid];
         $balance = M('Member')->where($where)->getField('balance');
-        $balance < $money && showError('支付金额错误');
+        $balance < $money && showError('Wrong payment amount');
     }
 
-    protected function changeStatus($id, $status = 1, $return,$table='Wttklist'){
+    public function changeStatus($id, $status = 1, $return,$table='Wttklist'){
         $redis = $this->redis_connect();
         if($redis->get('changestatus' . $status . $id)){
             return;
@@ -210,13 +210,13 @@ class PaymentController extends Controller
 			case 1:
 				//提交代付成功
 			   $data['status'] = 1;
-			   $data['memo']  = $return['memo']. date('Y-m-d H:i:s');
+			   $data['memo']  = '申请成功！ - '. $return['memo']. date('Y-m-d H:i:s');
 			   break;
 			case 2:
 				 //支付成功
 			   $data['status'] = 2;
 			   $data['cldatetime'] = date('Y-m-d H:i:s', time());
-			   $data['memo']  = '代付成功';
+			   $data['memo']  = '代付成功！';
 			   break;
 			case 3:
                     // log_place_order( 'DFadd_error', $withdraw['orderid'],  json_encode($withdraw, JSON_UNESCAPED_UNICODE));    //日志
@@ -283,7 +283,7 @@ class PaymentController extends Controller
                             $sxf_re = false;
                         }
                     }
-    				$message = isset($return['memo'])?$return['memo']:'代付失败';
+    				$message = isset($return['memo'])?$return['memo']:'代付失败！';
     				
     			    $data['status'] = 4;
     			    $data['cldatetime'] = date('Y-m-d H:i:s', time());
@@ -347,20 +347,20 @@ class PaymentController extends Controller
     //         case 1:
     //             //提交代付成功
     //             $data['status'] = 1;
-    //             $data['memo']  = '申请成功！ - '. $return['memo']. date('Y-m-d H:i:s').$memo;
+    //             $data['memo']  = '申请成功！ - '. $return['memo']. date('Y-m-d H:i:s').' - '.$memo;
     //             break;
     //         case 2:
     //             //支付成功
     //             //  if($Wttklist["status"] != 0 && $Wttklist["status"] != 1){return;}
     //             $data['status'] = 2;
     //             $data['cldatetime'] = date('Y-m-d H:i:s', time());
-    //             $data['memo']  = '代付成功！ - '. $return['memo']. date('Y-m-d H:i:s').$memo;
+    //             $data['memo']  = '代付成功！ - '. $return['memo']. date('Y-m-d H:i:s').' - '.$memo;
     //             break;
     //         case 3:
     //             // if($Wttklist["status"] != 0 && $Wttklist["status"] != 1){return;}
     //             //各种失败未返回 并退回金额
     //             $message = isset($return['memo'])?$return['memo']:'代付失败！';
-    //             $message = $message .' - '.date('Y-m-d H:i:s').$memo;
+    //             $message = $message .' - '.date('Y-m-d H:i:s').' - '.$memo;
     //             M()->startTrans();
 				// $Reject_re = Reject(['id' => $id, 'status' => '4','message'=> $message],$return);
 				// if($Reject_re ===false){
@@ -375,7 +375,7 @@ class PaymentController extends Controller
     //             //订单状态不改变
     //             $sta = $Wttklistmodel->table($tableName)->where(['id' => $id])->getField('status');
     //             $data['status'] = $sta;
-    //             $data['memo']  = '状态不改变！ - '. $return['memo']. date('Y-m-d H:i:s').$memo;
+    //             $data['memo']  = '状态不改变！ - '. $return['memo']. date('Y-m-d H:i:s').' - '.$memo;
     //     }
     //     if(in_array($status, [0,1,2])){
     //         $data = array_merge($data, $return);
@@ -395,6 +395,35 @@ class PaymentController extends Controller
         //密码验证
         $redis->auth(C('REDIS_PWD'));
         return $redis;
+    }
+
+    /**
+     * 获取客户端IP
+     * @return string
+     */
+    protected function getClientIp()
+    {
+        //验证IP白名单
+        if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && $_SERVER['HTTP_X_FORWARDED_FOR']) {
+            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
+        } elseif (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
+            $ip = $_SERVER['REMOTE_ADDR'];
+        } else {
+            $ip = getRealIp();
+        }
+        return $ip;
+    }
+
+    /**
+     * 验证代付回调IP白名单
+     * @param string $notifyIp IP白名单字符串（逗号分隔）
+     * @param string $orderid 订单号（用于日志记录）
+     * @return bool 验证通过返回true，否则返回false
+     */
+    protected function verifyNotifyIp($notifyIp, $orderid = '')
+    {
+        $ip = $this->getClientIp();
+        return checkNotifyurlIp($ip, $notifyIp);
     }
 
 }

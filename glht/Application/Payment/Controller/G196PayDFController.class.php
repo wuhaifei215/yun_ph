@@ -20,12 +20,15 @@ class G196PayDFController extends PaymentController
         if($data['type'] == 'Gcash'){
             $withdrawalType = 1;
             $type = $data['type'];
-        } elseif ($data['type'] == 'Maya' || $data['type'] == 'Bank'){
+        } elseif ($data['type'] == 'Maya'){
+            $withdrawalType = 2;
+            $type = 'paymaya';
+        } elseif ($data['type'] == 'Bank'){
             // $url = $config['exec_gateway'] . '/php/maya/api/v2/dfApi';
             $withdrawalType = 2;
             $type = $data['bankname'];
-            if (!$type || $type='') {
-                return ['status' => 3, 'msg' => '该银行不支持！'];
+            if (!$type || $type =='') {
+                return ['status' => 3, 'msg' => '该银行不支持！' . $data['bankname']];
             }
         } else {
             $return = ['status' => 3, 'msg' => '支付类型错误'];
@@ -104,6 +107,17 @@ class G196PayDFController extends PaymentController
         }
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
+        //验证IP白名单
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
+            try{
+                logApiAddNotify($orderid, 1, $re_data, $json_result);
+            }catch (\Exception $e) {
+                // var_dump($e);
+            }
+            return;
+        }
 
         $sign = $this->get_sign($re_data, $config['signkey']);
         if ($sign === $re_data["sign"]) {

@@ -56,14 +56,13 @@ class GcashHiPayController extends PayController
         );
         $native['sign'] = $this->get_sign($native, $return['signkey']);
         log_place_order($this->code, $return['orderid'] . "----提交", json_encode($native, JSON_UNESCAPED_UNICODE));    //日志
-        // log_place_order($this->code, $return['orderid'] . "----header", json_encode($head_arr, JSON_UNESCAPED_UNICODE));    //日志
         
         log_place_order($this->code, $return['orderid'] . "----提交地址", $return['gateway']);    //日志
                 
         // 记录初始执行时间
         $beginTime = microtime(TRUE);
         
-        $returnContent = $this->http_post_json($return['gateway'], $native, $head_arr);
+        $returnContent = $this->http_post_json($return['gateway'], $native);
         log_place_order($this->code, $return['orderid'] . "----返回", $returnContent);    //日志
         // print_r($returnContent);
         $ans = json_decode($returnContent, true);
@@ -140,14 +139,17 @@ class GcashHiPayController extends PayController
             if (!$orderList) return;
             
             //验证IP白名单
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = getRealIp();
+            if ($this->verifyIpWhitelist($orderList['channel_id'], $orderid) !== true) {
+                log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp());    //日志
+                $json_result = "IP异常:" . $this->getClientIp();
+                try{
+                    logApiAddNotify($orderid, 0, $res_data, $json_result);
+                }catch (\Exception $e) {
+                    // var_dump($e);
+                }
+                return;
             }
-            $check_re = check_IP($orderList['channel_id'], $ip, $orderid);
-            if ($check_re !== true) return;
-    
+
             $sign = $this->get_sign($result, $orderList['key']);
             if ($sign == $result["sign"]) {
                 if($result['state'] === "2"){     //支付订单状态:0-订单生成,1-支付中,2-支付成功,3-支付失败,4-已撤销,5-已退款,6-订单关闭

@@ -42,6 +42,7 @@ class CreateDFController extends Controller
         if ($this->memberid == 0) {
             $this->showmessage('mchid error');
         }
+        
     }
     
     public function index(){
@@ -55,8 +56,13 @@ class CreateDFController extends Controller
         if(!$type){
             $this->showmessage('type error');
         }else{
-            if($type !=='Gcash' && $type !=='Maya'){
+            if($type !=='Gcash' && $type !=='Maya' && $type !=='Bank'){
                 $this->showmessage('type error2');
+            }elseif($type ==='Bank'){
+                $bankname = I("request.bankname", '', 'string,strip_tags,htmlspecialchars');
+                if (!$bankname) {
+                    $this->showmessage('bankname error');
+                }
             }
         }
         
@@ -97,7 +103,7 @@ class CreateDFController extends Controller
         $this->doNext();
     }
     //越南代付接口
-    public function payoutINR(){
+    public function payoutVN(){
         $bankcode = I('request.bankcode', 0, 'intval');
         if ($bankcode !== 918) {
             $this->showmessage('bankcode error');
@@ -112,7 +118,7 @@ class CreateDFController extends Controller
             $this->showmessage('bankname error');
         }else{
             //越南系统银行
-            $check_bank = M('Systembank')->where(['bankname' => $bankname, 'currency'=> 'VND'])->count();
+            $check_bank = M('Systembank')->where(['bankcode' => $bankname, 'currency'=> 'VND'])->count();
             // //判断是否有该银行编码
             if($check_bank < 1 || is_null($check_bank)){
                 $this->showmessage('bankname error2');
@@ -156,7 +162,7 @@ class CreateDFController extends Controller
         // }
         
         $bankcode = I('request.bankcode', 0, 'intval');
-        if ($bankcode !== 912) {
+        if (!in_array($bankcode , [912,916,917])) {
             $this->showmessage('bankcode error');
         }
         $bankname = I("request.bankname", '', 'string,strip_tags,htmlspecialchars');
@@ -170,6 +176,33 @@ class CreateDFController extends Controller
             if(!in_array($bankname,$bank_arr)){
                 $this->showmessage('bankname error2');
             }
+        }
+        
+        $this->doNext();
+    }
+    //巴基斯坦代付接口
+    public function payoutBD(){
+        $this->channelIsOpen(); //判断通道是否开启
+        
+        $bankcode = I('request.bankcode', 0, 'intval');
+        if (!in_array($bankcode,[924 ,925, 926])) {
+            $this->showmessage('bankcode error');
+        }
+        $bankname = I("request.bankname", '', 'string,strip_tags,htmlspecialchars');
+        if (!$bankname) {
+            $this->showmessage('bankname error');
+        }else{
+            $bank_arr = [
+                "BKASH", "NAGAD"
+            ];
+            //判断是否有该银行编码
+            if(!in_array($bankname,$bank_arr)){
+                $this->showmessage('bankname error2');
+            }
+        }
+        $currency = I('request.currency', '', 'string,strip_tags,htmlspecialchars');
+        if (!$currency || $currency!= 'BDT') {
+            $this->showmessage("currency error");
         }
         
         $this->doNext();
@@ -190,6 +223,7 @@ class CreateDFController extends Controller
         $userPayForAnother = json_decode($userPayForAnother_redis,true);
         if(!$userPayForAnother_redis || empty($userPayForAnother)){
             $userPayForAnother = M('UserPayForAnother')->where(['pid' => $this->bankcode, 'userid' => $userid, 'status' => 1])->find();
+            // echo M('UserPayForAnother')->getLastSql();
             $this->redis->set('UserPayForAnother_'. $this->bankcode . '_' . $userid, json_encode($userPayForAnother, JSON_UNESCAPED_UNICODE));
             $this->redis->expire('UserPayForAnother_'. $this->bankcode . '_' . $userid, 60);
         }
@@ -199,23 +233,45 @@ class CreateDFController extends Controller
             $this->showmessage('This payment channel has been closed');
         }
         
-        //进入支付
-        if ($this->userPayForAnother['channel']) {
-            $info_redis = $this->redis->get('PayForAnother_'. $this->userPayForAnother['channel']);
-            $info = json_decode($info_redis,true);
-            if(!$info_redis || empty($info)){
-                $info = M('PayForAnother')->where(['id' => $this->userPayForAnother['channel'], 'status' => 1])->find();
-                $this->redis->set('PayForAnother_'. $this->userPayForAnother['channel'], json_encode($info, JSON_UNESCAPED_UNICODE));
-                $this->redis->expire('PayForAnother_'. $this->userPayForAnother['channel'] , 60);
+        $channels = explode(',', $userPayForAnother['channel']);
+        if(empty($channels) || $channels[0] == ''){
+            $this->showmessage("The payment channel is not configured. Please contact customer service.");
+        }
+        $money = I("request.money");
+        if($userPayForAnother['money'] > 0 && $money >= $userPayForAnother['money'] && $channels[1] != ''){
+            $channelId = $channels[1];
+        }else{
+            $channelId = $channels[0];
+        }
+        $this->userPayForAnother['channelId'] = $channelId;
+        $channelInfo=[];
+        foreach ($channels as $channelKey){
+            //进入支付
+            if ($channelKey!='' && $channelKey!='0') {
+                $info_redis = $this->redis->get('PayForAnother_'. $channelKey);
+                $info = json_decode($info_redis,true);
+                if(!$info_redis || empty($info)){
+                    $info = M('PayForAnother')->where(['id' => $channelKey, 'status' => 1])->find();
+                    $this->redis->set('PayForAnother_'. $channelKey, json_encode($info, JSON_UNESCAPED_UNICODE));
+                    $this->redis->expire('PayForAnother_'. $channelKey , 60);
+                }
             }
+            if($channelKey === $channelId){
+                $channelInfo = $info;
+            }
+        }
+        
+        if ($channelInfo && !empty($channelInfo)) {
             //是否存在通道文件
-            if (!is_file(APP_PATH . 'Payment/Controller/' . $info['code'] . 'Controller.class.php')) {
+            if (!is_file(APP_PATH . 'Payment/Controller/' . $channelInfo['code'] . 'Controller.class.php')) {
                 $this->showmessage('Payment channel does not exist', ['pay_bankcode' => $this->userPayForAnother['pid']]);
             }
-            $this->userPayForAnother['paytype'] = $info['paytype'];
+            $this->userPayForAnother['paytype'] = $channelInfo['paytype'];
         } else {
             $this->showmessage("Sorry......Server error");
         }
+        // var_dump($channelId);
+        
     }
 
     /**
@@ -233,20 +289,26 @@ class CreateDFController extends Controller
         if($this->redis->get($out_trade_no)){
             $this->showmessage('Duplicate order number');
         }
+        $sign = I('request.pay_md5sign', '', 'string,strip_tags,htmlspecialchars');
+        if (!$sign) {
+            $this->showmessage("pay_md5sign error");
+        }
+        
+        $user_id = $this->memberid - 10000;
         
         $postData = I('post.');
         $postData['get_time'] = microtime(TRUE);
         $redis = $this->redis_connect();
         $redis->set('userdfpost_' . $out_trade_no, json_encode($postData, JSON_UNESCAPED_UNICODE), 300);
-        
-        $sign = I('request.pay_md5sign', '', 'string,strip_tags,htmlspecialchars');
-        if (!$sign) {
-            $this->showmessage("pay_md5sign error");
-        }
 
-        
+        $postData = I('post.');
+        $postData['get_time'] = microtime(TRUE);
         $user_id = $this->memberid - 10000;
-//        PaymentLogs( 'DFpay_add_server', $this->memberid.':'.json_encode($_SERVER) );
+        // logApiAdd('商户代付提交YunPay', __METHOD__, $user_id, $out_trade_no, 2, $postData, getRealIp());
+    
+        if($user_id === 2 || $user_id === 25) {
+            PaymentLogs( 'DFpay_add_server', $this->memberid.':'.json_encode($_SERVER) );
+        }
         //用户信息
         $this->merchants = D('Member')->where(array('id' => $user_id))->find();
         if (empty($this->merchants)) {
@@ -258,20 +320,39 @@ class CreateDFController extends Controller
         if (!$this->merchants['df_api']) {
             $this->showmessage('The merchant has not enabled the payment function');
         }
-        if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && $_SERVER['HTTP_X_FORWARDED_FOR']) {
-            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } elseif (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-            $ip = $_SERVER['REMOTE_ADDR'];
-        } else {
-            $ip = get_client_ip();
-        }
-        $referer = getHttpReferer();//请求来源URL
-
-        if ($this->merchants['df_domain'] != '') {
-            if (!checkDfDomain($referer, $this->merchants['df_domain'])) {
-                $this->showmessage('The request source domain name is inconsistent with the reported domain name');
+        
+        if($this->merchants['country_id'] > 1){       //排除菲律宾
+            $currency = I('request.currency', '', 'string,strip_tags,htmlspecialchars');
+            if(!$currency){
+                $this->showmessage("currency error");
+            }
+            $check_country = D('Country')->where(['id' => $this->merchants['country_id'], 'currency' =>$currency])->find();
+            //用户国家信息
+            if(!$check_country){
+                $this->showmessage("The merchant's currency error");
             }
         }
+        
+        // if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && $_SERVER['HTTP_X_FORWARDED_FOR']) {
+        //     $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
+        // } elseif (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
+        //     $ip = $_SERVER['REMOTE_ADDR'];
+        // } else {
+        //     $ip = get_client_ip();
+        // }
+        
+        if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
+            $ip = $_SERVER['REMOTE_ADDR'];
+        } else {
+            $ip = getRealIp();
+        }
+        // $referer = getHttpReferer();//请求来源URL
+
+        // if ($this->merchants['df_domain'] != '') {
+        //     if (!checkDfDomain($referer, $this->merchants['df_domain'])) {
+        //         $this->showmessage('The request source domain name is inconsistent with the reported domain name');
+        //     }
+        // }
         if ($this->merchants['df_ip'] == '') {
             $this->showmessage('The submitted IP address has not been reported!');
         } elseif ($this->merchants['df_ip'] != '') {
@@ -302,9 +383,11 @@ class CreateDFController extends Controller
         
         $tkConfig = $Tikuanconfig->where(['userid' => $user_id, 'tkzt' => 1])->find();       //个人规则
         
-        $channel = M('pay_for_another')->alias('as A')->field('A.*')
-        ->join('LEFT JOIN `pay_user_pay_for_another` AS B ON A.id = B.channel')
-        ->where(['B.userid' => $user_id,'B.pid' => $this->bankcode])->find();
+        // $channel = M('pay_for_another')->alias('as A')->field('A.*')
+        // ->join('LEFT JOIN `pay_user_pay_for_another` AS B ON A.id = B.channel')
+        // ->where(['B.userid' => $user_id,'B.pid' => $this->bankcode])->find();
+        $channel = M('pay_for_another')->where(['id' => $this->userPayForAnother['channelId']])->find();
+        // var_dump($channel);
         
         $channelConfig = $Tikuanconfig->where(['channel'=> $channel['id'] , 'userid' => 1 , 'tkzt' => 1])->find();       //通道规则
         
@@ -344,8 +427,13 @@ class CreateDFController extends Controller
         }
 
         $accountname = I("request.accountname", '', 'string,strip_tags,htmlspecialchars');
-        if (!$accountname) {
+        if (!$accountname) { 
+            // if (!$accountname || !preg_match('/^[a-zA-Z0-9]+$/', $accountname)) {
             $this->showmessage('accountname error');
+        }else{
+            if(strpos($accountname, '#') !== false){
+                $this->showmessage('The accountname must not contain special characters');
+            }
         }
         $cardnumber = I("request.cardnumber", '', 'string,strip_tags,htmlspecialchars');
         if (!$cardnumber) {
@@ -448,9 +536,9 @@ class CreateDFController extends Controller
             //$cost = $channel['rate_type'] ? bcmul($data['money'], $channel['cost_rate'], 4) : $channel['cost_rate'];
             //计算成本
             if ($channel['rate_type'] == 1) { //按比例
-                $cost = round($data['money']*($channel['cost_rate']/100),4);
+                $cost = round($money*($channel['cost_rate']/100),4);
             } elseif($channel['rate_type'] == 2) { //按单笔加比例计算
-                $cost = $channel['dan_bi'] + bcdiv(bcmul($data['money'], $channel['cost_rate'], 4), 100, 4);
+                $cost = $channel['dan_bi'] + bcdiv(bcmul($money, $channel['cost_rate'], 4), 100, 4);
             } else { //按单笔
                 $cost =  $channel['dan_bi'];
             }
@@ -598,7 +686,7 @@ class CreateDFController extends Controller
                 if(isset($info['auto_tkmoney']) && $info['auto_tkmoney']!=0){
                     $auto_tkmoney = $info['auto_tkmoney'];
                 }else{
-                    $auto_tkmoney = 5000;
+                    $auto_tkmoney = 100000;
                 }
                 if($wttkData['money'] < $auto_tkmoney && $user_id!=3){
                     //塞进 代付队列，等待任务处理
@@ -637,6 +725,11 @@ class CreateDFController extends Controller
         //             }
                     
                 }else{
+                    try{
+                        logApiAddPayment('商户提交', __METHOD__, $wttkData['orderid'], $wttkData['out_trade_no'], '/', $postData, [], '0', '0', '1', '2');
+                    }catch (\Exception $e) {
+                        // var_dump($e);
+                    }
                     $message = '';
                     $message .= "\r\n代付风控提示\r\n\r\n";
                     $message .= "系统订单号：`" . $wttkData['orderid'] . "`\r\n";
@@ -663,7 +756,7 @@ class CreateDFController extends Controller
                     //     $result = R('Telegram/Api2/send', [$member_list['telegram_id'], $message, '', 'Markdown', $markup]);
                     //     return;
                     // }
-                    $result = R('Telegram/Api/send', [$member_list['telegram_id'], $message, '', 'Markdown', $markup]);
+                    $result = R('Telegram/ApiNew/send', [$member_list['telegram_id'], $message, '', 'Markdown', $markup]);
                     
                 }
             }else{
@@ -706,7 +799,7 @@ class CreateDFController extends Controller
         $year_code = array('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z');
         $i = intval(date('Y')) - 2010;
 
-        return $year_code[$i] . date('YmdHis') . substr(time(), -5) . str_pad(mt_rand(1, 99), 2, '0', STR_PAD_LEFT) . rand(1000,9999);
+        return $year_code[$i] . date('YmdHis') . substr(time(), -5) . str_pad(mt_rand(1, 99), 2, '0', STR_PAD_LEFT) . rand(1000,9999) . rand(1000,9999);
     }
 
     /**

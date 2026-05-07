@@ -23,7 +23,7 @@ class U88PayDFController extends PaymentController
             $pay_type = 'PHP_MAYA_S';
             $bank_code = 'MAYA';
         } else {
-            $return = ['status' => 3, 'msg' => '支付类型错误'];
+            $return = ['status' => 0, 'msg' => '支付类型错误'];
             return $return;
         }
         $post_data = array(
@@ -103,6 +103,17 @@ class U88PayDFController extends PaymentController
         }
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
+        //验证IP白名单
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
+            try{
+                logApiAddNotify($orderid, 1, $re_data, $json_result);
+            }catch (\Exception $e) {
+                // var_dump($e);
+            }
+            return;
+        }
 
         $sign = $this->get_sign($re_data, $config['signkey']);
         if ($sign === $re_data["sign"]) {
@@ -207,26 +218,6 @@ AAA;
             
         }
     }
-    
-    //账户余额查询
-    public function queryBalance2($config)
-    {
-        $post_data = array(
-                "merchant_id" => $config['mch_id'], //商户号
-                "country_id" => '5',
-            );
-        $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
-        log_place_order($this->code . '_queryBalance2', "提交", json_encode($post_data));    //日志
-        $returnContent = $this->http_post_json($config['serverreturn'], $post_data);
-        log_place_order($this->code . '_queryBalance2', "返回", $returnContent);    //日志
-        $result = json_decode($returnContent, true);
-        if($result['code'] === 200){
-            $result_data['resultCode'] = "0";
-            $result_data['balance'] = $result['data']['total_balance'];
-        }
-        return $result_data;
-    }
-    
     public function PaymentVoucher($data, $config){
         if(isset($data['three_orderid'])){
             $post_data = [

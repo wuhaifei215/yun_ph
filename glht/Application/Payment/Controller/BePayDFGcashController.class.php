@@ -21,7 +21,7 @@ class BePayDFGcashController extends PaymentController
         } elseif ($data['type'] == 'Maya'){
             $type = '161439';
         } else {
-            $return = ['status' => 3, 'msg' => '支付类型错误'];
+            $return = ['status' => 0, 'msg' => '支付类型错误'];
             return $return;
         }
         $accountNo = [
@@ -32,7 +32,7 @@ class BePayDFGcashController extends PaymentController
             "mchNo" => $config['mch_id'], //商户号
             "appId" => $config['appid'], //应用ID
             "mchOrderNo" => $data['orderid'], //订单号
-            "entryType" =>"PHP_TRANSFER_BANK2",
+            "entryType" =>"PHP_TRANSFER_GCASH",
             "amount" =>sprintf('%.2f', $data['money']),  //提现金额
             "currency" =>"php",
             "accountNo" => $data['banknumber'],    //账号
@@ -97,6 +97,8 @@ class BePayDFGcashController extends PaymentController
 
     public function notifyurl()
     {
+        
+        unset($_REQUEST['think_language']);
         unset($_REQUEST['PHPSESSID']);
         $re_data = $_REQUEST;
         //获取报文信息
@@ -118,15 +120,9 @@ class BePayDFGcashController extends PaymentController
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
         //验证IP白名单
-        if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-            $ip = $_SERVER['REMOTE_ADDR'];
-        } else {
-            $ip = getRealIp();
-        }
-        $check_re = checkNotifyurlIp($ip, $config['notifyip']);
-        if ($check_re !== true) {
-            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $ip.'==='.$config['notifyip']);    //日志
-            $json_result = "IP异常:" . $ip.'==='.$config['notifyip'];
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
             try{
                 logApiAddNotify($orderid, 1, $re_data, $json_result);
             }catch (\Exception $e) {

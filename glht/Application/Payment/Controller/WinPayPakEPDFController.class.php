@@ -16,10 +16,10 @@ class WinPayPakEPDFController extends PaymentController
     //代付提交
     public function PaymentExec($data, $config)
     {
-        if($data['bankname']!='EASYPAISA'){
-            $return = ['status' => 3, 'msg' => '类型错误'];
-            return $return;
-        }
+        // if($data['bankname']!='EASYPAISA'){
+        //     $return = ['status' => 0, 'msg' => '类型错误'];
+        //     return $return;
+        // }
         $post_data = array(
             "amount" => intval($data['money'] * 100),  //提现金额（单位分）
             "appId" => $config['appid'], //appId
@@ -29,7 +29,7 @@ class WinPayPakEPDFController extends PaymentController
             'currencyCode' =>'PKR',
             "merchantOrderId" => $data['orderid'], //订单号
             "custId" => $config['mch_id'], //商户号
-            "remark" => $data['extends']?$data['extends']:'remark',
+            "remark" => 'remark',
             "email" => '123456789@gmail.com',
             "phone" => '12345678901',
             "type" => "wallet",
@@ -121,6 +121,17 @@ class WinPayPakEPDFController extends PaymentController
         }
         
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
+        //验证IP白名单
+        if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
+            log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp().'==='.$config['notifyip']);    //日志
+            $json_result = "IP异常:" . $this->getClientIp().'==='.$config['notifyip'];
+            try{
+                logApiAddNotify($orderid, 1, $re_data, $json_result);
+            }catch (\Exception $e) {
+                // var_dump($e);
+            }
+            return;
+        }
 
         $sign = $this->get_sign($re_data, $config['signkey']);
         if ($sign === $re_data["sign"]) {
