@@ -23,7 +23,7 @@ if(in_array($_POST['bankcode'],['913','914','915'])){
     $_POST['currency'] = 'BDT';
     $tjurl = "https://papi.yunpay.me/Payment_CreateDF_payoutBD.html";   //提交地址
 }else{
-    $tjurl = "https://papi.yunpay.me/Payment_CreateDF2_payoutPHP.html";   //提交地址
+    $tjurl = "https://papi.yunpay.me/Payment_CreateDF_payoutPHP.html";   //提交地址
 }
 
 ksort($_POST);
