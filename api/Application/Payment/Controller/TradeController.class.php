@@ -78,7 +78,7 @@ class TradeController extends CreateDFController
             
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
-                'PostData' => $requestarray,
+                'PostData' => $_POST,
                 'Field concatenation order' => substr($md5str, 0, strlen($md5str) - 1),
                 // 'sign' => $sign,
             ];
@@ -183,12 +183,7 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
             $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
@@ -275,12 +270,7 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
             $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
@@ -368,12 +358,7 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
             $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
@@ -460,12 +445,7 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
             $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
@@ -552,12 +532,7 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
             $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
@@ -644,12 +619,7 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
             $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
@@ -733,12 +703,7 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
                 $this->showmessage('The IP address is inconsistent with the reported IP');
             }
             // $hostname = getHost($referer);//请求来源域名

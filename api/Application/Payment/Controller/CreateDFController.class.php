@@ -333,17 +333,10 @@ class CreateDFController extends Controller
             }
         }
 
-        if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && $_SERVER['HTTP_X_FORWARDED_FOR']) {
-            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } elseif (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-            $ip = $_SERVER['REMOTE_ADDR'];
-        } else {
-            $ip = getRealIp();
-        }
-
         if ($this->merchants['df_ip'] == '') {
             $this->showmessage('The submitted IP address has not been reported!');
         } elseif ($this->merchants['df_ip'] != '') {
+            $ip = $this->getClientIp();
             if (!checkDfIp($ip, $this->merchants['df_ip'])) {
                 
                 PaymentLogs( 'DFpay_add_server', $user_id.'::'.$ip.'=='. $this->merchants['df_ip']);
@@ -965,7 +958,23 @@ class CreateDFController extends Controller
         }
         return;
 	}
-    
+
+    /**
+     * 获取客户端IP
+     * @return string
+     */
+    protected function getClientIp()
+    {
+        //验证IP白名单
+        if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && $_SERVER['HTTP_X_FORWARDED_FOR']) {
+            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
+        } elseif (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
+            $ip = $_SERVER['REMOTE_ADDR'];
+        } else {
+            $ip = getRealIp();
+        }
+        return $ip;
+    }
 
     protected function redis_connect(){
         //创建一个redis对象
