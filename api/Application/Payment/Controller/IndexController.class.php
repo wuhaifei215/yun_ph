@@ -28,10 +28,10 @@ class IndexController extends PaymentController{
         $post_data = verifyData($this->verify_data_);
         //获取要操作的订单id
         $post_data['id'] = explode(',', rtrim($post_data['id'], ',') );
-		
+
         //根据操作查询不同状态的订单
         if ($post_data['opt'] == 'exec') {
-            $status = 0;
+            $status = '0';
         } else {
             $status = ['in', '1, 4'];
         }
@@ -48,16 +48,17 @@ class IndexController extends PaymentController{
             }
         }
         // $wttk_lists = $this->selectOrder($where);
-		
-		$post_data['code'] = $post_data['opt'] == 'exec'?$post_data['code']:$wttk_lists[0]['df_id'];
-		//获取要代付的通道信息
+
+        $post_data['code'] = $post_data['opt'] == 'exec'?$post_data['code']:$wttk_lists[0]['df_id'];
+        //获取要代付的通道信息
         $pfa_list = $this->findPaymentType($post_data['code']);
-		
+
         //检查代付金额与用户金额是否相同
         //$this->checkMoney($wttk_lists['userid'] , $wttk_lists['money']);
-		
+
         //判断代付通道的文件是否存在
         $code = $pfa_list['code'];
+        // echo $code;die;
         $code || showError('代付渠道不存在！');
         $file = APP_PATH . 'Payment/Controller/' . $code . 'Controller.class.php';
         is_file($file) || showError('代付渠道不存在！');
@@ -65,8 +66,8 @@ class IndexController extends PaymentController{
         $opt = ucfirst( $post_data['opt']);
         //解锁锁定时间超过5分钟的代付（提交失败导致不解锁的）
         $expire_time = time()-300;
-        
-        $Wttklistmodel->table($tableName)->where('`df_lock`=1 AND `status`=0 AND `lock_time`>0 AND `lock_time`<'.$expire_time)->setField('df_lock', 0);
+
+        $Wttklistmodel->table($tableName)->where('`df_lock`=1 AND `status`="0" AND `lock_time`>0 AND `lock_time`<'.$expire_time)->setField('df_lock', 0);
         if( count($wttk_lists)<= 15){
             $fp = fopen($file, "r");
             foreach($wttk_lists as $k => $v){
@@ -101,7 +102,7 @@ class IndexController extends PaymentController{
                                 'cost' => $cost,
                                 'rate_type' => $pfa_list['rate_type'],
                             ];
-                            $this->handle($v['id'], $result['status'], $data, $tableName);
+                            $this->changeStatus($v['id'], $result['status'], $data, $tableName);
                         } else {
                             Log::record("ID：".$v['id']."返回值异常：".$result, Log::INFO);
                         }
@@ -133,7 +134,7 @@ class IndexController extends PaymentController{
 
     //定时任务-查询上游代付订单
     public function evenQuery(){
-        $where = ['status'=>1];
+        $where = ['status'=>'1'];
         $tableName ='';
         $Wttklistmodel = D('Wttklist');
         $tables = $Wttklistmodel->getTables();
@@ -158,7 +159,7 @@ class IndexController extends PaymentController{
                         'code'      => $pfa_list['code'],
                         'df_name'   => $pfa_list['title'],
                     ];
-                    $this->handle($v['id'], $result['status'], $data, $tableName);
+                    $this->changeStatus($v['id'], $result['status'], $data, $tableName);
                 }
             }
             sleep(3);
@@ -176,7 +177,7 @@ class IndexController extends PaymentController{
             showError('请选择订单！');
         }
         $where['id'] = ['in', $id];
-        
+
         $tableName ='';
         $Wttklistmodel = D('Wttklist');
         $tables = $Wttklistmodel->getTables();
@@ -190,7 +191,7 @@ class IndexController extends PaymentController{
         // $wttk_lists = M('Wttklist')->where($where)->select();
         $success = 0;
         foreach($wttk_lists as $k => $v){
-            if($v['status'] != 1 && $v['status'] != 4) {
+            if($v['status'] != '1' && $v['status'] != '4') {
                 continue;
             }
             $file = APP_PATH . 'Payment/Controller/' . $v['code'] . 'Controller.class.php';
@@ -214,7 +215,7 @@ class IndexController extends PaymentController{
                             'code'      => $pfa_list['code'],
                             'df_name'   => $pfa_list['title'],
                         ];
-                        $this->handle($v['id'], $result['status'], $data, $tableName);
+                        $this->changeStatus($v['id'], $result['status'], $data, $tableName);
                     }
                 }
             } else {
@@ -227,10 +228,10 @@ class IndexController extends PaymentController{
             showSuccess('查询成功,请在页面刷新后查看订单状态！');
         }
     }
-    
+
     //凭证查询
     public function voucher(){
-        //https://papi.yunpay.me/Payment_Index_voucher.html?casOrdNo=O2024122605472902849628399
+        //https://open.yunpay.me/Payment_Index_voucher.html?casOrdNo=O2024122605472902849628399
         $orderid = I('request.casOrdNo', '', 'string');
         if (!$orderid) {
             $this->showmessage("缺少参数");
@@ -242,18 +243,18 @@ class IndexController extends PaymentController{
         if(!$info['three_orderid']){
             echo '请联系客服获取!';
             return;
-        } 
+        }
         if($info['status'] == 2 || $info['status'] == 3){
             $where['id'] = $info['df_id'];
             $pfa_list = M('PayForAnother')->where($where)->find();
-            
+
             $voucherrData = R('Payment/'.$pfa_list['code'].'/PaymentVoucher', [$info, $pfa_list]);
             if($voucherrData === false){
                 echo '请联系客服获取!';
                 return;
-            } 
+            }
             $this->assign('list', $voucherrData['data']);
-		    $this->display("Public/form");
+            $this->display("Public/form");
         }
     }
 }
