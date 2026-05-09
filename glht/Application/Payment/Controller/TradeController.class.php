@@ -13,7 +13,7 @@ class TradeController extends CreateDFController
     {
         parent::__construct();
     }
-    
+
     //代付查询
     public function query()
     {
@@ -45,13 +45,8 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = getRealIp();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
+                $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -75,10 +70,10 @@ class TradeController extends CreateDFController
                 }
             }
             // $sign = strtoupper(md5($md5str . "key=" . $this->merchants['apikey']));
-            
+
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
-                'PostData' => $requestarray,
+                'PostData' => $_POST,
                 'Field concatenation order' => substr($md5str, 0, strlen($md5str) - 1),
                 // 'sign' => $sign,
             ];
@@ -102,7 +97,7 @@ class TradeController extends CreateDFController
             try {
                 $order = $Wttklist->table($Wttklist->getRealTableName($t_date))->where($where)->find();
             } catch (\Exception $e) {
-                
+
             }
         }
         // echo $Wttklist->table($Wttklist->getRealTableName($datetime))->getLastSql();
@@ -170,12 +165,12 @@ class TradeController extends CreateDFController
         if (!$this->merchants['df_api']) {
             $this->showmessage('The merchant has not enabled the payment function');
         }
-        
+
         //用户国家信息
         if($this->merchants['country_id']!=1){
             $this->showmessage("The merchant's country is incorrect!");
         }
-        
+
         $referer = getHttpReferer();
         if ($this->merchants['df_domain'] != '') {
             if (!checkDfDomain($referer, $this->merchants['df_domain'])) {
@@ -183,13 +178,8 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
+                $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -212,7 +202,7 @@ class TradeController extends CreateDFController
                 }
             }
             // $sign = strtoupper(md5($md5str . "key=" . $this->merchants['apikey']));
-            
+
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
                 'POST Data' => $_POST,
@@ -241,7 +231,7 @@ class TradeController extends CreateDFController
         $return['sign'] = $this->createSign($this->merchants['apikey'], $return);
         echo json_encode($return);
     }
-    
+
     //余额查询
     public function balanceMXN()
     {
@@ -262,12 +252,12 @@ class TradeController extends CreateDFController
         if (!$this->merchants['df_api']) {
             $this->showmessage('The merchant has not enabled the payment function');
         }
-        
+
         //用户国家信息
         if($this->merchants['country_id']!=2){
             $this->showmessage("The merchant's country is incorrect!");
         }
-        
+
         $referer = getHttpReferer();
         if ($this->merchants['df_domain'] != '') {
             if (!checkDfDomain($referer, $this->merchants['df_domain'])) {
@@ -275,13 +265,8 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
+                $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -304,7 +289,7 @@ class TradeController extends CreateDFController
                 }
             }
             // $sign = strtoupper(md5($md5str . "key=" . $this->merchants['apikey']));
-            
+
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
                 'POST Data' => $_POST,
@@ -333,7 +318,7 @@ class TradeController extends CreateDFController
         $return['sign'] = $this->createSign($this->merchants['apikey'], $return);
         echo json_encode($return);
     }
-    
+
     //余额查询
     public function balancePAK()
     {
@@ -354,13 +339,13 @@ class TradeController extends CreateDFController
         if (!$this->merchants['df_api']) {
             $this->showmessage('The merchant has not enabled the payment function');
         }
-        
+
         //用户国家信息
         if($this->merchants['country_id']!=3){
             $this->showmessage("The merchant's country is incorrect!");
         }
-        
-        
+
+
         $referer = getHttpReferer();
         if ($this->merchants['df_domain'] != '') {
             if (!checkDfDomain($referer, $this->merchants['df_domain'])) {
@@ -368,13 +353,8 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
+                $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -397,7 +377,7 @@ class TradeController extends CreateDFController
                 }
             }
             // $sign = strtoupper(md5($md5str . "key=" . $this->merchants['apikey']));
-            
+
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
                 'POST Data' => $_POST,
@@ -426,7 +406,7 @@ class TradeController extends CreateDFController
         $return['sign'] = $this->createSign($this->merchants['apikey'], $return);
         echo json_encode($return);
     }
-    
+
     //余额查询
     public function balanceIND()
     {
@@ -447,12 +427,12 @@ class TradeController extends CreateDFController
         if (!$this->merchants['df_api']) {
             $this->showmessage('The merchant has not enabled the payment function');
         }
-        
+
         //用户国家信息
         if($this->merchants['country_id']!=4){
             $this->showmessage("The merchant's country is incorrect!");
         }
-        
+
         $referer = getHttpReferer();
         if ($this->merchants['df_domain'] != '') {
             if (!checkDfDomain($referer, $this->merchants['df_domain'])) {
@@ -460,13 +440,8 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
+                $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -489,7 +464,7 @@ class TradeController extends CreateDFController
                 }
             }
             // $sign = strtoupper(md5($md5str . "key=" . $this->merchants['apikey']));
-            
+
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
                 'POST Data' => $_POST,
@@ -518,7 +493,7 @@ class TradeController extends CreateDFController
         $return['sign'] = $this->createSign($this->merchants['apikey'], $return);
         echo json_encode($return);
     }
-    
+
     //越南余额查询
     public function balanceVN()
     {
@@ -539,12 +514,12 @@ class TradeController extends CreateDFController
         if (!$this->merchants['df_api']) {
             $this->showmessage('The merchant has not enabled the payment function');
         }
-        
+
         //用户国家信息
         if($this->merchants['country_id']!=5){
             $this->showmessage("The merchant's country is incorrect!");
         }
-        
+
         $referer = getHttpReferer();
         if ($this->merchants['df_domain'] != '') {
             if (!checkDfDomain($referer, $this->merchants['df_domain'])) {
@@ -552,13 +527,8 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
+                $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -581,7 +551,7 @@ class TradeController extends CreateDFController
                 }
             }
             // $sign = strtoupper(md5($md5str . "key=" . $this->merchants['apikey']));
-            
+
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
                 'POST Data' => $_POST,
@@ -610,7 +580,7 @@ class TradeController extends CreateDFController
         $return['sign'] = $this->createSign($this->merchants['apikey'], $return);
         echo json_encode($return);
     }
-    
+
     //孟加拉余额查询
     public function balanceBD()
     {
@@ -631,12 +601,12 @@ class TradeController extends CreateDFController
         if (!$this->merchants['df_api']) {
             $this->showmessage('The merchant has not enabled the payment function');
         }
-        
+
         //用户国家信息
         if($this->merchants['country_id']!=6){
             $this->showmessage("The merchant's country is incorrect!");
         }
-        
+
         $referer = getHttpReferer();
         if ($this->merchants['df_domain'] != '') {
             if (!checkDfDomain($referer, $this->merchants['df_domain'])) {
@@ -644,13 +614,8 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
+                $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -673,7 +638,7 @@ class TradeController extends CreateDFController
                 }
             }
             // $sign = strtoupper(md5($md5str . "key=" . $this->merchants['apikey']));
-            
+
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
                 'POST Data' => $_POST,
@@ -733,12 +698,7 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = get_client_ip();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
                 $this->showmessage('The IP address is inconsistent with the reported IP');
             }
             // $hostname = getHost($referer);//请求来源域名
@@ -763,7 +723,7 @@ class TradeController extends CreateDFController
                 }
             }
             // $sign = strtoupper(md5($md5str . "key=" . $this->merchants['apikey']));
-            
+
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
                 'POST Data' => $_POST,
@@ -790,7 +750,7 @@ class TradeController extends CreateDFController
             try {
                 $order = $Wttklist->table($Wttklist->getRealTableName($t_date))->where($where)->find();
             } catch (\Exception $e) {
-                
+
             }
         }
         if (!$order) {

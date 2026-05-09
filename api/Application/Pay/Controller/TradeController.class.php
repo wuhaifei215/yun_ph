@@ -60,7 +60,7 @@ class TradeController extends PayController
             $sign = strtoupper(md5($md5str . "key=" . $this->apikey));
             $result = [
                 'mgs' => 'Please compare the splicing order and signature',
-                'Post data' => $requestarray,
+                'Post data' => $_POST,
                 'Field concatenation order' => substr($md5str, 0, strlen($md5str) - 1),
                 'sign' => $sign,
             ];

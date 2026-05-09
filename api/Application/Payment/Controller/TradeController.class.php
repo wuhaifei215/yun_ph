@@ -45,13 +45,8 @@ class TradeController extends CreateDFController
             }
         }
         if ($this->merchants['df_ip'] != '') {
-            if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            } else {
-                $ip = getRealIp();
-            }
-            if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
+                $this->showmessage('The submitted IP address has not been reported!');
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
