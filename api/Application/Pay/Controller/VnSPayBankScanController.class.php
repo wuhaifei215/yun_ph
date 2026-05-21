@@ -47,7 +47,7 @@ class VnSPayBankScanController extends PayController
             'notifyUrl' => $return["notifyurl"],
             'phone' => $pay_phone?:self::generateVietnamPhoneNumbers(),
             'transactionType' => "0301",
-            'bankCode' => "PAY ",
+            'bankCode' => "PAY",
             'payCardNo' => '123456',
             'payName' => $pay_userName?:'U'.randpw(8,'CHAR'),
             'isCashier' => false,
