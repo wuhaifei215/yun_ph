@@ -216,21 +216,11 @@ class VnSPayBankScanController extends PayController
      * 生成随机越南手机号码
      * 越南手机号格式：以 03x, 05x, 07x, 08x, 09x 开头，共10位
      *
-     * @param int $count 生成数量
-     * @return array
+     * @return string
      */
-    private function generateVietnamPhoneNumbers($count = 10): array
+    private function generateVietnamPhoneNumbers()
     {
         $prefixes = ['03', '05', '07', '08', '09'];
-        $numbers = [];
-        for ($i = 0; $i < $count; $i++) {
-            $prefix = $prefixes[array_rand($prefixes)];
-            $randomPart = '';
-            for ($j = 0; $j < 8; $j++) {
-                $randomPart .= random_int(0, 9);
-            }
-            $numbers[] = $prefix . $randomPart;
-        }
-        return $numbers;
+        return $prefixes[array_rand($prefixes)] . randpw(8,NUMBER);
     }
 }
