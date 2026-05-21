@@ -140,7 +140,7 @@ class VnSPayBankScanController extends PayController
                 }else{
                     log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
                 }
-            }elseif($result['orderState'] === "8"){     //订单状态
+            }elseif($result['orderState'] === "0"){     //订单状态
                 log_place_order($this->code . '_notifyurl_realPrice', $orderid . "----订单金额异常",$orderList['pay_amount'] . '==' . $result['realPrice']);    //日志
                 $json_result = "PriceError:" . $result['realPrice'];
                 try{
