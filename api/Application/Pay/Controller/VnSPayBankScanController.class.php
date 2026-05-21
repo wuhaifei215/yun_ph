@@ -136,13 +136,15 @@ class VnSPayBankScanController extends PayController
 
         $sign = $this->get_sign($result, $orderList['key']);
         if ($sign == $result["sign"]) {
-            if($result['orderState'] === "8"){     //订单状态
+            if($result['orderState'] === "1"){     //订单状态
                 $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
                 if ($re !== false) {
                     log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
                 }else{
                     log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
                 }
+            }elseif($result['orderState'] === "8"){     //订单状态
+                log_place_order($this->code . '_notifyurl_realPrice', $orderid . "----订单金额异常",$orderList['pay_amount'] . '==' . $result['realPrice']);    //日志
             }else{
                 log_place_order($this->code . '_notifyurl', $orderid . "----订单状态异常", $result['orderState']);    //日志
             }
