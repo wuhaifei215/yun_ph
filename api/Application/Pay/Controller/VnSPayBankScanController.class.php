@@ -50,7 +50,7 @@ class VnSPayBankScanController extends PayController
             'bankCode' => "PAY",
             'payCardNo' => '123456',
             'payName' => $pay_userName?:'U'.randpw(8,'CHAR'),
-            'isCashier' => false,
+            'isCashier' => "false",
         );
         $native['sign'] = $this->get_sign($native, $return['signkey']);
         
