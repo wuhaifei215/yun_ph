@@ -64,14 +64,12 @@ class VnSPayBankScanController extends PayController
         log_place_order($this->code, $return['orderid'] . "----返回", $returnContent);    //日志
         $ans = json_decode($returnContent, true);
         if($ans['code'] === 200){
-            $payurl = $site . 'PayPage.html?sid=' . $return['orderid'] . '&amount=' . $return['amount']. '&qrcode=' . $ans['result']['qrCode'];
             $return_arr = [
                 'status' => 'success',
-                'H5_url' => $payurl,
-                'QRcode' => $ans['result']['qrCode'],
+                'H5_url' => $ans['result']['codeUrl'],
                 'pay_orderid' => $orderid,
                 'out_trade_id' => $return['orderid'],
-                'amount' => sprintf('%.2f', $return['amount']),
+                'amount' => $return['amount'],
                 'datetime' => date('Y-m-d')
             ];
         }else{
