@@ -194,9 +194,9 @@ class TradeController extends CreateDFController
 
         $signature = $this->createSign($this->merchants['apikey'], $request);
         if ($signature != $sign) {
-            ksort($_POST);
+            ksort($request);
             $md5str = "";
-            foreach ($_POST as $key => $val) {
+            foreach ($request as $key => $val) {
                 if (!empty($val) && $key != 'pay_md5sign') {
                     $md5str = $md5str . $key . "=" . $val . "&";
                 }
@@ -281,9 +281,9 @@ class TradeController extends CreateDFController
 
         $signature = $this->createSign($this->merchants['apikey'], $request);
         if ($signature != $sign) {
-            ksort($_POST);
+            ksort($request);
             $md5str = "";
-            foreach ($_POST as $key => $val) {
+            foreach ($request as $key => $val) {
                 if (!empty($val) && $key != 'pay_md5sign') {
                     $md5str = $md5str . $key . "=" . $val . "&";
                 }
@@ -369,9 +369,9 @@ class TradeController extends CreateDFController
 
         $signature = $this->createSign($this->merchants['apikey'], $request);
         if ($signature != $sign) {
-            ksort($_POST);
+            ksort($request);
             $md5str = "";
-            foreach ($_POST as $key => $val) {
+            foreach ($request as $key => $val) {
                 if (!empty($val) && $key != 'pay_md5sign') {
                     $md5str = $md5str . $key . "=" . $val . "&";
                 }
@@ -456,9 +456,9 @@ class TradeController extends CreateDFController
 
         $signature = $this->createSign($this->merchants['apikey'], $request);
         if ($signature != $sign) {
-            ksort($_POST);
+            ksort($request);
             $md5str = "";
-            foreach ($_POST as $key => $val) {
+            foreach ($request as $key => $val) {
                 if (!empty($val) && $key != 'pay_md5sign') {
                     $md5str = $md5str . $key . "=" . $val . "&";
                 }
@@ -543,9 +543,9 @@ class TradeController extends CreateDFController
 
         $signature = $this->createSign($this->merchants['apikey'], $request);
         if ($signature != $sign) {
-            ksort($_POST);
+            ksort($request);
             $md5str = "";
-            foreach ($_POST as $key => $val) {
+            foreach ($request as $key => $val) {
                 if (!empty($val) && $key != 'pay_md5sign') {
                     $md5str = $md5str . $key . "=" . $val . "&";
                 }
@@ -630,9 +630,9 @@ class TradeController extends CreateDFController
 
         $signature = $this->createSign($this->merchants['apikey'], $request);
         if ($signature != $sign) {
-            ksort($_POST);
+            ksort($request);
             $md5str = "";
-            foreach ($_POST as $key => $val) {
+            foreach ($request as $key => $val) {
                 if (!empty($val) && $key != 'pay_md5sign') {
                     $md5str = $md5str . $key . "=" . $val . "&";
                 }
@@ -715,9 +715,9 @@ class TradeController extends CreateDFController
 
         $signature = $this->createSign($this->merchants['apikey'], $request);
         if ($signature != $sign) {
-            ksort($_POST);
+            ksort($request);
             $md5str = "";
-            foreach ($_POST as $key => $val) {
+            foreach ($request as $key => $val) {
                 if (!empty($val) && $key != 'pay_md5sign') {
                     $md5str = $md5str . $key . "=" . $val . "&";
                 }
