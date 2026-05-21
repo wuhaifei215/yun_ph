@@ -127,7 +127,7 @@ class VnSPayBankScanController extends PayController
             log_place_order($this->code . '_notifyurl', $orderid . "----IP异常", $this->getClientIp());    //日志
             $json_result = "IP异常:" . $this->getClientIp();
             try{
-                logApiAddNotify($orderid, 0, $result, $json_result);
+                logApiAddNotify($orderid, 0, $arrayData, $json_result);
             }catch (\Exception $e) {
                 // var_dump($e);
             }
@@ -145,6 +145,12 @@ class VnSPayBankScanController extends PayController
                 }
             }elseif($result['orderState'] === "8"){     //订单状态
                 log_place_order($this->code . '_notifyurl_realPrice', $orderid . "----订单金额异常",$orderList['pay_amount'] . '==' . $result['realPrice']);    //日志
+                $json_result = "PriceError:" . $result['realPrice'];
+                try{
+                    logApiAddNotify($orderid, 0, $arrayData, $json_result);
+                }catch (\Exception $e) {
+                    // var_dump($e);
+                }
             }else{
                 log_place_order($this->code . '_notifyurl', $orderid . "----订单状态异常", $result['orderState']);    //日志
             }
@@ -156,7 +162,7 @@ class VnSPayBankScanController extends PayController
         }
         echo $json_result;
         try{
-            logApiAddNotify($orderid, 0, $result, $json_result);
+            logApiAddNotify($orderid, 0, $arrayData, $json_result);
         }catch (\Exception $e) {
             // var_dump($e);
         }
