@@ -81,11 +81,11 @@ class VnSPayBankScanController extends PayController
                 'msg' => $ans['message'],
             ];
         }
-        if($array['userid'] == 2){
-            echo '<script type="text/javascript">window.location.href="' . $payurl . '"</script>';
-        }else{
+//        if($array['userid'] == 2){
+//            echo '<script type="text/javascript">window.location.href="' . $payurl . '"</script>';
+//        }else{
             echo json_encode($return_arr);
-        }
+//        }
         try{
             $redis = $this->redis_connect();
             $userpost = $redis->get('userpost_' . $return['out_trade_id']);
@@ -171,22 +171,19 @@ class VnSPayBankScanController extends PayController
     //发送post请求，提交json字符串
     private function http_post_json($url, $postData)
     {
-        $sign = $postData['sign'];
-        unset($postData['sign']);
-        
         $json = json_encode($postData, JSON_UNESCAPED_UNICODE);
         $curl = curl_init();
         curl_setopt_array($curl, array(
             CURLOPT_URL => $url,
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_ENCODING => '',
             CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 10,
+            CURLOPT_TIMEOUT => 0,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => 'POST',
             CURLOPT_POSTFIELDS => $json,
             CURLOPT_HTTPHEADER => array(
-                'X-Authorization-Signature:' . $sign,
                 'Content-Type: application/json',
                 'Content-Length:'.strlen($json)
             ),

@@ -141,7 +141,7 @@ class CreateController extends PayController
     public function payinVN(){
         $this->firstCheckParams(); //初步验证参数 ，设置memberid，pay_amount，bankcode属性
         
-        $currency = I('request.pay_currency', '', 'string,strip_tags,htmlspecialchars');
+        $currency = I('request.pay_currency', '', 'string ,strip_tags,htmlspecialchars');
         if(!$currency || $currency!='VND'){
             $this->showmessage("pay_currency error");
         }
