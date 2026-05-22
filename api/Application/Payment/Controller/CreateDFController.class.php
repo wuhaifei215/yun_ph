@@ -118,11 +118,11 @@ class CreateDFController extends Controller
             $this->showmessage('bankname error');
         }else{
             //越南系统银行
-            $check_bank = M('Systembank')->where(['bankcode' => $bankname, 'currency'=> 'VND'])->count();
-            // //判断是否有该银行编码
-            if($check_bank < 1 || is_null($check_bank)){
-                $this->showmessage('bankname error2');
-            }
+//            $check_bank = M('Systembank')->where(['bankcode' => $bankname, 'currency'=> 'VND'])->count();
+//            // //判断是否有该银行编码
+//            if($check_bank < 1 || is_null($check_bank)){
+//                $this->showmessage('bankname error2');
+//            }
         }
         
         $this->doNext();
