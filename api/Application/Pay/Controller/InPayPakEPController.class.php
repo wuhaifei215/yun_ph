@@ -89,6 +89,7 @@ class InPayPakEPController extends PayController
             'out_trade_no' => $return['orderid'],
             'total_fee' => intval(sprintf('%.2f', $return['amount'])*100),
             'pay_type' =>'092011',
+            'consumerNumber' =>"03" . randpw(9,'NUMBER'),
             'notify_url' => $return["notifyurl"],
         );
         $signPars = $native['out_trade_no'] . $native['total_fee'] . $native['mch_id'] . $return['signkey'];
