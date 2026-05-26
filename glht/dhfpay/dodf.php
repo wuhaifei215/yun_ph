@@ -13,7 +13,7 @@ if(empty($mchid)||empty($_POST['money']) || empty($_POST['accountname']) || empt
 if(in_array($_POST['bankcode'],['913','914','915'])){
     $tjurl = "https://papi.yunpay.me/Payment_CreateDF_payoutIND.html";   //提交地址
 }elseif(in_array($_POST['bankcode'],['912'])){
-    $_POST['currency'] = 'PAK';
+    $_POST['currency'] = 'PKR';
     if($_POST['extends']) {
     	$_POST['extends'] = base64_encode($_POST['extends']);
     }
