@@ -125,7 +125,7 @@ class InPayPakDFController extends PaymentController
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
             } elseif ($re_data['status'] === "1") {
                 $data = [
-                    'memo' => '代付失败-' . $re_data['msg'],
+                    'memo' => '代付失败',
                 ];
                 $this->changeStatus($Order['id'], 3, $data, $tableName);
                 // $this->handle($Order['id'], 3, $data, $tableName);
