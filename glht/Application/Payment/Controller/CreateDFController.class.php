@@ -294,8 +294,6 @@ class CreateDFController extends Controller
             $this->showmessage("pay_md5sign error");
         }
         
-        $user_id = $this->memberid - 10000;
-        
         $postData = I('post.');
         $postData['get_time'] = microtime(TRUE);
         $redis = $this->redis_connect();
