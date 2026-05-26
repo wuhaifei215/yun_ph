@@ -161,7 +161,7 @@ class InPayPakEPController extends PayController
         $signPars = $result['out_trade_no'] . $result['transaction_id'] . $result['time_end'] . $result['mch_id'] . $orderList['key'];
         $sign =strtolower(md5($signPars));
         if ($sign == $result["sign"]) {
-            if($result['status'] === 0){     //0:支付成功;1:未付款
+            if($result['status'] === "0"){     //0:支付成功;1:未付款
                 $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
                 if ($re !== false) {
                     log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
