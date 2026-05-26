@@ -115,7 +115,7 @@ class InPayPakDFController extends PaymentController
         $signPars = $re_data['out_trade_no'] . $re_data['transaction_id'] . $re_data['time_end'] . $re_data['mch_id'] . $config['signkey'];
         $sign =strtolower(md5($signPars));
         if ($sign === $re_data["sign"]) {
-            if ($re_data['status'] === 0) {
+            if ($re_data['status'] === "0") {
                 //代付成功 更改代付状态 完善代付逻辑
                 $data = [
                     'memo' => '代付成功',
@@ -123,7 +123,7 @@ class InPayPakDFController extends PaymentController
                 $this->changeStatus($Order['id'], 2, $data, $tableName);
                 // $this->handle($Order['id'], 2, $data, $tableName);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
-            } else {
+            } elseif ($re_data['status'] === "1") {
                 $data = [
                     'memo' => '代付失败-' . $re_data['msg'],
                 ];
