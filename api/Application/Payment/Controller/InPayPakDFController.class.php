@@ -43,7 +43,7 @@ class InPayPakDFController extends PaymentController
         );
         $attach = json_decode($data['extends'],true);
         $post_data['account_holder_mobile'] = $attach['phone'];
-        $signPars = $post_data['out_trade_no'] . $post_data['total_fee'] . $post_data['bank_account'] . $post_data['account_holder'] . $post_data['account_holder_mobile'] . $post_data['mch_id'] . $config['signkey'];
+        $signPars = $post_data['out_trade_no'] . $post_data['total_fee'] . $post_data['bank_account'] . $post_data['account_holder'] . $post_data['deposit_bank'] . $post_data['account_holder_mobile'] . $post_data['mch_id'] . $config['signkey'];
         $post_data['sign'] =strtolower(md5($signPars));
         log_place_order($this->code, $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
         log_place_order($this->code, $data['orderid'] . "----提交地址", $config['exec_gateway']);    //日志
