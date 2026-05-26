@@ -158,9 +158,9 @@ class InPayPakDFController extends PaymentController
             log_place_order($this->code . '_queryBalance', "返回", $returnContent);    //日志
             $result = json_decode($returnContent, true);
 
-            $account_amount = $result['account_amount'];  //可用金额
-            $total_amount = $result['total_amount'];  //总余额
-            $frozen_amount = $result['frozen_amount'];  //冻结余额
+            $account_amount = $result['account_amount'] / 100;  //可用金额
+            $total_amount = $result['total_amount'] / 100;  //总余额
+            $frozen_amount = $result['frozen_amount'] / 100;  //冻结余额
             $html = <<<AAA
 <!-- CSS goes in the document HEAD or added to your external stylesheet -->
 <style type="text/css">
