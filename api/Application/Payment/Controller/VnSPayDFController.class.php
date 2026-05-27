@@ -30,7 +30,6 @@ class VnSPayDFController extends PaymentController
         'AGRIBANK' => 'VNDBANK004',
         'NONGHYUP BANK' => 'VNDBANK005',
         'BacABank' => 'VNDBANK008',
-        'BVBANK TIMO' => 'VNDBANK009',
         'VIETINBANK' => 'VNDBANK012',
         'PVCOMBANK' => 'VNDBANK013',
         'OCEANBANK' => 'VNDBANK014',
