@@ -5,7 +5,42 @@ namespace Payment\Controller;
 class VnSPayDFController extends PaymentController
 {
     private $code = '';
-
+    private $bankCode = [
+        'SHBVN' => 'VNDBANK046',
+        'TPBANK' => 'VNDBANK033',
+        'VPBANK' => 'VNDBANK035',
+        'VIETBANK' => 'VNDBANK038',
+        'Ubank by VPBank' => 'VNDBANK037',
+        'EXIMBANK' => 'VNDBANK040',
+        'CIMB VN' => 'VNDBANK042',
+        'HSBC' => 'VNDBANK044',
+        'PBVN' => 'VNDBANK045',
+        'SACOMBANK' => 'VNDBANK032',
+        'UOB Vietnam' => 'VNDBANK048',
+        'Wooribank' => 'VNDBANK049',
+        'TECHCOMBANK' => 'VNDBANK050',
+        'BVBANK TIMO' => 'VNDBANK058',
+        'Viettel Money' => 'VNDBANK059',
+        'VNPT Money' => 'VNDBANK060',
+        'Kookmin CN Hà Nội' => 'VNDBANK064',
+        'MAFC' => 'VNDBANK092',
+        'DBS Bank LTD' => 'VNDBANK109',
+        'Vikki' => 'VNDBANK154',
+        'DONGABANK' => 'VNDBANK017',
+        'AGRIBANK' => 'VNDBANK004',
+        'NONGHYUP BANK' => 'VNDBANK005',
+        'BacABank' => 'VNDBANK008',
+        'BVBANK TIMO' => 'VNDBANK009',
+        'VIETINBANK' => 'VNDBANK012',
+        'PVCOMBANK' => 'VNDBANK013',
+        'OCEANBANK' => 'VNDBANK014',
+        'BIDV' => 'VNDBANK016',
+        'SEABANK' => 'VNDBANK018',
+        'VIETCOMBANK' => 'VNDBANK022',
+        'HDBANK' => 'VNDBANK023',
+        'VILC' => 'VNDBANK028',
+        'SAIGONBANK' => 'VNDBANK031',
+    ];
     public function __construct()
     {
         $matches = [];
@@ -16,12 +51,21 @@ class VnSPayDFController extends PaymentController
     //代付提交
     public function PaymentExec($data, $config)
     {
+        $bank_code='';
+        foreach ($this->bankCode as $k => $v) {
+            if ($k == $data['bankname']) {
+                $bank_code = $v;
+            }
+        }
+        if($bank_code == ''){
+            $bank_code = "PAY";
+        }
         $post_data = array(
             "merchantOrderNo" => $data['orderid'], //订单号
             "merchantNo" => $config['mch_id'], //商户号
             "orderAmount" =>sprintf('%.2f', $data['money']),  //提现金额
             "bankAccount" => $data['banknumber'],    //账号
-            "bankCode" => "PAY",
+            "bankCode" => $bank_code,
             "payeeName" => $data['bankfullname'],  //户名
             "phone" => self::generateVietnamPhoneNumbers(),
             "email" => randpw(8,'CHAR').'gmail.com',
