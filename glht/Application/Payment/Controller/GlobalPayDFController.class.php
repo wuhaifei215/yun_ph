@@ -45,10 +45,10 @@ class GlobalPayDFController extends PaymentController
         $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code, $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
         log_place_order($this->code, $data['orderid'] . "----提交地址", $config['exec_gateway']);    //日志
-        
+
         // 记录初始执行时间
         $beginTime = microtime(TRUE);
-        
+
         $returnContent = $this->http_post_json($config['exec_gateway'], $post_data);
         $result = json_decode($returnContent, true);
         log_place_order($this->code, $data['orderid'] . "----返回", json_encode($result, JSON_UNESCAPED_UNICODE));    //日志
@@ -139,7 +139,7 @@ class GlobalPayDFController extends PaymentController
             // var_dump($e);
         }
     }
-    
+
     //账户余额查询
     public function queryBalance()
     {
@@ -147,26 +147,14 @@ class GlobalPayDFController extends PaymentController
             $config = M('pay_for_another')->where(['code' => $this->code])->find();
             $post_data = array(
                 "alliesNo" => $config['mch_id'], //商户号
-                "tradeType" =>"GCASH",
+                "tradeType" =>"31",
             );
             $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
             log_place_order($this->code . '_queryBalance', "提交", json_encode($post_data));    //日志
             $returnContent = $this->http_post_json($config['serverreturn'], $post_data);
             log_place_order($this->code . '_queryBalance', "返回", $returnContent);    //日志
             $result = json_decode($returnContent,true);
-            $balance_Gcash = $result['Balance'];  //可用金额
-
-            $post_data = array(
-                "alliesNo" => $config['mch_id'], //商户号
-                "tradeType" =>"PMP",
-            );
-            $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
-            log_place_order($this->code . '_queryBalance', "提交", json_encode($post_data));    //日志
-            $returnContent = $this->http_post_json($config['serverreturn'], $post_data);
-            log_place_order($this->code . '_queryBalance', "返回", $returnContent);    //日志
-            $result = json_decode($returnContent,true);
-            $balance_Maya = $result['Balance'];  //可用金额
-
+            $balance_Gcash = $result['balance'];  //可用金额
             $html = <<<AAA
 <!-- CSS goes in the document HEAD or added to your external stylesheet -->
 <style type="text/css">
@@ -178,7 +166,6 @@ table.hovertable td {border-width: 1px;padding: 8px;border-style: solid;border-c
 <table class="hovertable">
 <tr><th>说明</th><th>值</th></tr>
 <tr onmouseout="this.style.backgroundColor='#f5f5f5';" onmouseover="this.style.backgroundColor='#009688';"><td>Gcash 可用金额</td><td><b>$balance_Gcash </b></td></tr>
-<tr onmouseout="this.style.backgroundColor='#f5f5f5';" onmouseover="this.style.backgroundColor='#009688';"><td>Maya 可用金额</td><td><b>$balance_Maya </b></td></tr>
 </table>
 AAA;
             $this->ajaxReturn(['status' => 1, 'msg' => '成功', 'data' => $html]);
@@ -220,7 +207,7 @@ AAA;
     //发送post请求，提交json字符串
     private function http_post_json($url, $postData)
     {
-        
+
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_TIMEOUT, 10);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
@@ -249,7 +236,7 @@ AAA;
                 $signPars .= $k . "=" . $v . "&";
             }
         }
-        $sign =md5(rtrim($signPars,'&'));
+        $sign = strtoupper(md5(rtrim($signPars,'&') ));
         log_place_order($this->code, "----签名", rtrim($signPars,'&'));    //日志
         return $sign; //最终的签名
     }
