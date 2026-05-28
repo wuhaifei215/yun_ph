@@ -112,14 +112,14 @@ class GlobalPayDFController extends PaymentController
         $sign = $this->get_sign($re_data, $config['signkey']);
 
         if ($sign == $re_data["sign"]) {
-            if ($re_data['tradeStatus'] === 1 || $re_data['tradeStatus'] === 4) {     //订单状态
+            if ($re_data['tradeStatus'] === "1" || $re_data['tradeStatus'] === "4") {     //订单状态
                 //代付成功 更改代付状态 完善代付逻辑
                 $data = [
                     'memo' => '代付成功',
                 ];
                 $this->changeStatus($Order['id'], 2, $data, $tableName);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
-            } elseif ($re_data['tradeStatus'] === 2) {
+            } elseif ($re_data['tradeStatus'] === "2") {
                 //代付失败
                 $data = [
                     'memo' => '代付失败',
@@ -186,15 +186,15 @@ AAA;
         $result = json_decode($returnContent, true);
         if ($result['code'] === "10000") {
             switch ($result['tradeStatus']) {       //01:待结算06:清算中07:清算完成08:清算失败09:清算撤销
-                case 0:
-                case 3:
+                case "0":
+                case "3":
                     $return = ['status' => 1, 'msg' => '处理中'];
                     break;
-                case 1:
-                case 4:
+                case "1":
+                case "4":
                     $return = ['status' => 2, 'msg' => '成功'];
                     break;
-                case 2:
+                case "2":
                     $return = ['status' => 3, 'msg' => '失败','remark' => $result['msg']];
                     break;
             }
