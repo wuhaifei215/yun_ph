@@ -57,7 +57,8 @@ class VnSPayDFController extends PaymentController
             }
         }
         if($bank_code == ''){
-            $bank_code = "PAY";
+            $return = ['status' => 0, 'msg' => '支付类型错误'];
+            return $return;
         }
         $post_data = array(
             "merchantOrderNo" => $data['orderid'], //订单号
