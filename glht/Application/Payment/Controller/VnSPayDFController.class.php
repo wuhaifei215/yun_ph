@@ -57,7 +57,7 @@ class VnSPayDFController extends PaymentController
             }
         }
         if($bank_code == ''){
-            $return = ['status' => 0, 'msg' => '支付类型错误'];
+            $return = ['status' => 0, 'msg' => '该银行不支持！'];
             return $return;
         }
         $post_data = array(
