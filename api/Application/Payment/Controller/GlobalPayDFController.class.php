@@ -32,7 +32,7 @@ class GlobalPayDFController extends PaymentController
             "bankAccount" => $data['bankfullname'],  //户名
             "bankCard" => $data['banknumber'],    //账号
             "bankMark" => $bankMark,
-            "bankName" => 'gcash'
+            "bankName" => 'GCASH'
         ];
         $post_data = array(
             "alliesNo" => $config['mch_id'], //商户号
