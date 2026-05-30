@@ -5,23 +5,66 @@ namespace Payment\Controller;
 class VnSPayDFController extends PaymentController
 {
     private $code = '';
-
+    private $bankCode = [
+        'SHBVN' => 'VNDBANK046',
+        'TPBANK' => 'VNDBANK033',
+        'VPBANK' => 'VNDBANK035',
+        'VIETBANK' => 'VNDBANK038',
+        'Ubank by VPBank' => 'VNDBANK037',
+        'EXIMBANK' => 'VNDBANK040',
+        'CIMB VN' => 'VNDBANK042',
+        'HSBC' => 'VNDBANK044',
+        'PBVN' => 'VNDBANK045',
+        'SACOMBANK' => 'VNDBANK032',
+        'UOB Vietnam' => 'VNDBANK048',
+        'Wooribank' => 'VNDBANK049',
+        'TECHCOMBANK' => 'VNDBANK050',
+        'BVBANK TIMO' => 'VNDBANK058',
+        'Viettel Money' => 'VNDBANK059',
+        'VNPT Money' => 'VNDBANK060',
+        'Kookmin CN Hà Nội' => 'VNDBANK064',
+        'MAFC' => 'VNDBANK092',
+        'DBS Bank LTD' => 'VNDBANK109',
+        'Vikki' => 'VNDBANK154',
+        'DONGABANK' => 'VNDBANK017',
+        'AGRIBANK' => 'VNDBANK004',
+        'NONGHYUP BANK' => 'VNDBANK005',
+        'BacABank' => 'VNDBANK008',
+        'VIETINBANK' => 'VNDBANK012',
+        'PVCOMBANK' => 'VNDBANK013',
+        'OCEANBANK' => 'VNDBANK014',
+        'BIDV' => 'VNDBANK016',
+        'SEABANK' => 'VNDBANK018',
+        'VIETCOMBANK' => 'VNDBANK022',
+        'HDBANK' => 'VNDBANK023',
+        'VILC' => 'VNDBANK028',
+        'SAIGONBANK' => 'VNDBANK031',
+    ];
     public function __construct()
     {
         $matches = [];
         preg_match('/([\da-zA-Z\_]+)Controller$/', __CLASS__, $matches);
         $this->code = $matches[1];
     }
-    
+
     //代付提交
     public function PaymentExec($data, $config)
     {
+        $bank_code='';
+        foreach ($this->bankCode as $k => $v) {
+            if ($k == $data['bankname']) {
+                $bank_code = $v;
+            }
+        }
+        if($bank_code == ''){
+            $bank_code = "PAY";
+        }
         $post_data = array(
             "merchantOrderNo" => $data['orderid'], //订单号
             "merchantNo" => $config['mch_id'], //商户号
             "orderAmount" =>sprintf('%.2f', $data['money']),  //提现金额
             "bankAccount" => $data['banknumber'],    //账号
-            "bankCode" => "PAY",
+            "bankCode" => $bank_code,
             "payeeName" => $data['bankfullname'],  //户名
             "phone" => self::generateVietnamPhoneNumbers(),
             "email" => randpw(8,'CHAR').'gmail.com',
@@ -31,10 +74,10 @@ class VnSPayDFController extends PaymentController
         $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code, $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
         log_place_order($this->code, $data['orderid'] . "----提交地址", $config['exec_gateway']);    //日志
-        
+
         // 记录初始执行时间
         $beginTime = microtime(TRUE);
-        
+
         $returnContent = $this->http_post_json($config['exec_gateway'], $post_data);
         log_place_order($this->code, $data['orderid'] . "----返回", $returnContent);    //日志
         $result = json_decode($returnContent, true);
@@ -86,7 +129,7 @@ class VnSPayDFController extends PaymentController
             log_place_order($this->code . '_notifyurl', $orderid . '----没有查询到Order！ ', $orderid);
             exit;
         }
-        
+
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
         //验证IP白名单
         if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
@@ -160,8 +203,8 @@ class VnSPayDFController extends PaymentController
         }
         return $return;
     }
-    
-    
+
+
     //账户余额查询
     public function queryBalance()
     {
@@ -193,10 +236,10 @@ class VnSPayDFController extends PaymentController
 AAA;
                 $this->ajaxReturn(['status' => 1, 'msg' => '成功', 'data' => $html]);
             }
-            
+
         }
     }
-    
+
     //账户余额查询
     public function queryBalance2($config)
     {
@@ -216,7 +259,7 @@ AAA;
         }
         return $result_data;
     }
-    
+
     // public function PaymentVoucher($data, $config){
     //     if(isset($data['three_orderid'])){
     //         $post_data = [
@@ -230,7 +273,7 @@ AAA;
     //         $returnContent = $this->http_post_json('https://phlapi.newwinpay.site/br/voucherData.json', $post_data);
     //         log_place_order($this->code . '_PaymentVoucher', $data['orderid'] . "----返回", $returnContent);    //日志
     //         $result = json_decode($returnContent, true);
-        
+
     //         // $redata = json_decode(file_get_contents('https://api.winpay.site/payment/br/voucherData.webapp?casOrdNo=' . $data['three_orderid']),true);
     //         log_place_order($this->code . '_PaymentVoucher', $data['three_orderid'] . "----返回",  json_encode($result, JSON_UNESCAPED_UNICODE));    //日志
     //         if(!empty($result) && $result['code'] === '000000'){
@@ -241,7 +284,7 @@ AAA;
     //     }else{
     //         return false;
     //     }
-        
+
     // }
 
     //发送post请求，提交json字符串
