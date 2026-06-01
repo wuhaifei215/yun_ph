@@ -6,7 +6,6 @@ class GlobalPayDFController extends PaymentController
 {
     private $code = '';
     private $bankCode = [
-        'paymaya' => 'PMP',
         'bpi' => 'BPI',
         'cimb' => 'CPI',
         'pdax' => 'PDAX',
