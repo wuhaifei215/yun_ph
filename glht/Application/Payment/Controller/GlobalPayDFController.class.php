@@ -42,19 +42,10 @@ class GlobalPayDFController extends PaymentController
     public function PaymentExec($data, $config)
     {
         if($data['type'] == 'Gcash'){
-            $tradeType = '31';
-            $productId = '310';
-            $bankMark = 'GCASH';
             $bankName = 'GCASH';
         } elseif ($data['type'] == 'Maya'){
-            $tradeType = '32';
-            $productId = '3101';
-            $bankMark = 'PMP';
-            $bankName = 'GCASH';
+            $bankName = 'PMP';
         } elseif ($data['type'] == 'Bank'){
-            $tradeType = '31';
-            $productId = '310';
-
             $bankName='';
             foreach ($this->bankCode as $k => $v) {
                 if ($k == $data['bankname']) {
@@ -65,11 +56,13 @@ class GlobalPayDFController extends PaymentController
                 $return = ['status' => 3, 'msg' => '该银行不支持！'];
                 return $return;
             }
-            $bankMark = $bankName;
         } else {
             $return = ['status' => 3, 'msg' => '支付类型错误'];
             return $return;
         }
+        $tradeType = '31';
+        $productId = '310';
+        $bankMark = $bankName;
         $attach = [
             "bankAccount" => $data['bankfullname'],  //户名
             "bankCard" => $data['banknumber'],    //账号
