@@ -5,6 +5,31 @@ namespace Payment\Controller;
 class GlobalPayDFController extends PaymentController
 {
     private $code = '';
+    private $bankCode = [
+        'paymaya' => 'PMP',
+        'bpi' => 'BPI',
+        'cimb' => 'CPI',
+        'pdax' => 'PDAX',
+        'unionbank' => 'UBP',
+        'bdouni' => 'BDO',
+        'gotyme' => 'GOT',
+        'eastwest_rural' => 'KOMO',
+        'aub' => 'AUB',
+        'seabank' => 'SB',
+        'mayabank' => 'MYA',
+        'rcbc' => 'RCBC',
+        'landbank' => 'LBOB',
+        'security' => 'SBC',
+        'chinabank' => 'CBC',
+        'pnbk' => 'PNB',
+        'psbank' => 'PSB',
+        'maybank' => 'MBP',
+        'palawanpay' => 'PPS',
+        'cebuanal' => 'CLB',
+        'robinsons' => 'RBB',
+//        'DCPay/COINS.PH' => 'COINS',
+//        'Metropolitan Bank and Trust Co' => 'MBT',
+    ];
 
     public function __construct()
     {
@@ -20,19 +45,36 @@ class GlobalPayDFController extends PaymentController
             $tradeType = '31';
             $productId = '310';
             $bankMark = 'GCASH';
+            $bankName = 'GCASH';
         } elseif ($data['type'] == 'Maya'){
             $tradeType = '32';
             $productId = '3101';
             $bankMark = 'PMP';
+            $bankName = 'GCASH';
+        } elseif ($data['type'] == 'Bank'){
+            $tradeType = '31';
+            $productId = '310';
+
+            $bankName='';
+            foreach ($this->bankCode as $k => $v) {
+                if ($k == $data['bankname']) {
+                    $bankName = $v;
+                }
+            }
+            if($bankName == ''){
+                $return = ['status' => 3, 'msg' => '该银行不支持！'];
+                return $return;
+            }
+            $bankMark = $bankName;
         } else {
-            $return = ['status' => 0, 'msg' => '支付类型错误'];
+            $return = ['status' => 3, 'msg' => '支付类型错误'];
             return $return;
         }
         $attach = [
             "bankAccount" => $data['bankfullname'],  //户名
             "bankCard" => $data['banknumber'],    //账号
             "bankMark" => $bankMark,
-            "bankName" => 'GCASH'
+            "bankName" => $bankName
         ];
         $post_data = array(
             "alliesNo" => $config['mch_id'], //商户号
