@@ -58,10 +58,10 @@ class GcashHiPay222Controller extends PayController
             $redis = $this->redis_connect();
             $userpost = $redis->get('userpost_' . $return['out_trade_id']);
             $userpost = json_decode($userpost,true);
-            $endTime = microtime(TRUE);
-            $doTime = floor(($endTime-$userpost['get_time'])*1000);
-            
-            logApiAddReceipt('下游商户提交', __METHOD__, $return['orderid'], $return['out_trade_id'], '/', $userpost, $return_arr, $doTime, '0', '1', '2');
+            $userEndTime = microtime(TRUE);
+            $userDoTime = floor(($userEndTime-$userpost['get_time'])*1000);
+
+            logApiAddReceipt('下游商户提交', __METHOD__, $return['orderid'], $return['out_trade_id'], '/', $userpost, $return_arr, $userDoTime, '0', '1', '2');
         }catch (\Exception $e) {
             // var_dump($e);
         }
