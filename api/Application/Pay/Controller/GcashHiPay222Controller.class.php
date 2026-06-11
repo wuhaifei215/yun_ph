@@ -58,8 +58,10 @@ class GcashHiPay222Controller extends PayController
             $redis = $this->redis_connect();
             $userpost = $redis->get('userpost_' . $return['out_trade_id']);
             $userpost = json_decode($userpost,true);
+            $endTime = microtime(TRUE);
+            $doTime = floor(($endTime-$userpost['get_time'])*1000);
             
-            logApiAddReceipt('下游商户提交', __METHOD__, $return['orderid'], $return['out_trade_id'], '/', $userpost, $return_arr, '0', '0', '1', '2');
+            logApiAddReceipt('下游商户提交', __METHOD__, $return['orderid'], $return['out_trade_id'], '/', $userpost, $return_arr, $doTime, '0', '1', '2');
         }catch (\Exception $e) {
             // var_dump($e);
         }
@@ -106,7 +108,7 @@ class GcashHiPay222Controller extends PayController
         // 记录初始执行时间
         $beginTime = microtime(TRUE);
         
-        $returnContent = $this->http_post_json($return['gateway'], $native, $head_arr);
+        $returnContent = $this->http_post_json($return['gateway'], $native);
         log_place_order($this->code, $return['orderid'] . "----返回", $returnContent);    //日志
         // print_r($returnContent);
         $ans = json_decode($returnContent, true);
