@@ -1290,7 +1290,17 @@ class OrderController extends BaseController
         $orderId = I('orderid/d', 0);
         if (!$orderId)
             $this->error("订单ID有误");
-        $order = M("order")->where(['id' => $orderId])->find();
+
+        $OrderModel = D('Order');
+        $tables = $OrderModel->getTables();
+        foreach ($tables as $v){
+            $order = $OrderModel->table($v)->where(["id" => $orderId])->find();
+            if(!empty($order)){
+                $realTableName = $v;
+                break;
+            }
+        }
+//        $order = M("order")->where(['id' => $orderId])->find();
         if ($order["pay_status"] < 1) {
             $this->error("该订单没有支付成功，不能冻结");
         }
@@ -1317,15 +1327,7 @@ class OrderController extends BaseController
             $member_data['blockedbalance_inr'] = ['exp', "blockedbalance_inr+" . $order['pay_actualamount']];
         }
 
-        $OrderModel = D('Order');
-        $tables = $OrderModel->getTables();
-        foreach ($tables as $v){
-            $order = $OrderModel->table($v)->where(["id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]])->find();
-            if(!empty($order)){
-                $realTableName = $v;
-                break;
-            }
-        }
+        $order = $OrderModel->table($realTableName)->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]))->lock(true)->find();
 //        $order = M("order")->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]))->lock(true)->find();
 
         //需要检测是否已解冻，如果未解冻直接修改自动解冻状态，如果解冻，直接扣余额
