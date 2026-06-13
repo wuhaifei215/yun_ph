@@ -161,8 +161,8 @@
               <th lay-data="{field:'rate', width:90}">手续费</th>
               <th lay-data="{field:'actualamount', width:100,style:'color:#C00;'}">实际金额</th>
               <th lay-data="{field:'applydate', width:160}">提交时间/成功时间</th>
-              <th lay-data="{field:'memberid', width:160}">通道商户号</th>
-              <th lay-data="{field:'tjurl', width:100}">来源地址</th>
+<!--              <th lay-data="{field:'memberid', width:160}">通道商户号</th>-->
+<!--              <th lay-data="{field:'tjurl', width:100}">来源地址</th>-->
               <th lay-data="{field:'body', width:150}">订单描述</th>
 
               <th lay-data="{field:'status', width:110}">冻结状态</th>
@@ -192,8 +192,8 @@
                 <td style="text-align:center; color:#C00"><{$vo.pay_actualamount}></td>
                 <td style="text-align:center;"><{$vo.pay_applydate|date='Y-m-d H:i:s',###}><br><if condition="$vo[pay_successdate]"><{$vo.pay_successdate|date='Y-m-d H:i:s',###}><else/> --- </if></td>
                 <td style="text-align:center;"><{$vo.pay_zh_tongdao}></td>
-                <td style="text-align:center;"><{$vo.memberid}></td>
-                <td style="text-align:center;"><{$vo.pay_productname}></td>
+<!--                <td style="text-align:center;"><{$vo.memberid}></td>-->
+<!--                <td style="text-align:center;"><{$vo.pay_productname}></td>-->
                 <td style="text-align:center; color:#369"><eq name="vo.lock_status" value="1">
                   冻结中
                   <else/>
