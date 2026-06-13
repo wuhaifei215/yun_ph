@@ -1,0 +1,6 @@
+INSERT INTO `pay_auth_rule` (`icon`, `menu_name`, `title`, `pid`, `is_menu`, `is_race_menu`, `type`, `status`, `condition`, `sorts`) VALUES ('fa fa-line-chart', 'Statistics/productPayForAnotherFinance', '代付通道统计', 38, 1, 0, 1, 1, '', 60);
+INSERT INTO `pay_auth_rule` (`icon`, `menu_name`, `title`, `pid`, `is_menu`, `is_race_menu`, `type`, `status`, `condition`, `sorts`) VALUES ('fa fa-file-text', 'Strategy/routeLog', '策略路由日志', 31, 1, 0, 1, 1, '', 1);
+INSERT INTO `pay_auth_rule` (`icon`, `menu_name`, `title`, `pid`, `is_menu`, `is_race_menu`, `type`, `status`, `condition`, `sorts`) VALUES ('', 'Strategy/assignMember', '商户策略分配', 31, 0, 0, 1, 1, '', 4);
+INSERT INTO `pay_auth_rule` (`icon`, `menu_name`, `title`, `pid`, `is_menu`, `is_race_menu`, `type`, `status`, `condition`, `sorts`) VALUES ('fa fa-sliders', 'Strategy/withdrawal', '代付策略', 31, 1, 0, 1, 1, '', 2);
+INSERT INTO `pay_auth_rule` (`icon`, `menu_name`, `title`, `pid`, `is_menu`, `is_race_menu`, `type`, `status`, `condition`, `sorts`) VALUES ('fa fa-product-hunt', 'Strategy/collection', '入金策略', 31, 1, 0, 1, 1, '', 3);
+INSERT INTO `pay_auth_rule` (`icon`, `menu_name`, `title`, `pid`, `is_menu`, `is_race_menu`, `type`, `status`, `condition`, `sorts`) VALUES ('', 'Strategy/index', '策略路由', 31, 0, 0, 1, 1, '', 0);
