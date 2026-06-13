@@ -1459,53 +1459,101 @@ class OrderController extends BaseController
         $where = array();
         $memberid = I("request.memberid", 0, 'intval');
         if ($memberid) {
-            $where['O.pay_memberid'] = array('eq', $memberid);
+            $where['pay_memberid'] = array('eq', $memberid);
+            $todaysumMap['pay_memberid'] = $monthsumMap['pay_memberid'] = $nopaidsumMap['pay_memberid'] = $monthNopaidsumMap['pay_memberid'] = array('eq', $memberid);
+            $profitSumMap['userid'] = $profitMap['userid'] = $profitSumMap['userid'] = $CorrectSumMap['userid'] = $cjsxfMap['userid'] = $cjlrMap['userid'] = $memberid - 10000;
         }
         $this->assign('memberid', $memberid);
-        $orderid = I("request.orderid", '', 'trim,string,strip_tags,htmlspecialchars');
-        if ($orderid) {
-            $where['O.out_trade_id'] = $orderid;
+        $out_trade_id = I("request.out_trade_id", '', 'trim,string,strip_tags,htmlspecialchars');
+        if ($out_trade_id) {
+            $where['out_trade_id'] = $out_trade_id;
         }
-        $this->assign('orderid', $orderid);
+        $this->assign('out_trade_id', $out_trade_id);
         $ddlx = I("request.ddlx", '', 'trim,string,strip_tags,htmlspecialchars');
         if ($ddlx != "") {
-            $where['O.ddlx'] = array('eq', $ddlx);
+            $where['ddlx'] = array('eq', $ddlx);
         }
         $this->assign('ddlx', $ddlx);
         $tongdao = I("request.tongdao", '', 'trim,string,strip_tags,htmlspecialchars');
         if ($tongdao) {
-            $where['O.channel_id'] = array('eq', $tongdao);
+            $where['channel_id'] = array('eq', $tongdao);
+            $accountlist = M('channel_account')->where(['channel_id' => $tongdao])->select();
+            $this->assign('accountlist', $accountlist);
         }
         $this->assign('tongdao', $tongdao);
+        $account = I("request.account", '', 'trim,string,strip_tags,htmlspecialchars');
+        if ($account) {
+            $where['account_id'] = array('eq', $account);
+
+        }
+        $this->assign('account', $account);
         $bank = I("request.bank", '', 'trim,string,strip_tags,htmlspecialchars');
         if ($bank) {
-            $where['O.pay_bankcode'] = array('eq', $bank);
+            $where['pay_bankcode'] = array('eq', $bank);
         }
         $this->assign('bank', $bank);
-        $payOrderid = I('get.pay_orderid', '', 'trim,string,strip_tags,htmlspecialchars');
-        if ($payOrderid) {
-            $where['O.pay_orderid'] = array('eq', $payOrderid);
+        $orderid = I('get.orderid', '', 'trim,string,strip_tags,htmlspecialchars');
+
+        if ($orderid) {
+            $where['pay_orderid'] = array('eq', $orderid);
+            $profitMap['transid'] = $orderid;
         }
-        $this->assign('pay_orderid', $payOrderid);
+        $this->assign('orderid', $orderid);
         $body = I("request.body", '', 'trim,string,strip_tags,htmlspecialchars');
         if ($body) {
-            $where['O.pay_productname'] = array('eq', $body);
+            $where['pay_productname'] = array('eq', $body);
         }
         $this->assign('body', $body);
-        $createtime = urldecode(I("request.createtime", '', 'trim,string,strip_tags,htmlspecialchars'));
-        if ($createtime) {
-            list($cstime, $cetime) = explode('|', $createtime);
-            $where['O.pay_applydate'] = ['between', [strtotime($cstime), strtotime($cetime) ? strtotime($cetime) : time()]];
+        $status = I("request.status", '', 'trim,string,strip_tags,htmlspecialchars');
+        if ($status != "") {
+            if ($status == '1or2') {
+                $where['pay_status'] = array('between', array('1', '2'));
+            } else {
+                $where['pay_status'] = array('eq', $status);
+            }
         }
-        $this->assign('createtime', $createtime);
+        $this->assign('status', $status);
+        $payamount = I("request.payamount", '', 'trim,string,strip_tags,htmlspecialchars');
+        if ($payamount) {
+            $where['pay_amount'] = array('eq', $payamount);
+        }
+        $this->assign('payamount', $payamount);
+
         $successtime = urldecode(I("request.successtime", '', 'trim,string,strip_tags,htmlspecialchars'));
         if ($successtime) {
             list($sstime, $setime) = explode('|', $successtime);
-            $where['O.pay_successdate'] = ['between', [strtotime($sstime), strtotime($setime) ? strtotime($setime) : time()]];
+            $where['pay_successdate'] = ['between', [strtotime($sstime), strtotime($setime) ? strtotime($setime) : time()]];
+            $profitSumMap['datetime'] = $profitMap['datetime'] = $cjsxfMap['datetime'] = $cjlrMap['cldatetime'] = ['between', [$sstime, $setime ? $setime : date('Y-m-d H:i:s')]];
         }
         $this->assign('successtime', $successtime);
+        $createtime = urldecode(I("request.createtime", '', 'trim,string,strip_tags,htmlspecialchars'));
+        if ($createtime) {
+            list($cstime, $cetime) = explode('|', $createtime);
+            $where['pay_applydate'] = ['between', [strtotime($cstime), strtotime($cetime) ? strtotime($cetime) : time()]];
+            $where['lock_status'] = ['neq', '1'];
+            $profitSumMap['datetime'] = $profitMap['datetime'] = $cjsxfMap['datetime'] = $cjlrMap['cldatetime'] = ['between', [$cstime, $cetime ? $cetime : date('Y-m-d H:i:s')]];
+        }
+        //没有搜索条件，默认显示当前
+        if (!$createtime && !$successtime && !$orderid) {
+            $todayBegin = date('Y-m-d') . ' 00:00:00';
+            $todyEnd = date('Y-m-d') . ' 23:59:59';
+            if (!$createtime && !$successtime) {
+                $where['pay_applydate'] = ['between', [strtotime($todayBegin), strtotime($todyEnd)]];
+            }
+            $where['lock_status'] = ['neq', '1'];
+            $createtime = $todayBegin . ' | ' . $todyEnd;
+        }
+        $this->assign('createtime', $createtime);
+
+        $lock_status = I("request.lock_status", 0, 'intval');
+        if ($lock_status > 0) {
+            $where['lock_status'] = array('eq', $lock_status);
+        }else{
+            $where['lock_status'] = ['GT', 0];
+        }
+        $this->assign('lock_status', $lock_status);
+
         $where['pay_status'] = ['in', '1,2'];
-        $where['lock_status'] = ['GT', 0];
 
         $field = 'id,pay_amount,pay_poundage,pay_actualamount,pay_bankname,pay_zh_tongdao,pay_channel_account,pay_memberid,pay_orderid,out_trade_id,pay_applydate,pay_successdate,pay_productname,pay_status,ddlx,three_orderid,pay_ytongdao,lock_status';
         $size = 50;

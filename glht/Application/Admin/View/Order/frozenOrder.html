@@ -112,30 +112,40 @@
           <!--  </div>-->
           <!--</div>-->
           <div class="layui-form-item layui-inline">
-            <label class="layui-form-label">订单状态</label>
+            <label class="layui-form-label">冻结状态</label>
             <div class="layui-input-inline">
-              <select name="status">
+              <select name="lock_status">
                 <option value="">全部状态</option>
-                <option <if condition="$status neq '' && $status eq 0">selected</if> value="0">未处理</option>
-                <option <if condition="$status eq 1">selected</if> value="1">成功，未返回</option>
-                <option <if condition="$status eq 2">selected</if> value="2">成功，已返回</option>
-                <option <if condition="$status eq 3">selected</if> value="3">失败</option>
-                <option <if condition="$status eq '1or2'">selected</if> value="1or2">成功，已/未返回</option>
+                <option <if condition="$lock_status eq 1">selected</if> value="1">冻结中</option>
+                <option <if condition="$lock_status eq 2">selected</if> value="2">已解冻</option>
               </select>
             </div>
           </div>
-          <div class="layui-form-item layui-inline">
-            <label class="layui-form-label">订单描述</label>
-            <div class="layui-input-inline">
-              <input type="text" name="body" value="<{$body|htmlspecialchars}>" placeholder="请输入订单描述" class="layui-input">
-            </div>
-          </div>
-          <div class="layui-form-item layui-inline">
-            <label class="layui-form-label">交易金额</label>
-            <div class="layui-input-inline">
-              <input type="text" name="payamount" value="<{$payamount|htmlspecialchars}>" placeholder="请输入订单金额" class="layui-input">
-            </div>
-          </div>
+<!--          <div class="layui-form-item layui-inline">-->
+<!--            <label class="layui-form-label">订单状态</label>-->
+<!--            <div class="layui-input-inline">-->
+<!--              <select name="status">-->
+<!--                <option value="">全部状态</option>-->
+<!--                <option <if condition="$status neq '' && $status eq 0">selected</if> value="0">未处理</option>-->
+<!--                <option <if condition="$status eq 1">selected</if> value="1">成功，未返回</option>-->
+<!--                <option <if condition="$status eq 2">selected</if> value="2">成功，已返回</option>-->
+<!--                <option <if condition="$status eq 3">selected</if> value="3">失败</option>-->
+<!--                <option <if condition="$status eq '1or2'">selected</if> value="1or2">成功，已/未返回</option>-->
+<!--              </select>-->
+<!--            </div>-->
+<!--          </div>-->
+<!--          <div class="layui-form-item layui-inline">-->
+<!--            <label class="layui-form-label">订单描述</label>-->
+<!--            <div class="layui-input-inline">-->
+<!--              <input type="text" name="body" value="<{$body|htmlspecialchars}>" placeholder="请输入订单描述" class="layui-input">-->
+<!--            </div>-->
+<!--          </div>-->
+<!--          <div class="layui-form-item layui-inline">-->
+<!--            <label class="layui-form-label">交易金额</label>-->
+<!--            <div class="layui-input-inline">-->
+<!--              <input type="text" name="payamount" value="<{$payamount|htmlspecialchars}>" placeholder="请输入订单金额" class="layui-input">-->
+<!--            </div>-->
+<!--          </div>-->
           <div class="layui-form-item layui-inline">
             <button type="submit" class="layui-btn"><span
                     class="glyphicon glyphicon-search"></span> 搜索
