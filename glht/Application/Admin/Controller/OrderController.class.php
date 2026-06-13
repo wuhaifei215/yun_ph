@@ -135,7 +135,7 @@ class OrderController extends BaseController
             $profitSumMap['datetime'] = $profitMap['datetime'] = $cjsxfMap['datetime'] = $cjlrMap['cldatetime'] = ['between', [$cstime, $cetime ? $cetime : date('Y-m-d H:i:s')]];
         }
         //没有搜索条件，默认显示当前
-        if (!$createtime && !$successtime && !$payOrderid && !$orderid) {
+        if (!$createtime && !$successtime && !$orderid) {
             $todayBegin = date('Y-m-d') . ' 00:00:00';
             $todyEnd = date('Y-m-d') . ' 23:59:59';
             if (!$createtime && !$successtime) {
@@ -1316,7 +1316,17 @@ class OrderController extends BaseController
             $member_data['balance_inr'] = ['exp', 'balance_inr-' . $order['pay_actualamount']]; //防止数据库并发脏读
             $member_data['blockedbalance_inr'] = ['exp', "blockedbalance_inr+" . $order['pay_actualamount']];
         }
-        $order = M("order")->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]))->lock(true)->find();
+
+        $OrderModel = D('Order');
+        $tables = $OrderModel->getTables();
+        foreach ($tables as $v){
+            $order = $OrderModel->table($v)->where(["id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]])->find();
+            if(!empty($order)){
+                $realTableName = $v;
+                break;
+            }
+        }
+//        $order = M("order")->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]))->lock(true)->find();
 
         //需要检测是否已解冻，如果未解冻直接修改自动解冻状态，如果解冻，直接扣余额
         $maps['status'] = array('eq', 0);
@@ -1328,7 +1338,7 @@ class OrderController extends BaseController
             $res = M('member')->where(['id' => $userId])->save($member_data);
         }
 
-        $orderRe = M("order")->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]))->save(['lock_status' => 1]);
+        $orderRe = $OrderModel->table($realTableName)->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]))->save(['lock_status' => 1]);
         $data = array();
         $data['userid'] = $userId;
         $data['ymoney'] = $ymoney;
@@ -1365,9 +1375,18 @@ class OrderController extends BaseController
     {
         UserLogService::HTwrite(3, '解冻已冻结订单', '解冻已冻结订单');
         $orderId = I('orderid/d', 0);
-        if (!$orderId)
-            $this->error("订单ID有误");
-        $order = M("order")->where(['id' => $orderId])->find();
+        if (!$orderId) $this->error("订单ID有误");
+
+        $OrderModel = D('Order');
+        $tables = $OrderModel->getTables();
+        foreach ($tables as $v){
+            $order = $OrderModel->table($v)->where(["id" => $orderId])->find();
+            if(!empty($order)){
+                $realTableName = $v;
+                break;
+            }
+        }
+//        $order = M("order")->where(['id' => $orderId])->find();
         if ($order["pay_status"] < 1) {
             $this->error("该订单没有支付成功，不能解冻");
         }
@@ -1392,11 +1411,12 @@ class OrderController extends BaseController
             $member_data['balance_inr'] = ['exp', 'balance_inr+' . $order['pay_actualamount']]; //防止数据库并发脏读
             $member_data['blockedbalance_inr'] = ['exp', "blockedbalance_inr-" . $order['pay_actualamount']];
         }
-        $order = M("order")->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['eq', 1]))->lock(true)->find();
+
+        $order = $OrderModel->table($realTableName)->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['eq', 1]))->lock(true)->find();
         //需要检测是否已解冻，如果未解冻直接修改自动解冻状态，如果解冻，直接扣余额
         $res = M('member')->where(array('id' => $userId))->save($member_data);
         //记录日志
-        $orderRe = M("order")->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['eq', 1]))->save(array("lock_status" => 2));
+        $orderRe = $OrderModel->table($realTableName)->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['eq', 1]))->save(array("lock_status" => 2));
         $data = array();
         $data['userid'] = $userId;
         $data['ymoney'] = $ymoney;
@@ -1484,21 +1504,18 @@ class OrderController extends BaseController
         $this->assign('successtime', $successtime);
         $where['pay_status'] = ['in', '1,2'];
         $where['lock_status'] = ['GT', 0];
-        $count = M('Order')->alias('as O')->where($where)->count();
 
-        $size = 15;
+        $field = 'id,pay_amount,pay_poundage,pay_actualamount,pay_bankname,pay_zh_tongdao,pay_channel_account,pay_memberid,pay_orderid,out_trade_id,pay_applydate,pay_successdate,pay_productname,pay_status,ddlx,three_orderid,pay_ytongdao';
+        $size = 50;
         $rows = I('get.rows', $size, 'intval');
         if (!$rows) {
             $rows = $size;
         }
+        $OrderModel = D('Order');
 
+        $count = $OrderModel->getCount($where);
         $page = new Page($count, $rows);
-        $list = M('Order')->alias('as O')
-            ->where($where)
-            ->limit($page->firstRow . ',' . $page->listRows)
-            ->order('id desc')
-            ->select();
-
+        $list = $OrderModel->getOrderByDateRange($field, $where, $page->firstRow . ',' . $page->listRows, 'id desc');
 
         $this->assign('rows', $rows);
         $this->assign("list", $list);
