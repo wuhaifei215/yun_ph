@@ -611,10 +611,8 @@ class StrategyController extends BaseController
             }
         }
 
-
         // 获取策略列表
-        $strategies = M('Strategy')->where(['type' => $type, 'status' => 1])->order('id ASC')->select();
-
+        $strategies = M('Strategy')->where(['type' => $type, 'status' => 1, 'currency' => $currency])->order('id ASC')->select();
 
         $this->assign('type', $type);
         $this->assign('currency', $currency);
