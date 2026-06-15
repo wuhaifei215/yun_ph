@@ -25,7 +25,7 @@
                         <h5><{$typename}>商户策略分配</h5>
                         <div class="row">
                             <div class="col-sm-2 pull-right">
-                                <a href="<{:U('batchAssign?type='.$type.'&currency='.$currency)}>" class="layui-btn layui-btn-sm">批量分配</a>
+                                <a href="<{:U("batchAssign",['type'=>$type, 'currency'=>$currency])}>" class="layui-btn layui-btn-sm">批量分配</a>
                             </div>
                         </div>
                     </div>
