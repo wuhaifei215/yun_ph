@@ -90,7 +90,7 @@
                                         <td>
                                             <div class="layui-btn-group">
                                                 <a href="<{:U('tierList?strategyid='.$p[id])}>" class="layui-btn layui-btn-small">档位管理</a>
-                                                <button class="layui-btn layui-btn-small" onclick="editStrategy('<{:U('edit?id='.$p[id].'&type='.$type)}>')">编辑</button>
+                                                <button class="layui-btn layui-btn-small" onclick="editStrategy('<{:U("edit",["id"=>$p["id"],"type"=> $type])}>')">编辑</button>
                                                 <button class="layui-btn layui-btn-small layui-btn-danger" onclick="delStrategy('<{:U('del')}>', <{$p.id}>, <{$p.member_count}>)">删除</button>
                                             </div>
                                         </td>
