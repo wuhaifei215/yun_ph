@@ -457,6 +457,13 @@ class StrategyController extends BaseController
         if (!$member) {
             $this->error('商户不存在');
         }
+        // 国家列表
+        $country = M('Country')->where(['status' => 1])->select();
+        foreach ($country as $k => $v){
+            if($member['country_id'] === $v['id']){
+                $member['currency'] = $v['currency'];
+            }
+        }
 
         // 获取可用的策略列表（仅显示与商户同国家的策略）
         $strategys = M('Strategy')->where(['type' => $type, 'status' => 1, 'currency' => $member['currency']])->select();
