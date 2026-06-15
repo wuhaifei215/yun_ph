@@ -36,7 +36,7 @@
                               <select name="country_id">
                                 <option value="">全部国家</option>
                                 <volist name="country" id="vo">
-                                  <option <if condition="$country_id eq $vo['id']">selected</if> value="<{$vo.id}>"><{$vo.name}>（<{$vo.code}>）</option>
+                                  <option <if condition="$country_id eq $vo['id']">selected</if> value="<{$vo.id}>"><{$vo.title}>（<{$vo.code}>）</option>
                                 </volist>
                               </select>
                             </div>
@@ -145,7 +145,7 @@
                                 </td>
                                 <td>
                                     <volist name="country" id="co">
-                                      <if condition="$vo[country_id] eq $co['id']"><{$co.name}>（<{$co.code}>）</if>
+                                      <if condition="$vo[country_id] eq $co['id']"><{$co.title}>（<{$co.code}>）</if>
                                     </volist>
                                 </td>
                                 <td>
