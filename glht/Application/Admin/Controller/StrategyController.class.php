@@ -544,17 +544,24 @@ class StrategyController extends BaseController
             ->select();
 
         // 获取商户策略配置
-        foreach ($members as $k => $v) {
-            $memberStrategy = M('MemberStrategy')->where(['userid' => $v['id'], 'type' => $type])->find();
+        foreach ($members as $uk => $uv) {
+            $memberStrategy = M('MemberStrategy')->where(['userid' => $uv['id'], 'type' => $type])->find();
             if ($memberStrategy && $memberStrategy['strategyid'] > 0) {
                 $strategy = M('Strategy')->find($memberStrategy['strategyid']);
-                $members[$k]['strategy'] = $strategy;
-                $members[$k]['strategy_status'] = $memberStrategy['status'];
+                $members[$uk]['strategy'] = $strategy;
+                $members[$uk]['strategy_status'] = $memberStrategy['status'];
             } else {
-                $members[$k]['strategy'] = null;
-                $members[$k]['strategy_status'] = 0;
+                $members[$uk]['strategy'] = null;
+                $members[$uk]['strategy_status'] = 0;
+            }
+
+            foreach ($country as $k => $v){
+                if($uv['country_id'] === $v['id']){
+                    $members[$uk]['currency'] = $v['title'];
+                }
             }
         }
+
 
         $this->assign('type', $type);
         $this->assign('typename', $typename);
@@ -589,6 +596,14 @@ class StrategyController extends BaseController
         }
         $this->assign('currency', $currency);
         $userList = M('Member')->where($where)->order('id desc')->select();
+        foreach ($userList as $uk => $uv){
+            foreach ($country as $k => $v){
+                if($uv['country_id'] === $v['id']){
+                    $userList[$uk]['currency'] = $v['title'];
+                }
+            }
+        }
+
 
         // 获取策略列表
         $strategies = M('Strategy')->where(['type' => $type, 'status' => 1])->order('id ASC')->select();
