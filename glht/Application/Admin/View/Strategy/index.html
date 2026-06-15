@@ -54,7 +54,7 @@
                                 </select>
                             </div>
                             <button type="submit" class="layui-btn">筛选</button>
-                            <a href="<{:U('memberList?type='.$type.'&currency='.$currency)}>" class="layui-btn layui-btn-normal">商户策略分配</a>
+                            <a href="<{:U("memberList",["currency"=>$currency,"type"=> $type])}>" class="layui-btn layui-btn-normal">商户策略分配</a>
                         </form>
 
                         <div class="table-responsive">
