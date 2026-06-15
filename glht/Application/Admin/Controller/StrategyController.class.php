@@ -486,6 +486,9 @@ class StrategyController extends BaseController
     public function memberList()
     {
         UserLogService::HTwrite(1, '查看商户策略列表', '查看商户策略列表');
+        // 国家列表
+        $country = M('Country')->where(['status' => 1])->select();
+        $this->assign('country', $country);
 
         $type = I('get.type', 1, 'intval');
         $hasStrategy = I('get.has_strategy', '', 'trim,string,strip_tags,htmlspecialchars');
@@ -514,11 +517,14 @@ class StrategyController extends BaseController
         }
 
         if ($currency !== '') {
-            $memberWhere['currency'] = $currency;
+            $countryId = 0;
+            foreach ($country as $k => $v){
+                if($v['currency'] === $currency){
+                    $countryId = $v['id'];
+                }
+            }
+            $memberWhere['country_id'] = $countryId;
         }
-        // 国家列表
-        $country = M('Country')->where(['status' => 1])->select();
-        $this->assign('country', $country);
         $this->assign('currency', $currency);
 
         // 获取商户列表
@@ -564,21 +570,29 @@ class StrategyController extends BaseController
      */
     public function batchAssign()
     {
+        // 国家列表
+        $country = M('Country')->where(['status' => 1])->select();
+
         $type = I('get.type', 1, 'intval');
         $currency = I('get.currency', C('DEFAULT_COUNTRY'), 'trim,string,strip_tags,htmlspecialchars');
 
         // 获取商户列表（按国家筛选）
         $where = ['status' => 1];
         if ($currency !== '') {
-            $where['currency'] = $currency;
+            $countryId = 0;
+            foreach ($country as $k => $v){
+                if($v['currency'] === $currency){
+                    $countryId = $v['id'];
+                }
+            }
+            $where['country_id'] = $countryId;
         }
+        $this->assign('currency', $currency);
         $userList = M('Member')->where($where)->order('id desc')->select();
 
         // 获取策略列表
         $strategies = M('Strategy')->where(['type' => $type, 'status' => 1])->order('id ASC')->select();
 
-        // 国家列表
-        $country = M('Country')->where(['status' => 1])->select();
 
         $this->assign('type', $type);
         $this->assign('currency', $currency);
@@ -593,12 +607,24 @@ class StrategyController extends BaseController
      */
     public function batchAssignByAgency()
     {
+        // 国家列表
+        $country = M('Country')->where(['status' => 1])->select();
+
         $type = I('get.type', 1, 'intval');
         $currency = I('get.currency', C('DEFAULT_COUNTRY'), 'trim,string,strip_tags,htmlspecialchars');
 
         // 获取包网列表（按国家筛选：只显示该国家有商户的包网）
         if ($currency !== '') {
-            $memberAgencyIds = M('Member')->where(['status' => 1, 'currency' => $currency])->getField('agency_id', true);
+            $where = ['status' => 1];
+            $countryId = 0;
+            foreach ($country as $k => $v){
+                if($v['currency'] === $currency){
+                    $countryId = $v['id'];
+                }
+            }
+            $where['country_id'] = $countryId;
+
+            $memberAgencyIds = M('Member')->where($where)->getField('agency_id', true);
             $memberAgencyIds = array_filter($memberAgencyIds);
             if (empty($memberAgencyIds)) {
                 $memberAgencyIds = [0];
@@ -611,8 +637,6 @@ class StrategyController extends BaseController
         // 获取策略列表
         $strategies = M('Strategy')->where(['type' => $type, 'status' => 1])->order('id ASC')->select();
 
-        // 国家列表
-        $country = M('Country')->where(['status' => 1])->select();
 
         $this->assign('type', $type);
         $this->assign('currency', $currency);
