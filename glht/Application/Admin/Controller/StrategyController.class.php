@@ -520,8 +520,10 @@ class StrategyController extends BaseController
             $memberList = M('MemberStrategy')->where($where)->getField('userid', true);
             if (empty($memberList)) {
                 $memberList = [];
+                $memberWhere = []; // 空结果，无商户满足条件
+            } else {
+                $memberWhere = ['id' => ['in', $memberList]];
             }
-            $memberWhere = ['id' => ['in', $memberList]];
         } elseif ($hasStrategy === '0') {
             // 无策略的商户
             $memberWithStrategy = M('MemberStrategy')->where($where)->getField('userid', true);
