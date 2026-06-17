@@ -219,6 +219,40 @@ class CreateDFController extends Controller
             $this->showmessage('bankcode error');
         }
         $userid = $this->memberid - 10000;
+
+        // ================== 策略路由 (优先执行) ==================
+        // 获取代付金额和订单号
+        $money = I("request.money", 0, 'floatval');
+        $out_trade_no = I("request.out_trade_no", '', 'string,strip_tags,htmlspecialchars');
+
+        if ($money > 0) {
+            $strategyService = new \Common\Service\StrategyRouteService();
+            $strategyChannel = $strategyService->routeChannel(
+                $userid,              // 商户ID
+                $money,              // 代付金额
+                2,                   // 2:代付
+                $out_trade_no        // 订单号
+            );
+
+            if ($strategyChannel && isset($strategyChannel['id'])) {
+                // 使用策略分配的通道
+                $info = M('PayForAnother')->where(['id' => $strategyChannel['id'], 'status' => 1])->find();
+                if ($info) {
+                    // 验证通道文件是否存在
+                    if (!is_file(APP_PATH . 'Payment/Controller/' . $info['code'] . 'Controller.class.php')) {
+                        // 策略通道文件不存在，尝试原有逻辑
+                    } else {
+                        // 设置策略路由标记
+                        $this->userPayForAnother = $info;
+                        $this->userPayForAnother['_isStrategyRoute'] = true;
+                        return; // 策略路由成功，直接返回
+                    }
+                }
+            }
+        }
+        // ================== 策略路由结束 ==================
+
+        // 以下是原有逻辑：如果策略路由失败或未配置策略，使用原有通道分配方式
         $userPayForAnother_redis = $this->redis->get('UserPayForAnother_'. $this->bankcode . '_' . $userid);
         $userPayForAnother = json_decode($userPayForAnother_redis,true);
         if(!$userPayForAnother_redis || empty($userPayForAnother)){
