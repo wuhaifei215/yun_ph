@@ -386,10 +386,13 @@ class StrategyController extends BaseController
      */
     public function assignMember()
     {
+        // 国家列表
+        $country = M('Country')->where(['status' => 1])->select();
         if (IS_POST) {
             $userid = I('post.userid', 0, 'intval');
             $strategyId = I('post.strategyid', 0, 'intval');
             $type = I('post.type', 1, 'intval');
+
 
             if ($userid <= 0) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '商户ID错误']);
@@ -410,6 +413,13 @@ class StrategyController extends BaseController
                 if ($strategy['type'] != $type) {
                     $this->ajaxReturn(['status' => 0, 'msg' => '策略类型不匹配']);
                 }
+
+                foreach ($country as $k => $v){
+                    if($member['country_id'] === $v['id']){
+                        $member['currency'] = $v['currency'];
+                    }
+                }
+
                 // 国家校验
                 if ($strategy['currency'] !== $member['currency']) {
                     $this->ajaxReturn(['status' => 0, 'msg' => '策略国家与商户不匹配']);
@@ -443,48 +453,49 @@ class StrategyController extends BaseController
             }
 
             $this->ajaxReturn(['status' => $res ? 1 : 0, 'msg' => $res ? '操作成功' : '操作失败']);
-        }
+        } else {
+            $userid = I('get.userid', 0, 'intval');
+            $type = I('get.type', 1, 'intval');
+            $typename = isset($this->typeMap[$type]) ? $this->typeMap[$type] : '代收';
 
-        $userid = I('get.userid', 0, 'intval');
-        $type = I('get.type', 1, 'intval');
-        $typename = isset($this->typeMap[$type]) ? $this->typeMap[$type] : '代收';
-
-        if ($userid <= 0) {
-            $this->error('参数错误');
-        }
-
-        $member = M('Member')->find($userid);
-        if (!$member) {
-            $this->error('商户不存在');
-        }
-        // 国家列表
-        $country = M('Country')->where(['status' => 1])->select();
-        foreach ($country as $k => $v){
-            if($member['country_id'] === $v['id']){
-                $member['currency'] = $v['currency'];
+            if ($userid <= 0) {
+                $this->error('参数错误');
             }
+
+            $member = M('Member')->find($userid);
+            if (!$member) {
+                $this->error('商户不存在');
+            }
+
+            foreach ($country as $k => $v){
+                if($member['country_id'] === $v['id']){
+                    $member['currency'] = $v['currency'];
+                }
+            }
+
+            // 获取可用的策略列表（仅显示与商户同国家的策略）
+            $strategys = M('Strategy')->where(['type' => $type, 'status' => 1, 'currency' => $member['currency']])->select();
+
+            // 获取当前配置
+            $current = M('MemberStrategy')->where(['userid' => $userid, 'type' => $type])->find();
+
+            // 获取当前策略的详细信息
+            if ($current && $current['strategyid'] > 0) {
+                $currentStrategy = M('Strategy')->find($current['strategyid']);
+                $currentTiers = M('StrategyTier')->where(['strategyid' => $current['strategyid'], 'status' => 1])->order('sort ASC')->select();
+                $current['strategy_info'] = $currentStrategy;
+                $current['tiers'] = $currentTiers;
+            }
+
+            $this->assign('member', $member);
+            $this->assign('strategys', $strategys);
+            $this->assign('current', $current);
+            $this->assign('type', $type);
+            $this->assign('typename', $typename);
+            $this->display();
         }
 
-        // 获取可用的策略列表（仅显示与商户同国家的策略）
-        $strategys = M('Strategy')->where(['type' => $type, 'status' => 1, 'currency' => $member['currency']])->select();
 
-        // 获取当前配置
-        $current = M('MemberStrategy')->where(['userid' => $userid, 'type' => $type])->find();
-
-        // 获取当前策略的详细信息
-        if ($current && $current['strategyid'] > 0) {
-            $currentStrategy = M('Strategy')->find($current['strategyid']);
-            $currentTiers = M('StrategyTier')->where(['strategyid' => $current['strategyid'], 'status' => 1])->order('sort ASC')->select();
-            $current['strategy_info'] = $currentStrategy;
-            $current['tiers'] = $currentTiers;
-        }
-
-        $this->assign('member', $member);
-        $this->assign('strategys', $strategys);
-        $this->assign('current', $current);
-        $this->assign('type', $type);
-        $this->assign('typename', $typename);
-        $this->display();
     }
 
     /**
@@ -507,10 +518,11 @@ class StrategyController extends BaseController
         if ($hasStrategy === '1') {
             // 有策略的商户
             $memberList = M('MemberStrategy')->where($where)->getField('userid', true);
-            if (empty($memberList)) {
-                $memberList = [];
+            if (!empty($memberList)) {
+                $memberWhere = ['id' => ['in', $memberList]];
+            }else {
+                $memberWhere = [];
             }
-            $memberWhere = ['id' => ['in', $memberList]];
         } elseif ($hasStrategy === '0') {
             // 无策略的商户
             $memberWithStrategy = M('MemberStrategy')->where($where)->getField('userid', true);
