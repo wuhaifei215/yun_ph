@@ -41,7 +41,7 @@ class GcashEWPayController extends PayController
         $native = array(
             'merchantNo' => $return['mch_id'],
             'merchantOrder' => $return['orderid'],
-            'channel' => 'PT01',
+            'channel' => 'QRPH_GCASH',
             'amount' => sprintf('%.2f', $return['amount']),
             'currency' => 'PHP',
             'dateTime' => date('ymdHis'),
