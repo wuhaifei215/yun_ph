@@ -174,7 +174,7 @@ class EWPayDFGcashController extends PaymentController
             $returnContent = $this->http_post_json($config['serverreturn'], $post_data);
             log_place_order($this->code . '_queryBalance', "返回", $returnContent);    //日志
             $return = json_decode($returnContent,true);
-            if($return['code'] === 0){
+            if($return['code'] === "0"){
                 $result = $return['data'];
                 
                 $balance = $result['available_balance'];  //可用金额
