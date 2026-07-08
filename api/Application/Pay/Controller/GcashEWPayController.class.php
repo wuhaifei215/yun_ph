@@ -44,7 +44,7 @@ class GcashEWPayController extends PayController
             'channel' => 'PT01',
             'amount' => sprintf('%.2f', $return['amount']),
             'currency' => 'PHP',
-            'dateTime' => date('Ymd'),
+            'dateTime' => date('YmdHis'),
             'callbackUrl' => $return["notifyurl"],
         );
         $native['signature'] = $this->get_sign($native, $return['signkey']);
@@ -111,7 +111,7 @@ class GcashEWPayController extends PayController
         // $check_data = sqlInj($res_data);
         // if ($check_data === false) return;
         $OrderModel = D('Order');
-        $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
+        $date = date('YmdHis',strtotime(substr($orderid, 0, 8)));  //获取订单日期
         $tablename = $OrderModel->getRealTableName($date);
 
         $orderList = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();

@@ -35,7 +35,7 @@ class EWPayDFGcashController extends PaymentController
             "bankCode" => $data['bankname'],    //银行代码
             "bankAccountName" => $data['bankfullname'],
             "bankAccountNo" => $data['banknumber'],    //账号
-            'datetime' => date('Ymd'),
+            'datetime' => date('YmdHis'),
             "callbackUrl" => 'https://' . C('NOTIFY_DOMAIN') . "/Payment_" . $this->code . "_notifyurl.html",      //异步通知地址
         );
         $post_data["signature"] = $this->get_sign($post_data, $config['signkey']);
@@ -166,7 +166,7 @@ class EWPayDFGcashController extends PaymentController
             $config = M('pay_for_another')->where(['code' => $this->code])->find();
             $post_data = array(
                 "merchantNo" => $config['mch_id'], //商户号
-                'datetime' => date('Ymd'),
+                'datetime' => date('YmdHis'),
             );
             $post_data["signature"] = $this->get_sign($post_data, $config['signkey']);
             log_place_order($this->code . '_queryBalance', "提交", json_encode($post_data));    //日志
@@ -207,7 +207,7 @@ AAA;
     {
         $post_data = array(
             "merchantNo" => $config['mch_id'], //商户号
-            'datetime' => date('Ymd'),
+            'datetime' => date('YmdHis'),
         );
         $post_data["signature"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code . '_queryBalance2', "提交", json_encode($post_data));    //日志
@@ -227,7 +227,7 @@ AAA;
         $post_data = [
             "merchantNo" => $config['mch_id'], //商户号
             'merchantOrder' => $data['orderid'],
-            'datetime' => date('Ymd'),
+            'datetime' => date('YmdHis'),
         ];
         $post_data["signature"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code . '_PaymentQuery', $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
