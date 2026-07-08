@@ -134,7 +134,7 @@ class GcashEWPayController extends PayController
 
         $sign = $this->get_sign($res_data, $orderList['key']);
         if ($sign == $res_data["signature"]) {
-            if($res_data['status'] === "4"){     //訂單狀態：0=未處理, 1=處理中, 3=失敗, 4=成功
+            if($res_data['status'] === 4){     //訂單狀態：0=未處理, 1=處理中, 3=失敗, 4=成功
                 $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
                 if ($re !== false) {
                     log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志

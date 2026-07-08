@@ -123,7 +123,7 @@ class EWPayDFGcashController extends PaymentController
         
         $sign = $this->get_sign($re_data,$config['signkey']);
         if ($sign === $re_data["signature"]) {
-            if ($re_data['status'] === "4") {     //訂單狀態：0=未處理中, 1=處理中, 3=失敗, 4=成功
+            if ($re_data['status'] === 4) {     //訂單狀態：0=未處理中, 1=處理中, 3=失敗, 4=成功
 //                if($re_data['invoiceNo']){
 //                    $re_save = $Wttklistmodel->table($tableName)->where(['orderid' => $orderid])->save(['billno'=>$re_data['invoiceNo'],'additional'=>$re_data['channelName']]);
 //                }
@@ -135,7 +135,7 @@ class EWPayDFGcashController extends PaymentController
                 // $this->handle($Order['id'], 2, $data, $tableName);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
                 $json_result = "success";
-            } elseif ($re_data['status'] === "3") {
+            } elseif ($re_data['status'] === 3) {
                 //代付失败
                 $data = [
                     'memo' => '代付失败--'.$re_data['errMsg'],
