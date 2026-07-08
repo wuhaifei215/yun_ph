@@ -115,7 +115,10 @@ class GcashEWPayController extends PayController
         $tablename = $OrderModel->getRealTableName($date);
 
         $orderList = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();
-        if (!$orderList) return;
+        if (!$orderList) {
+            log_place_order($this->code . '_notifyurl', $orderid, '未查询到');    //日志
+            return;
+        }
 
         //验证IP白名单
         if ($this->verifyIpWhitelist($orderList['channel_id'], $orderid) !== true) {
