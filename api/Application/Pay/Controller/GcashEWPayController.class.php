@@ -111,10 +111,8 @@ class GcashEWPayController extends PayController
         // $check_data = sqlInj($res_data);
         // if ($check_data === false) return;
         $OrderModel = D('Order');
-        $date = date('ymdHis',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        log_place_order($this->code . '_notifyurl', $orderid . "----date", $date);    //日志
+        $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
         $tablename = $OrderModel->getRealTableName($date);
-        log_place_order($this->code . '_notifyurl', $orderid . "----tablename", $tablename);    //日志
 
         $orderList = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();
         if (!$orderList) {
