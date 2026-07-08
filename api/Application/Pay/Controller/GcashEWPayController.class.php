@@ -133,7 +133,7 @@ class GcashEWPayController extends PayController
         }
 
         $sign = $this->get_sign($res_data, $orderList['key']);
-        if ($sign == $res_data["sign"]) {
+        if ($sign == $res_data["signature"]) {
             if($res_data['status'] === "4"){     //訂單狀態：0=未處理, 1=處理中, 3=失敗, 4=成功
                 $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
                 if ($re !== false) {
@@ -148,7 +148,7 @@ class GcashEWPayController extends PayController
             }
         } else {
             log_place_order($this->code . '_notifyurl', $orderid . "----签名错误，加密后", $sign);    //日志
-            $json_result = "fail";
+            $json_result = "sign fail";
         }
         echo $json_result;
         try{
