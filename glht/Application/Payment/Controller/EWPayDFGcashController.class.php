@@ -214,7 +214,7 @@ AAA;
         $returnContent = $this->http_post_json($config['serverreturn'], $post_data);
         log_place_order($this->code . '_queryBalance2', "返回", $returnContent);    //日志
         $result = json_decode($returnContent, true);
-        if ($result['code'] === 0) {
+        if ($result['code'] === "0") {
             $result_data['resultCode'] = "0";
             $result_data['balance'] = $result['available_balance'];
         }
@@ -234,7 +234,7 @@ AAA;
         $returnContent = $this->http_post_json($config['query_gateway'], $post_data);
         log_place_order($this->code . '_PaymentQuery', $data['orderid'] . "----返回", $returnContent);    //日志
         $result = json_decode($returnContent, true);
-        if ($result['code'] === 0) {
+        if ($result['code'] === "0") {
             switch ($result['data']['status']) {       //訂單狀態：0=未處理, 1=處理中, 3=失敗, 4=成功
                 case 0:
                 case 1:
