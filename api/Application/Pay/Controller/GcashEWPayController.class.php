@@ -44,7 +44,7 @@ class GcashEWPayController extends PayController
             'channel' => 'PT01',
             'amount' => sprintf('%.2f', $return['amount']),
             'currency' => 'PHP',
-            'dateTime' => date('Y-m-d'),
+            'dateTime' => date('Ymd'),
             'callbackUrl' => $return["notifyurl"],
         );
         $native['signature'] = $this->get_sign($native, $return['signkey']);
