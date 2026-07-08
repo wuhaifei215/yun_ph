@@ -117,7 +117,7 @@ class EWPayDFGcashController extends PaymentController
         $post_data = array(
             "merchantNo" => $config['mch_id'], //商户号
             "merchantOrder" => $data['orderid'], //订单号
-            'channel' => 'PT01',
+            'channel' => 'BANK_CARD',
             "amount" => sprintf('%.2f', $data['money']),  //提现金额
             "currency" =>"PHP",
             "bankCode" => $bank_code,    //银行代码
