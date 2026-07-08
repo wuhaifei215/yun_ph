@@ -6,6 +6,87 @@ class EWPayDFGcashController extends PaymentController
 {
     private $code = '';
 
+    private $bankCode = [
+        'binangonan' => 'PH_BRB',
+        'aub' => 'PH_AUB',
+        'bdouni' => 'PH_BDO',
+        'bankofchina' => 'PH_BCH',
+        'landbank' => 'PH_LBP',
+        'lazada' => 'PH_APY',
+        'metrobank' => 'PH_MET',
+        'bpi' => 'PH_BPI',
+        'cimb' => 'PH_CPI',
+        'cisbayad' => 'PH_CIS',
+        'ctbc' => 'PH_CCB',
+        'dungganon' => 'PH_DBI',
+        'eastwest_rural' => 'PH_EWR',
+        'eastwest' => 'PH_EWB',
+        'gotyme' => 'PH_GOT',
+        'gcash' => 'PH_GCASH',
+        'infoserve' => 'PH_IEM',
+        'isla' => 'PH_ISL',
+        'seabank' => 'PH_SEA',
+        'malayan' => 'PH_MSB',
+        'mcb' => 'PH_MCB',
+        'mayabank' => 'PH_MYA',
+        'omnipay' => 'PH_OPI',
+        'allbank' => 'PH_ALB',
+        'palawanpay' => 'PH_PPS',
+        'partnerrb' => 'PH_PAR',
+        'producers' => 'PH_PRB',
+        'rcbc' => 'PH_RCI',
+        'camalig' => 'PH_CMG',
+        'shopeepay' => 'PH_SPP',
+        'starpay' => 'PH_SPY',
+        'tayocash' => 'PH_TCI',
+        'tonik' => 'PH_TDB',
+        'UNO' => 'PH_UNO',
+        'uniondigital' => 'PH_UDB',
+        'ussc' => 'PH_UMS',
+        'zybi' => 'PH_ZTI',
+        'cardbank' => 'PH_CRD',
+        'sme' => 'PH_SME',
+        'dbp' => 'PH_DBP',
+        'unionbank' => 'PH_UBP',
+        'standard_chartered' => 'PH_SCB',
+        'traxionpay' => 'PH_TPI',
+        'sunsavings' => 'PH_SSB',
+        'sterling' => 'PH_SBA',
+        'maybank' => 'PH_MPI',
+        'pbcom' => 'PH_PBC',
+        'pnb' => 'PH_PNB',
+        'security' => 'PH_SEC',
+        'equicom' => 'PH_EQB',
+        'psbank' => 'PH_PSB',
+        'robinsons' => 'PH_RBN',
+        'ucpb' => 'PH_USB',
+        'paymaya' => 'PH_PPI',
+        'veterans' => 'PH_PVB',
+        'quezonbank' => 'PH_QRB',
+        'bangkomabuhay' => 'PH_BMB',
+        'chinabanksavings' => 'PH_CBS',
+        'bankofcommerce' => 'PH_BOC',
+        'chinabank' => 'PH_CBC',
+        'cebuanal' => 'PH_CLB',
+        'bdo' => 'PH_ONB',
+        'dumaguetebankx' => 'PH_DCB',
+        'legazpi' => 'PH_LSB',
+        'queenbank' => 'PH_QCB',
+        'netbank' => 'PH_NBK',
+        'guinobatan' => 'PH_RBG',
+        'bpibanko' => 'PH_BGB',
+        'grabpay' => 'PH_GBY',
+        'philtrust' => 'PH_PTC',
+        'PayMongo' => 'PH_PMG',
+        'cantilan' => 'PH_CBI',
+        'marcopay' => 'PH_MCP',
+        'citysavings' => 'PH_CSV',
+        'easypay' => 'PH_EPG',
+        'ownb' => 'PH_OWB',
+        'pdax' => 'PH_PDX',
+        'speedypay' => 'PH_SPD',
+    ];
+
     public function __construct()
     {
         $matches = [];
@@ -17,11 +98,18 @@ class EWPayDFGcashController extends PaymentController
     public function PaymentExec($data, $config)
     {
         if($data['type'] == 'Gcash'){
-            $type = 'gcash';
+            $bank_code = 'PH_GCASH';
         } elseif ($data['type'] == 'Maya'){
-            $type = 'paymaya';
+            $bank_code = 'PH_MYA';
         } elseif ($data['type'] == 'Bank'){
-            $type = $data['bankname'];
+            foreach ($this->bankCode as $k => $v) {
+                if ($k == $data['bankname']) {
+                    $bank_code = $v;
+                }
+            }
+            if (!$bank_code) {
+                return ['status' => 3, 'msg' => '该银行不支持！'];
+            }
         } else {
             $return = ['status' => 0, 'msg' => '支付类型错误'];
             return $return;
@@ -32,7 +120,7 @@ class EWPayDFGcashController extends PaymentController
             'channel' => 'PT01',
             "amount" => sprintf('%.2f', $data['money']),  //提现金额
             "currency" =>"PHP",
-            "bankCode" => $data['bankname'],    //银行代码
+            "bankCode" => $bank_code,    //银行代码
             "bankAccountName" => $data['bankfullname'],
             "bankAccountNo" => $data['banknumber'],    //账号
             'dateTime' => date('ymdHis'),
