@@ -100,7 +100,7 @@ class EWPayDFGcashController extends PaymentController
         if($data['type'] == 'Gcash'){
             $bank_code = 'PH_GCASH';
         } elseif ($data['type'] == 'Maya'){
-            $bank_code = 'PH_MYA';
+            $bank_code = 'PH_PPI';
         } elseif ($data['type'] == 'Bank'){
             foreach ($this->bankCode as $k => $v) {
                 if ($k == $data['bankname']) {
