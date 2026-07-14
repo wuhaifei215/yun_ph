@@ -85,6 +85,7 @@ class EWPayDFGcashController extends PaymentController
         'ownb' => 'PH_OWB',
         'pdax' => 'PH_PDX',
         'speedypay' => 'PH_SPD',
+        'coins' => 'PH_DCP',
     ];
 
     public function __construct()

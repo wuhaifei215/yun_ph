@@ -40,7 +40,7 @@ class PakJazzcashGreyLinesController extends PayController
         $site = trim($return['unlockdomain']) ? $return['unlockdomain'] . '/' : $_site;
 
         /*********************************引入支付方类*********************************/
-        $authorization = $this->getOAuth($config);
+        $authorization = $this->getOAuth($return);
         if(!isset($authorization['token'])){
             $return = ['status' => 0, 'msg' => 'login error'];
             log_place_order($this->code, $return['orderid'], "token error");    //日志
