@@ -20,7 +20,7 @@ class ApiNewController extends Controller
     public function __construct()
     {
         parent::__construct();
-        
+
         $matches = [];
         preg_match('/([\da-zA-Z\_]+)Controller$/', __CLASS__, $matches);
         $this->code = $matches[1];
@@ -93,11 +93,43 @@ class ApiNewController extends Controller
         self::to_do($input);
         return 'True';
     }
-    
-   public function send($chatId, $text,$message_id='',$parse_mode='',$markup=''){
-        return $this -> sendMessage($chatId, $text, $message_id, $parse_mode,$markup);
+
+    public function send($chatId, $text,$message_id='',$parse_mode='',$markup=''){
+        return $this->sendMessage($chatId, $text, $message_id, $parse_mode,$markup);
     }
 
+    // 编辑消息的内联键盘（用于更新按钮状态）
+    public function editMessageReplyMarkup($chatId, $messageId, $markup='')
+    {
+        $url = 'https://api.telegram.org/bot' . $this->token . '/editMessageReplyMarkup';
+        $data = [
+            'chat_id' => $chatId,
+            'message_id' => $messageId,
+        ];
+        if($markup != ''){
+            $data['reply_markup'] = json_encode($markup, JSON_UNESCAPED_UNICODE);
+        }
+        log_place_order($this->code . '_editMessageReplyMarkup', "更新按钮", json_encode($data, JSON_UNESCAPED_UNICODE));
+        $result = curlPost($url, $data);
+        $result = json_decode($result, true);
+        return $result;
+    }
+
+    // 发送处理完成后的新键盘（按钮变灰/显示已处理）
+    private function sendProcessedKeyboard($chatId, $messageId, $action, $username)
+    {
+        if ($action === 'pass') {
+            $btn_text = '已通过';
+        } else {
+            $btn_text = '已驳回';
+        }
+        $markup = [
+            'inline_keyboard' => [[
+                ['text' => $username . "：" . $btn_text, 'callback_data' => 'processed']
+            ]]
+        ];
+        return $this->editMessageReplyMarkup($chatId, $messageId, $markup);
+    }
 
     // 回复用户信息
     private function sendMessage($chatId, $text,$message_id='',$parse_mode='',$markup='')
@@ -119,7 +151,7 @@ class ApiNewController extends Controller
         }
         if($markup!=''){
             $data['reply_markup'] = json_encode($markup
-            , JSON_UNESCAPED_UNICODE);
+                , JSON_UNESCAPED_UNICODE);
         }
         log_place_order($this->code . '_sendMessage', "发送", json_encode($data, JSON_UNESCAPED_UNICODE));    //日志
         $result = $this->curlPost($url, $data);
@@ -154,8 +186,8 @@ class ApiNewController extends Controller
             return "sendError";
         }
     }
-    
-        // 回复用户信息
+
+    // 回复用户信息
     private function sendPhoto($chatId, $photo, $text='', $message_thread_id='')
     {
         $url = 'https://api.telegram.org/bot' . $this->token . '/sendPhoto';
@@ -174,7 +206,7 @@ class ApiNewController extends Controller
         $result = $this->curlPost($url, $data);
         // log_place_order($this->code . '_sendPhoto', "返回", $result);    //日志
         $result = json_decode($result, true);
-         if ($result['ok'] == true) {
+        if ($result['ok'] == true) {
             return $result;
         } else {
             // 记录详细错误信息
@@ -206,7 +238,7 @@ class ApiNewController extends Controller
             $username = $callback_query['from']['username'];
             $chat_id = $callback_query['message']['chat']['id'];
             $message_id = $callback_query['message']['message_id'];
-            
+
             $userInfo = self::get_user($chat_id);
             $operator_arr = explode("\r\n", $userInfo['info']['operators']);
             if (trim($userInfo['info']['operators']) =='' || empty($operator_arr)) {
@@ -224,16 +256,16 @@ class ApiNewController extends Controller
                 $this->sendMessage($chat_id, $message, $message_id);
                 return;
             }
-            
-            
-            
+
+
+
             //存缓存。防止重复操作
             $redis = $this->redis_connect();
             if($redis->get('callback_query' . $chat_id . $message_id)){
                 return;
             }
             $redis->set('callback_query' . $chat_id . $message_id ,'1',600);
-            
+
             $text = $callback_query['data'];
             $str = explode(' ', $text);
             if($str[0] === 'pass'){       //通过
@@ -246,7 +278,7 @@ class ApiNewController extends Controller
                 log_place_order($this->code . '_callback_query', "异常", json_encode($callback_query));    //日志
                 return;
             }
-            
+
             if($str[1]){
                 $Wttklist = D('Wttklist');
                 $date = date('Ymd', strtotime(substr($str[1], 1, 8)));  //获取订单日期
@@ -263,7 +295,7 @@ class ApiNewController extends Controller
             }else{
                 return;
             }
-            
+
             $add_Callback_data = [
                 'orderid' => $str[1],
                 'chat_id' => $chat_id,
@@ -289,12 +321,15 @@ class ApiNewController extends Controller
                 log_place_order($this->code . '_callback_query', "重复操作,程序错误", $e);    //日志
                 return;
             }
-            
+
             $message = '订单号：' . $str[1] . "\r\n用户：" . $username . '，' . $do . '该订单，执行成功';
             $this->sendMessage($chat_id, $message, $message_id);
+
+            // 更新按钮状态为已处理
+            $this->sendProcessedKeyboard($chat_id, $message_id, $str[0], $username);
             return;
         }
-        
+
         $text = $input['message']['text'];
         $chat_id = $input['message']['chat']['id'];
         $message_id = $input['message']['message_id'];
@@ -311,7 +346,7 @@ class ApiNewController extends Controller
                 $this->sendMessage($chat_id, "欢迎 " . $v['first_name'] . " 来到本群 ！！\r\n");
             }
         }
-        
+
         //转发 回复机器人的信息
         if (isset($input['message']['reply_to_message'])) {
             $reply_to_message = $input['message']['reply_to_message'];
@@ -331,7 +366,7 @@ class ApiNewController extends Controller
         //查询显示群组ID
         if (strpos($text, '/show') !== false || strpos($text, '/show@' . $this->bot_name) !== false) {
             $message='';
-                
+
             $message = "群组ID：" . $chat_id . "\r\n--------------------------------\r\n";
             $message .= $this->title . "，7*24小时服务\r\n 可以帮助您查询余额，收款订单详情、出款订单详情\r\n ";
             $message .= "输入 /show 可查看群组信息及提示，无需再添加其他参数\r\n ";
@@ -420,30 +455,30 @@ class ApiNewController extends Controller
                 $message .= "--------------------------------\r\n";
                 $message .= "查询时间：" . date('Y-m-d H:i:s', time()) . "\r\n";
                 $message .= "当前余额及时核对以此为准，如有疑问联系值班客服\r\n";
-                
+
                 $btn['text'] = 'YunPay官方频道，点击进入';
                 $btn['url'] = 'https://t.me/PH_YUNPAY2';
                 $markup = [
                     'inline_keyboard'=>[[
                         $btn
                     ]],
-                 ];
-                
+                ];
+
                 $this->sendMessage($chat_id, $message, $message_id, 'Markdown',$markup);
             }
             return;
         }
-                
+
         //开启客服补单
         if (strpos($text, '/开启客服补单') !== false) {
             $title = $input['message']['chat']['title'];
             $title = mb_convert_encoding($title, 'UTF-8', mb_detect_encoding($title, "auto"));
             $where=[];
             $where['telegram_id'] = $chat_id;
-            $is_re = M('TelegramApi')->where($where)->find(); 
+            $is_re = M('TelegramApi')->where($where)->find();
             if($is_re && !is_null($is_re)){
                 if($is_re['status'] === 1){
-                    $this->sendMessage($chat_id, "此群已开启客服补单功能\r\n"); 
+                    $this->sendMessage($chat_id, "此群已开启客服补单功能\r\n");
                     return;
                 }else{
                     $re = M('TelegramApi')->where($where)->save(['telegram_name' => $title,'telegram_id' => $chat_id,'status'=>1]);
@@ -451,49 +486,49 @@ class ApiNewController extends Controller
             }else{
                 $re = M('TelegramApi')->add(['telegram_name' => $title,'telegram_id' => $chat_id,'status'=>1]);
             }
-            
+
             if($re){
-               $this->sendMessage($chat_id, "SUCCESS，客服补单功能开启成功\r\n"); 
+                $this->sendMessage($chat_id, "SUCCESS，客服补单功能开启成功\r\n");
             }else{
-               $this->sendMessage($chat_id, "FAIL，客服补单功能开启失败\r\n");  
+                $this->sendMessage($chat_id, "FAIL，客服补单功能开启失败\r\n");
             }
         }
-                
+
         //关闭客服补单
         if (strpos($text, '/关闭客服补单') !== false) {
             $where=[];
             $where['telegram_id'] = $chat_id;
-            $is_re = M('TelegramApi')->where($where)->find(); 
+            $is_re = M('TelegramApi')->where($where)->find();
             if($is_re){
                 if($is_re['status'] === 0){
-                    $this->sendMessage($chat_id, "此群已关闭客服补单功能\r\n"); 
+                    $this->sendMessage($chat_id, "此群已关闭客服补单功能\r\n");
                     return;
                 }else{
                     $title = $input['message']['chat']['title'];
                     $re = M('TelegramApi')->where($where)->save(['telegram_name' => $title,'telegram_id' => $chat_id,'status'=>0]);
                 }
             }else{
-                $this->sendMessage($chat_id, "此群未开启客服补单功能\r\n"); 
+                $this->sendMessage($chat_id, "此群未开启客服补单功能\r\n");
                 return;
             }
             if($re){
-               $this->sendMessage($chat_id, "SUCCESS，客服补单功能关闭成功\r\n"); 
+                $this->sendMessage($chat_id, "SUCCESS，客服补单功能关闭成功\r\n");
             }else{
-               $this->sendMessage($chat_id, "FAIL，客服补单功能关闭失败\r\n");  
+                $this->sendMessage($chat_id, "FAIL，客服补单功能关闭失败\r\n");
             }
         }
-        
+
         //开启客服补单
         if (strpos($text, '/开启群发') !== false) {
             $title = $input['message']['chat']['title'];
             $where=[];
             $where['telegram_id'] = $chat_id;
-            $is_re = M('TelegramApi')->where($where)->find(); 
+            $is_re = M('TelegramApi')->where($where)->find();
             // log_place_order($this->code . '_qunfaSql', "sql", M('TelegramApi')->getLastSql());    //日志
             // log_place_order($this->code . '_qunfaSql', "re", json_encode($is_re, JSON_UNESCAPED_UNICODE));    //日志
             if($is_re){
                 if($is_re['is_open'] == 1){
-                    $this->sendMessage($chat_id, "此群已开启群发功能\r\n"); 
+                    $this->sendMessage($chat_id, "此群已开启群发功能\r\n");
                     return;
                 }else{
                     $re = M('TelegramApi')->where($where)->save(['telegram_name' => $title,'telegram_id' => $chat_id,'is_open'=>1]);
@@ -501,52 +536,52 @@ class ApiNewController extends Controller
             }else{
                 $re = M('TelegramApi')->add(['telegram_name' => $title,'telegram_id' => $chat_id,'is_open'=>1]);
             }
-            
+
             if($re){
-               $this->sendMessage($chat_id, "SUCCESS，群发开启成功\r\n"); 
+                $this->sendMessage($chat_id, "SUCCESS，群发开启成功\r\n");
             }else{
-               $this->sendMessage($chat_id, "FAIL，群发开启失败\r\n");  
+                $this->sendMessage($chat_id, "FAIL，群发开启失败\r\n");
             }
         }
-                
+
         //关闭客服补单
         if (strpos($text, '/关闭群发') !== false) {
             $where=[];
             $where['telegram_id'] = $chat_id;
-            $is_re = M('TelegramApi')->where($where)->find(); 
+            $is_re = M('TelegramApi')->where($where)->find();
             if($is_re){
                 if($is_re['is_open'] === 0){
-                    $this->sendMessage($chat_id, "此群已关闭群发功能\r\n"); 
+                    $this->sendMessage($chat_id, "此群已关闭群发功能\r\n");
                     return;
                 }else{
                     $title = $input['message']['chat']['title'];
                     $re = M('TelegramApi')->where($where)->save(['telegram_name' => $title,'telegram_id' => $chat_id,'is_open'=>0]);
                 }
             }else{
-                $this->sendMessage($chat_id, "此群未开启群发功能\r\n"); 
+                $this->sendMessage($chat_id, "此群未开启群发功能\r\n");
                 return;
             }
             if($re){
-               $this->sendMessage($chat_id, "SUCCESS，群发功能关闭成功\r\n"); 
+                $this->sendMessage($chat_id, "SUCCESS，群发功能关闭成功\r\n");
             }else{
-               $this->sendMessage($chat_id, "FAIL，群发功能关闭失败\r\n");  
+                $this->sendMessage($chat_id, "FAIL，群发功能关闭失败\r\n");
             }
             return;
         }
-        
-       if (strpos($text, '/qunfa') !== false) {
+
+        if (strpos($text, '/qunfa') !== false) {
             $where=[];
             $where['telegram_id'] = $chat_id;
             $where['is_open'] = 1;
-            $is_re = M('TelegramApi')->where($where)->find(); 
-            
+            $is_re = M('TelegramApi')->where($where)->find();
+
             // log_place_order($this->code . '_qunfaSql', "sql", M('TelegramApi')->getLastSql());    //日志
             // log_place_order($this->code . '_qunfaSql', "re", json_encode($is_re, JSON_UNESCAPED_UNICODE));    //日志
             if($is_re){
                 $text = str_replace('/qunfa', "", $text);
                 $data['text'] = $text;
                 $url = 'https://' . C('DOMAIN') . '/Telegram_ApiNew_qunfa.html';
-                
+
                 if($photo && !empty($photo)){
                     $data['photo'] = 1;
                     $data['file_id'] = $photo[0]['file_id'];
@@ -564,10 +599,10 @@ class ApiNewController extends Controller
                 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // https请求 不验证证书和hosts
                 curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
                 curl_setopt($ch, CURLOPT_HEADER, false);
-                
+
                 $mh = curl_multi_init();
                 curl_multi_add_handle($mh, $ch);
-                
+
                 // 执行curl_multi
                 do {
                     $status = curl_multi_exec($mh, $active);
@@ -575,7 +610,7 @@ class ApiNewController extends Controller
                         curl_multi_select($mh); // 等待所有句柄的活动
                     }
                 } while ($active && $status == CURLM_OK);
-                
+
                 // 关闭句柄
                 curl_multi_remove_handle($mh, $ch);
                 curl_multi_close($mh);
@@ -586,8 +621,8 @@ class ApiNewController extends Controller
                     log_place_order($this->code . '_qunfaSql', "curlErrno", curl_error($ch));    //日志
                 }
                 curl_close($ch);
-                
-            
+
+
                 // $file_contents = curl_exec($ch);
                 // //获取错误编码
                 // $curlErrno = curl_errno($ch);
@@ -596,7 +631,7 @@ class ApiNewController extends Controller
                 //     log_place_order($this->code . '_qunfaSql', "curlErrno", curl_error($ch));    //日志
                 // }
                 // curl_close($ch);
-    
+
                 // $result = $this->curlPost($url, $data);
                 return true;
             }
@@ -615,7 +650,7 @@ class ApiNewController extends Controller
         //         $this->sendMessage($chat_id , '查询用户今日使用的upi', $message_id);
         //         return;
         // }
-        
+
         // //查询代付凭证查询
         // if (strpos($text, '/pz') !== false) {
         //     if(isset($str[1])){
@@ -640,9 +675,24 @@ class ApiNewController extends Controller
             $this->doDS($order_info, $chat_id, $message, $message_id);
             return;
         }
+
+        //查询代收订单每小时成功率
+        if (strpos($text, '/rate') !== false) {
+            $uid = $userInfo['info']['id'] + 10000;
+            $this->sendHourlySuccessRate($uid, $chat_id, $message_id);
+            return;
+        }
+
+        //查询代收订单每小时成功率（简化版）
+        if (strpos($text, '/r') !== false) {
+            $uid = $userInfo['info']['id'] + 10000;
+            $this->sendHourlySuccessRateSimple($uid, $chat_id, $message_id);
+            return;
+        }
+
         return;
     }
-    
+
     //执行群发操作
     public function qunfa(){
         ini_set('max_execution_time', 0); // 5分钟
@@ -655,7 +705,7 @@ class ApiNewController extends Controller
             $where['telegram_id']=['neq',''];
             $where['country_id']=1;
             $member_list = M('Member')->field('telegram_id')->where($where)->order('id asc')->limit($row * 10,10)->select();
-            
+
             log_place_order($this->code . '_qunfaSql', "sql", M('Member')->getLastSql());    //日志
             log_place_order($this->code . '_qunfaSql', "member_list", json_encode($member_list, JSON_UNESCAPED_UNICODE));    //日志
             if(isset($member_list) && !empty($member_list)){
@@ -670,9 +720,9 @@ class ApiNewController extends Controller
                         continue;
                     }
                 }
-                
+
                 $_REQUEST['row']++;
-                
+
                 $url = 'https://' . C('DOMAIN') . '/Telegram_ApiNew_qunfa.html';
                 $ch = curl_init();
                 curl_setopt($ch, CURLOPT_URL, $url);
@@ -684,10 +734,10 @@ class ApiNewController extends Controller
                 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // https请求 不验证证书和hosts
                 curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
                 curl_setopt($ch, CURLOPT_HEADER, false);
-                
+
                 $mh = curl_multi_init();
                 curl_multi_add_handle($mh, $ch);
-                
+
                 // 执行curl_multi
                 do {
                     $status = curl_multi_exec($mh, $active);
@@ -695,7 +745,7 @@ class ApiNewController extends Controller
                         curl_multi_select($mh); // 等待所有句柄的活动
                     }
                 } while ($active && $status == CURLM_OK);
-                
+
                 // 关闭句柄
                 curl_multi_remove_handle($mh, $ch);
                 curl_multi_close($mh);
@@ -706,7 +756,7 @@ class ApiNewController extends Controller
                     log_place_order($this->code . '_qunfaSql', "curlErrno", curl_error($ch));    //日志
                 }
                 curl_close($ch);
-            
+
                 // $file_contents = curl_exec($ch);
                 // //获取错误编码
                 // $curlErrno = curl_errno($ch);
@@ -720,7 +770,7 @@ class ApiNewController extends Controller
         }
         return true;
     }
-    
+
     //代付回执查询
     public function doHZ($order_info, $chat_id, $message, $message_id, $parse_mode='Markdown'){
         if ($order_info && $order_info['status'] === 1) {
@@ -729,7 +779,7 @@ class ApiNewController extends Controller
             $message = "没有查询到此代付订单";
         }
         $result1 = $this->sendMessage($chat_id, $message, $message_id, $parse_mode);
-        
+
         if($order_info['info']['df_name']){
             $where=[];
             $where['realname']=['eq',$order_info['info']['df_name']];
@@ -758,7 +808,7 @@ class ApiNewController extends Controller
             } elseif ($info['status'] == 6) {
                 $status_str = "已驳回";
             }
-            
+
             $zf_message .= "最新代付订单详情\r\n--------------------------------\r\n";
             $zf_message .= "通道名称：" . $info['df_name'] . "\r\n";
             $zf_message .= "系统订单号：`" . $info['orderid'] . "`\r\n";
@@ -778,18 +828,18 @@ class ApiNewController extends Controller
             $zf_message .= "银行名称：" . $info['bankname'] . "\r\n";
             $zf_message .= "开户名 ：`" . $info['bankfullname'] . "`\r\n";
             $zf_message .= "账号 ：`" . $info['banknumber'] . "`\r\n";
-            
+
             $resule2 = $this->sendMessage($Member_info['telegram_id'], $zf_message, '', 'Markdown');
             if($resule2['ok'] === true && isset($resule2['result']['message_id'])){
                 $add_data = [
-                        'pay_orderid' => $info['orderid'],
-                        'member_id' =>$info['userid'] + 10000,
-                        'chat_id' => $chat_id,
-                        'chat_id2' => $Member_info['telegram_id'],
-                        'message_id' => $message_id,
-                        'message_id2' => $resule2['result']['message_id'],
-                        'create_time'=>time(),
-                    ];
+                    'pay_orderid' => $info['orderid'],
+                    'member_id' =>$info['userid'] + 10000,
+                    'chat_id' => $chat_id,
+                    'chat_id2' => $Member_info['telegram_id'],
+                    'message_id' => $message_id,
+                    'message_id2' => $resule2['result']['message_id'],
+                    'create_time'=>time(),
+                ];
                 // log_place_order($this->code . '_get_dforder22', "信息", json_encode($add_data, JSON_UNESCAPED_UNICODE));    //日志
                 $re = M('TelegramApiDforder')->add($add_data);
                 // log_place_order($this->code . '_get_dforder22', "sql", M('TelegramApiDforder')->getLastSql());    //日志
@@ -797,79 +847,79 @@ class ApiNewController extends Controller
         }
         return true;
     }
-   
+
     //代付处理
     public function doDF($order_info, $chat_id, $message, $message_id, $parse_mode='Markdown'){
         if ($order_info && $order_info['status'] === 1) {
             $info = $order_info['info'];
             $message = '';
             // if($info['status'] > 1){
-                if ($info['status'] == 0) {
-                    $status_str = "未处理";
-                } elseif ($info['status'] == 1) {
-                    $status_str = "处理中";
-                } elseif ($info['status'] == 2) {
-                    $status_str = "成功未回调";
-                } elseif ($info['status'] == 3) {
-                    $status_str = "成功已回调";
-                } elseif ($info['status'] == 4) {
-                    $status_str = "失败未回调";
-                } elseif ($info['status'] == 5) {
-                    $status_str = "失败已回调";
-                } elseif ($info['status'] == 6) {
-                    $status_str = "已驳回";
-                }
-                
-                if($info['status'] == 2 || $info['status'] == 3){
-                    $remark = 'https://' . C('DOMAIN') . '/Payment\_Index\_voucher.html?casOrdNo=' . $info['orderid'];
-                    
-                    // $where['id'] = $info['df_id'];
-                    // $pfa_list = M('PayForAnother')->where($where)->find();
-                    // $file = APP_PATH . 'Payment/Controller/' . $pfa_list['code'] . 'Controller.class.php';
-                    // if( is_file($file) ){
-                    //     $result = R('Payment/'.$pfa_list['code'].'/PaymentQuery', [$info, $pfa_list]);
-                    //         log_place_order($this->code . '_get_dforder', "PaymentQuery", json_encode($result, JSON_UNESCAPED_UNICODE));    //日志
-                    //     if($result!==FALSE && $result['status']===2 && $result['remark']!=''){
-                    //         $remark = $result['remark'];
-                    //     }
-                    // }
-                }
-                
-                $message .= "\r\n最新代付订单详情\r\n---------------------------------------------\r\n";
-                $message .= "系统订单号：`" . $info['orderid'] . "`\r\n";
-                $message .= "外部订单号：`" . $info['out_trade_no'] . "`\r\n";
-                $message .= "订单金额：" . $info['tkmoney'] . "\r\n";
-                if ($info['sqdatetime'] != '') {
-                    $message .= "申请时间：" . $info['sqdatetime'] . "\r\n";
-                }
-                if ($info['cldatetime'] != '') {
-                    $message .= "处理时间：" . $info['cldatetime'] . "\r\n";
-                }
-                $message .= "订单状态：" . $status_str . "\r\n";
-                $message .= "备注 ：" . $info['memo'] . "\r\n";
-                // $message .= "异步通知地址：" . $info['notifyurl'] . "\r\n";
-                $message .= "通知次数 ：" . $info['notifycount'] . "\r\n";
-                $message .= "最后通知时间：" . date('Y-m-d H:i:s', $info['last_notify_time']) . "\r\n";
-                $message .= "\r\n=========银行信息=========\r\n";
-                $message .= "银行名称：" . $info['bankname'] . "\r\n";
-                if($info['bankzhiname'] != '') {
-                    $message .= "支行名称：" . $info['bankzhiname'] . "\r\n";
-                }
-                $message .= "开户名 ：`" . $info['bankfullname'] . "`\r\n";
-                $message .= "账号 ：`" . $info['banknumber'] . "`\r\n";
-                if(isset($remark) || $remark!=''){
-                    $message .= "凭证地址 ：" . $remark . "\r\n";
-                }
-                
-                
+            if ($info['status'] == 0) {
+                $status_str = "未处理";
+            } elseif ($info['status'] == 1) {
+                $status_str = "处理中";
+            } elseif ($info['status'] == 2) {
+                $status_str = "成功未回调";
+            } elseif ($info['status'] == 3) {
+                $status_str = "成功已回调";
+            } elseif ($info['status'] == 4) {
+                $status_str = "失败未回调";
+            } elseif ($info['status'] == 5) {
+                $status_str = "失败已回调";
+            } elseif ($info['status'] == 6) {
+                $status_str = "已驳回";
+            }
+
+            if($info['status'] == 2 || $info['status'] == 3){
+                $remark = 'https://' . C('DOMAIN') . '/Payment\_Index\_voucher.html?casOrdNo=' . $info['orderid'];
+
+                // $where['id'] = $info['df_id'];
+                // $pfa_list = M('PayForAnother')->where($where)->find();
+                // $file = APP_PATH . 'Payment/Controller/' . $pfa_list['code'] . 'Controller.class.php';
+                // if( is_file($file) ){
+                //     $result = R('Payment/'.$pfa_list['code'].'/PaymentQuery', [$info, $pfa_list]);
+                //         log_place_order($this->code . '_get_dforder', "PaymentQuery", json_encode($result, JSON_UNESCAPED_UNICODE));    //日志
+                //     if($result!==FALSE && $result['status']===2 && $result['remark']!=''){
+                //         $remark = $result['remark'];
+                //     }
+                // }
+            }
+
+            $message .= "\r\n最新代付订单详情\r\n---------------------------------------------\r\n";
+            $message .= "系统订单号：`" . $info['orderid'] . "`\r\n";
+            $message .= "外部订单号：`" . $info['out_trade_no'] . "`\r\n";
+            $message .= "订单金额：" . $info['tkmoney'] . "\r\n";
+            if ($info['sqdatetime'] != '') {
+                $message .= "申请时间：" . $info['sqdatetime'] . "\r\n";
+            }
+            if ($info['cldatetime'] != '') {
+                $message .= "处理时间：" . $info['cldatetime'] . "\r\n";
+            }
+            $message .= "订单状态：" . $status_str . "\r\n";
+            $message .= "备注 ：" . $info['memo'] . "\r\n";
+            // $message .= "异步通知地址：" . $info['notifyurl'] . "\r\n";
+            $message .= "通知次数 ：" . $info['notifycount'] . "\r\n";
+            $message .= "最后通知时间：" . date('Y-m-d H:i:s', $info['last_notify_time']) . "\r\n";
+            $message .= "\r\n=========银行信息=========\r\n";
+            $message .= "银行名称：" . $info['bankname'] . "\r\n";
+            if($info['bankzhiname'] != '') {
+                $message .= "支行名称：" . $info['bankzhiname'] . "\r\n";
+            }
+            $message .= "开户名 ：`" . $info['bankfullname'] . "`\r\n";
+            $message .= "账号 ：`" . $info['banknumber'] . "`\r\n";
+            if(isset($remark) || $remark!=''){
+                $message .= "凭证地址 ：" . $remark . "\r\n";
+            }
+
+
             // }else{
-                
+
             //     $message .= "系统订单号：`" . $info['orderid'] . "`\r\n";
             //     $message .= "外部订单号：`" . $info['out_trade_no'] . "`\r\n";
             //     $message .= "订单金额：" . $info['tkmoney'] . "\r\n";
             //     $message .= "请稍等，正在为您查询...\r\n";
             //     $message .= "Please wait, we are querying for you ...";
-                
+
             //     $add_data = [
             //         'pay_orderid' => $info['orderid'],
             //         'member_id' =>$info['userid'] + 10000,
@@ -877,12 +927,12 @@ class ApiNewController extends Controller
             //         'message_id' => $message_id,
             //         'create_time'=>time(),
             //     ];
-                
+
             //     // log_place_order($this->code . '_get_dforder', "ApiDForder", json_encode($add_data, JSON_UNESCAPED_UNICODE));    //日志
             //     $re = M('TelegramApiDforder')->add($add_data);
             //     // log_place_order($this->code . '_get_dforder', "sql", M('TelegramApiDforder')->getLastSql());    //日志
             // }
-            
+
         } else {
             $message = "没有查询到代付订单，三种情况\r\n--------------------------------\r\n1.单号输入不正确，请确认单号；\r\n2.不是我们的订单，请确认收付款方是不是我们；\r\n3.订单没有提交到我们这里，请联系群里运营人员。";
         }
@@ -891,7 +941,7 @@ class ApiNewController extends Controller
 
     //代收处理
     public function doDS($order_info, $chat_id, $message, $message_id, $parse_mode='Markdown'){
-        
+
         if ($order_info && $order_info['status'] === 1) {
             $info = $order_info['info'];
             $message = '';
@@ -912,35 +962,35 @@ class ApiNewController extends Controller
             //     $re = M('TelegramApiOrder')->add($add_data);
             //     // log_place_order($this->code . '_get_order', "sql", M('TelegramApiOrder')->getLastSql());    //日志
             // }else{
-                $message .= "\r\n最新订单详情\r\n---------------------------------------------\r\n";
-                $message .= "系统订单号：`" . $info['pay_orderid'] . "`\r\n";
-                $message .= "外部订单号：`" . $info['out_trade_id'] . "`\r\n";
-                $message .= "订单金额：" . $info['pay_amount'] . "\r\n";
-                if ($info['pay_applydate'] != '') {
-                    $message .= "申请时间：" . date('Y-m-d H:i:s', $info['pay_applydate']) . "\r\n";
-                }
-                if ($info['pay_successdate'] != '0') {
-                    $message .= "成功时间：" . date('Y-m-d H:i:s', $info['pay_successdate']) . "\r\n";
-                }
-                if ($info['pay_status'] == 0) {
-                    $status_str = "未处理";
-                } elseif ($info['pay_status'] == 1) {
-                    $status_str = "成功未回调";
-                } elseif ($info['pay_status'] == 2) {
-                    $status_str = "成功已回调";
-                }
-                $message .= "订单状态：" . $status_str . "\r\n";
-                
-                //删除6小时前的记录
-                M('TelegramApiOrder')->where(['create_time' => ['elt', (time() - 3600 * 72)]])->delete();
-                // log_place_order($this->code . '_get_order', "sql", M('TelegramApiOrder')->getLastSql());    //日志
+            $message .= "\r\n最新订单详情\r\n---------------------------------------------\r\n";
+            $message .= "系统订单号：`" . $info['pay_orderid'] . "`\r\n";
+            $message .= "外部订单号：`" . $info['out_trade_id'] . "`\r\n";
+            $message .= "订单金额：" . $info['pay_amount'] . "\r\n";
+            if ($info['pay_applydate'] != '') {
+                $message .= "申请时间：" . date('Y-m-d H:i:s', $info['pay_applydate']) . "\r\n";
+            }
+            if ($info['pay_successdate'] != '0') {
+                $message .= "成功时间：" . date('Y-m-d H:i:s', $info['pay_successdate']) . "\r\n";
+            }
+            if ($info['pay_status'] == 0) {
+                $status_str = "未处理";
+            } elseif ($info['pay_status'] == 1) {
+                $status_str = "成功未回调";
+            } elseif ($info['pay_status'] == 2) {
+                $status_str = "成功已回调";
+            }
+            $message .= "订单状态：" . $status_str . "\r\n";
+
+            //删除6小时前的记录
+            M('TelegramApiOrder')->where(['create_time' => ['elt', (time() - 3600 * 72)]])->delete();
+            // log_place_order($this->code . '_get_order', "sql", M('TelegramApiOrder')->getLastSql());    //日志
             // }
         } else {
             $message = "没有查询到订单，三种情况\r\n--------------------------------\r\n 1.单号输入不正确，请确认单号；\r\n 2.不是我们的订单，请确认收付款方是不是我们；\r\n 3.订单没有提交到我们这里，请联系群里运营人员。";
         }
         return $this->sendMessage($chat_id, $message, $message_id, $parse_mode);
     }
-    
+
     //获取集团账号下的用户余额信息
     public function getGroup5User($uid,$chat_id, $message_id){
         $all_balance_php=0;
@@ -958,7 +1008,7 @@ class ApiNewController extends Controller
         $message .= "合计余额：" . $all_balance_php  . "\r\n";
         return $this->sendMessage($chat_id, $message, $message_id);
     }
- 
+
 
     //根据群ID 获取用户信息
     private function get_user($chat_id)
@@ -996,16 +1046,16 @@ class ApiNewController extends Controller
             $map['_logic'] = 'or';
             $where['_complex'] = $map;
             $where['pay_memberid'] = ['eq', $uid + 10000];
-            
+
             $field = 'id,pay_memberid, pay_orderid, pay_amount, pay_poundage, pay_actualamount, pay_applydate ,pay_successdate, pay_bankname, pay_status, out_trade_id';
-            $OrderModel = D('Order');   
+            $OrderModel = D('Order');
             $tables = $OrderModel->getTables();
             // log_place_order($this->code . '_get_order', "表", json_encode($tables, JSON_UNESCAPED_UNICODE));    //日志
             foreach ($tables as $v){
                 $order = $OrderModel->table($v)
-                ->field($field)
-                ->where($where)
-                ->select();
+                    ->field($field)
+                    ->where($where)
+                    ->select();
                 // log_place_order($this->code . '_get_order', "sql:".$v, $OrderModel->table($v)->getLastSql());    //日志
                 if(!empty($order)) break;
             }
@@ -1039,13 +1089,13 @@ class ApiNewController extends Controller
             $where['_complex'] = $map;
             $where['userid'] =['eq', $uid];
             $field = 'id, userid, orderid, out_trade_no, tkmoney, sxfmoney, money, status, bankname, bankzhiname, banknumber, bankfullname, sqdatetime, cldatetime, memo, notifyurl, notifycount, last_notify_time,df_id, df_name, three_orderid';
-            $Wttklist = D('Wttklist');   
+            $Wttklist = D('Wttklist');
             $tables = $Wttklist->getTables();
             foreach ($tables as $v){
                 $order = $Wttklist->table($v)
-                ->field($field)
-                ->where($where)
-                ->select();
+                    ->field($field)
+                    ->where($where)
+                    ->select();
                 // log_place_order($this->code . '_get_dforder', "sql", $Wttklist->table($v)->getLastSql());    //日志
                 if(!empty($order)) break;
             }
@@ -1065,7 +1115,7 @@ class ApiNewController extends Controller
         // log_place_order($this->code . '_get_dforder', "返回", json_encode($data, JSON_UNESCAPED_UNICODE));    //日志
         return $data;
     }
-    
+
     //用户当日统计
     private function statistics($uid){
         $data = [];
@@ -1075,10 +1125,10 @@ class ApiNewController extends Controller
         $where = [
             'pay_memberid' => $uid,
             'pay_applydate' => ['between', [strtotime($todayBegin), strtotime($todyEnd)]],
-            ];
+        ];
         //今日平台总入金
         $field = 'id, pay_amount, pay_status';
-        $OrderModel = D('Order');   
+        $OrderModel = D('Order');
         $order_statistics = $OrderModel->getOrderByDateRange($field, $where);
         // $order_statistics = M('Order')->field('id, pay_amount, pay_status')->where($where)->select();
         $oi = $o_sum = $all_o_sum = $all_o_i = 0;
@@ -1098,15 +1148,15 @@ class ApiNewController extends Controller
         // if($data['o_success_rate'] > 10 && $data['o_success_rate'] < 90){
         //     $data['o_success_rate']+=5;
         // }
-        
+
         $wi_do = $w_sum_do = $wi_done = $w_sum_done = $all_w_amount = $all_w_i = 0;
         $dfwhere = [
             'sqdatetime' => ['between', [$todayBegin, $todyEnd]],
             'userid' => $uid - 10000,
-            ];
+        ];
         $field = 'id, tkmoney, status';
-        $Wttklist = D('Wttklist');  
-        
+        $Wttklist = D('Wttklist');
+
         $withdraw_statistics = $Wttklist->getOrderByDateRange($field, $dfwhere);
         foreach ($withdraw_statistics as $wk => $wv) {
             $all_w_amount += $wv['tkmoney'];
@@ -1126,10 +1176,213 @@ class ApiNewController extends Controller
         $data['wi_do'] = $wi_do;
         $data['w_sum_done'] = $w_sum_done;
         $data['wi_done'] = $wi_done;
-        
+
         return $data;
     }
-    
+
+
+    /**
+     * 用户代收订单每小时成功率统计
+     * @param int $uid 用户ID（带10000前缀的商户号）
+     * @return array 每小时统计数据
+     */
+    private function getHourlySuccessRate($uid){
+        $data = [];
+        $todayBegin = date('Y-m-d') . ' 00:00:00';
+        $todyEnd = date('Y-m-d') . ' 23:59:59';
+
+        // 获取今天的开始时间戳
+        $todayStart = strtotime($todayBegin);
+
+        // 初始化24小时数据
+        for ($hour = 0; $hour < 24; $hour++) {
+            $data[$hour] = [
+                'hour' => $hour,
+                'total_count' => 0,
+                'success_count' => 0,
+                'fail_count' => 0,
+                'success_amount' => 0,
+                'success_rate' => 0,
+            ];
+        }
+
+        // 查询订单
+        $where = [
+            'pay_memberid' => $uid,
+            'pay_applydate' => ['between', [$todayStart, strtotime($todyEnd)]],
+        ];
+
+        $OrderModel = D('Order');
+        $orderList = $OrderModel->getOrderByDateRange('id, pay_amount, pay_status, pay_applydate', $where);
+
+        // 按小时统计
+        foreach ($orderList as $order) {
+            $hour = date('H', $order['pay_applydate']); // 0-23
+            $data[$hour]['total_count']++;
+
+            if ($order['pay_status'] == 1 || $order['pay_status'] == 2) {
+                $data[$hour]['success_count']++;
+                $data[$hour]['success_amount'] += $order['pay_amount'];
+            } else {
+                $data[$hour]['fail_count']++;
+            }
+        }
+
+        // 计算每小时成功率
+        foreach ($data as $hour => &$item) {
+            if ($item['total_count'] > 0) {
+                $item['success_rate'] = sprintf("%.2f", ($item['success_count'] / $item['total_count']) * 100);
+            }
+            $item['success_amount'] = sprintf("%.2f", $item['success_amount']);
+        }
+
+        return $data;
+    }
+
+    /**
+     * 格式化每小时成功率统计数据
+     * @param int $uid 商户号
+     * @return array 格式化后的统计数据
+     */
+    private function formatHourlySuccessRate($uid){
+        $hourlyData = $this->getHourlySuccessRate($uid);
+
+        $result = [
+            'date' => date('Y-m-d'),
+            'hours' => [],
+            'summary' => [
+                'total_count' => 0,
+                'success_count' => 0,
+                'fail_count' => 0,
+                'total_amount' => 0,
+                'success_rate' => 0,
+            ],
+        ];
+
+        foreach ($hourlyData as $hour => $data) {
+            $hourLabel = sprintf("%02d", $hour);
+            $result['hours'][$hour] = [
+                'label' => $hourLabel,
+                'total_count' => $data['total_count'],
+                'success_count' => $data['success_count'],
+                'fail_count' => $data['fail_count'],
+                'success_amount' => $data['success_amount'],
+                'success_rate' => $data['success_rate'],
+            ];
+
+            // 累加汇总
+            $result['summary']['total_count'] += $data['total_count'];
+            $result['summary']['success_count'] += $data['success_count'];
+            $result['summary']['fail_count'] += $data['fail_count'];
+            $result['summary']['total_amount'] += $data['success_amount'];
+        }
+
+        // 计算总体成功率
+        if ($result['summary']['total_count'] > 0) {
+            $result['summary']['success_rate'] = sprintf("%.2f",
+                ($result['summary']['success_count'] / $result['summary']['total_count']) * 100);
+        }
+        $result['summary']['total_amount'] = sprintf("%.2f", $result['summary']['total_amount']);
+
+        return $result;
+    }
+
+    /**
+     * 发送每小时成功率统计数据（详细版）
+     * @param int $uid 商户号
+     * @param int $chat_id 聊天ID
+     * @param int $message_id 消息ID
+     */
+    private function sendHourlySuccessRate($uid, $chat_id, $message_id){
+        $stats = $this->formatHourlySuccessRate($uid);
+
+        $message = "";
+        $message .= "代收实时数据\r\n\r\n";
+        $message .= "小时 | 总笔数 | 成功笔数 | 成功金额 | 成功率\r\n";
+        $message .= "---------------------------------------------\r\n";
+
+        // 显示有数据的时段
+        $hasData = false;
+        foreach ($stats['hours'] as $hour => $data) {
+            if ($data['total_count'] > 0) {
+                $hasData = true;
+                $message .= sprintf("%s | %d | %d | R$%s | %s%%\r\n",
+                    str_pad($hour, 2, '0', STR_PAD_LEFT),
+                    $data['total_count'],
+                    $data['success_count'],
+                    $data['success_amount'],
+                    $data['success_rate']
+                );
+            }
+        }
+
+        if (!$hasData) {
+            $message .= "今日暂无代收订单数据\r\n";
+        }
+
+        $message .= "---------------------------------------------\r\n";
+        $message .= "查询时间：" . date('Y-m-d H:i:s') . "\r\n";
+
+        $this->sendMessage($chat_id, $message, $message_id, 'Markdown');
+    }
+
+    /**
+     * 发送每小时成功率统计数据（简化版，只显示非零数据）
+     * @param int $uid 商户号
+     * @param int $chat_id 聊天ID
+     * @param int $message_id 消息ID
+     */
+    private function sendHourlySuccessRateSimple($uid, $chat_id, $message_id){
+        $stats = $this->formatHourlySuccessRate($uid);
+
+        $message = "";
+        $message .= "代收统计 [" . $stats['date'] . "]\r\n\r\n";
+        $message .= "小时 | 总笔数 | 成功笔数 | 成功率\r\n";
+        $message .= "---------------------------------------------\r\n";
+
+        // 显示有数据的时段
+        $hasData = false;
+        foreach ($stats['hours'] as $hour => $data) {
+            if ($data['total_count'] > 0) {
+                $hasData = true;
+                $arrow = '';
+                $rate = floatval($data['success_rate']);
+                if ($rate >= 80) {
+                    $arrow = '↑';
+                } elseif ($rate >= 50) {
+                    $arrow = '→';
+                } else {
+                    $arrow = '↓';
+                }
+                $message .= sprintf("%s %s | %d | %d | %s%%\r\n",
+                    str_pad($hour, 2, '0', STR_PAD_LEFT),
+                    $arrow,
+                    $data['total_count'],
+                    $data['success_count'],
+                    $data['success_rate']
+                );
+            }
+        }
+
+        if (!$hasData) {
+            $message .= "今日暂无订单数据\r\n";
+        }
+
+        $this->sendMessage($chat_id, $message, $message_id, 'Markdown');
+    }
+    private function sanitizeText($text, $parse_mode) {
+        if ($parse_mode == 'Markdown') {
+            // 确保Markdown标记成对出现
+            $text = preg_replace('/(?<!\*)\*(?!\*)/', '', $text); // 移除单个*
+            $text = preg_replace('/(?<!_)_(?!_)/', '', $text);   // 移除单个_
+        } elseif ($parse_mode == 'HTML') {
+            // 确保HTML标签闭合（简单示例，可能需要更复杂的处理）
+            $text = strip_tags($text, '<b><i><u><code><a>'); // 只允许基本标签
+        }
+        return $text;
+    }
+
+
     protected function redis_connect(){
         //创建一个redis对象
         $redis = new \Redis();
@@ -1139,21 +1392,19 @@ class ApiNewController extends Controller
         $redis->auth(C('REDIS_PWD'));
         return $redis;
     }
-    
+
     protected function curlPost($url, $data){
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_POST, 1);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
         curl_setopt($ch, CURLOPT_TIMEOUT, 299);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // https请求 不验证证书和hosts
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
         curl_setopt($ch, CURLOPT_HEADER, false);
-        curl_setopt($ch, CURLOPT_USERAGENT, $agent);
-    
+
         $file_contents = curl_exec($ch);
         //获取错误编码
         //获取错误编码
