@@ -20,7 +20,7 @@
 					<select name="u[country_id]" lay-verify="" lay-search="">
 						<option value=""></option>
 						<foreach name="country" item="v" key="k">
-							<option <if condition="$u['country_id'] eq $v['id']">selected</if> value="<{$v['id']}>"><{$v['name']}>(<{$v['code']}>)</option>
+							<option <if condition="$u['country_id'] eq $v['id']">selected</if> value="<{$v['id']}>"><{$v['title']}>(<{$v['code']}>)</option>
 						</foreach>
 					</select>
 				</div>
