@@ -5,6 +5,36 @@ namespace Payment\Controller;
 class TelePayDFGcashController extends PaymentController
 {
     private $code = '';
+    private $bankCode = [
+        'allbank' => 'PH_APY',
+        'aub' => 'PH_AUB',
+        'bankofchina' => 'PH_BCH',
+        'bdo' => 'PH_BDO',
+        'bpi' => 'PH_BPI',
+        'chinabank' => 'PH_CBC',
+        'chinabanksavings' => 'PH_CBS',
+        'ctbc' => 'PH_CCB',
+        'cebuanal' => 'PH_CLB',
+        'dbp' => 'PH_DBP',
+        'grabpay' => 'PH_GBY',
+        'gotyme' => 'PH_GOT',
+        'eastwest' => 'PH_EWB',
+        'metrobank' => 'PH_MET',
+        'maybank' => 'PH_MPI',
+        'mayabank' => 'PH_MYA',
+        'pnb' => 'PH_PNB',
+        'palawanpay' => 'PH_PPS',
+        'security' => 'PH_SEC',
+        'shopeepay' => 'PH_SPP',
+        'standard_chartered' => 'PH_SCB',
+        'sunsavings' => 'PH_SSB',
+        'tayocash' => 'PH_TCI',
+        'tonik' => 'PH_TDB',
+        'unionbank' => 'PH_UBP',
+        'uniondigital' => 'PH_UDB',
+        'wealth' => 'PH_WDB',
+        'zybi' => 'PH_ZTI',
+    ];
 
     public function __construct()
     {
@@ -16,17 +46,36 @@ class TelePayDFGcashController extends PaymentController
     //代付提交
     public function PaymentExec($data, $config)
     {
+        if($data['type'] == 'Gcash'){
+            $bankName = 'Gcash';
+        } elseif ($data['type'] == 'Maya'){
+            $bankName = 'Maya';
+        } elseif ($data['type'] == 'Bank'){
+            $bankName='';
+            foreach ($this->bankCode as $k => $v) {
+                if ($k == $data['bankname']) {
+                    $bankName = $v;
+                }
+            }
+            if($bankName == ''){
+                $return = ['status' => 3, 'msg' => '该银行不支持！'];
+                return $return;
+            }
+        } else {
+            $return = ['status' => 3, 'msg' => '支付类型错误'];
+            return $return;
+        }
         $post_data = array(
             "outTradeId" => $data['orderid'], //订单号
             "amount" => sprintf('%.2f', $data['money']),  //提现金额（单位分）
-            'productCode' =>'10001',
+            'productCode' =>'10002',
             "merchantId" => $config['mch_id'], //商户号
             "bankCode" => $data['banknumber'],    //账号
             "realName" => $data['bankfullname'],  //户名
             "notifyUrl" => 'https://' . C('NOTIFY_DOMAIN') . "/Payment_" . $this->code . "_notifyurl.html",      //异步通知地址
-            "bankType" => $data['type'],
-            "bankClearingNumber" => $data['type'],
-            "bankName" => $data['type'],
+            "bankType" => $bankName,
+            "bankClearingNumber" => $bankName,
+            "bankName" => $bankName,
         );
         $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code, $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
