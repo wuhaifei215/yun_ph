@@ -188,7 +188,7 @@ class ApiNewController extends Controller
     }
 
     // 回复用户信息
-    private function sendPhoto($chatId, $photo, $text='', $message_thread_id='')
+    private function sendPhoto($chatId, $photo, $text='', $message_thread_id='',$parse_mode='')
     {
         $url = 'https://api.telegram.org/bot' . $this->token . '/sendPhoto';
         $data = [
@@ -352,7 +352,7 @@ class ApiNewController extends Controller
             $reply_to_message = $input['message']['reply_to_message'];
             if($reply_to_message['from']['is_bot'] === true){
                 $user_check = M('TelegramApiDforder')->where(['message_id2' => $reply_to_message['message_id']])->find();
-                if($user_check && !empty($user_check)){
+                if(!empty($user_check)){
                     if($photo){
                         $this->sendPhoto($user_check['chat_id'], $photo[0]['file_id'],$text, $user_check['message_id']);
                     }else{
@@ -392,13 +392,12 @@ class ApiNewController extends Controller
                     $message .= "输入 /df 可查询出款订单详情，后面+空格+订单号；例如:/df 928271637212\r\n ";
                     // $message .= "输入 /pz 可查询出款凭证，后面+空格+订单号；例如:/pz 928271637212\r\n ";
                     $this->sendMessage($chat_id, $message, $message_id);
-                    return;
                 } else {
                     $where=[];
                     $where['id'] = $str[1] - 10000;
                     $re = M('Member')->where($where)->save(['telegram_id' => $chat_id]);
                     if ($re) {
-                        $message = "成功绑定商户号：" . $uid . "\r\n--------------------------------\r\n";
+                        $message = "成功绑定商户号：" . $str[1] . "\r\n--------------------------------\r\n";
                         $message .= $this->title . "，7*24小时服务\r\n 可以帮助您查询余额，收款订单详情、出款订单详情\r\n ";
                         $message .= "输入 /show 可查看群组信息及提示，无需再添加其他参数\r\n ";
                         $message .= "输入 /balance 可查询当前账户的查询余额，无需再添加其他参数\r\n ";
@@ -655,7 +654,7 @@ class ApiNewController extends Controller
         // if (strpos($text, '/pz') !== false) {
         //     if(isset($str[1])){
         //         $order_info = self:: get_dforder($str[1], $userInfo['info']['id']);
-        //         $this->doHZ($order_info, $chat_id, $message, $message_id);
+        //         $this->doHZ($order_info, $chat_id, $message_id);
         //     }
         //     return;
         // }
@@ -663,7 +662,7 @@ class ApiNewController extends Controller
         //查询代付订单
         if (strpos($text, '/df') !== false) {
             $order_info = self:: get_dforder($str[1], $userInfo['info']['id']);
-            $this->doDF($order_info, $chat_id, $message, $message_id);
+            $this->doDF($order_info, $chat_id, $message_id);
             return;
         }
 
@@ -672,7 +671,7 @@ class ApiNewController extends Controller
             // log_place_order($this->code . '_get_order', $message_id . "用户", $userInfo['info']['id']);    //日志
             $order_info = self:: get_order($str[1], $userInfo['info']['id']);
             // log_place_order($this->code . '_get_order', $message_id . "订单", json_encode($order_info, JSON_UNESCAPED_UNICODE));    //日志
-            $this->doDS($order_info, $chat_id, $message, $message_id);
+            $this->doDS($order_info, $chat_id, $message_id);
             return;
         }
 
@@ -772,7 +771,7 @@ class ApiNewController extends Controller
     }
 
     //代付回执查询
-    public function doHZ($order_info, $chat_id, $message, $message_id, $parse_mode='Markdown'){
+    public function doHZ($order_info, $chat_id, $message_id, $parse_mode='Markdown'){
         if ($order_info && $order_info['status'] === 1) {
             $message = "请稍等，正在为您查询凭证...\r\n";
         } else {
@@ -849,7 +848,7 @@ class ApiNewController extends Controller
     }
 
     //代付处理
-    public function doDF($order_info, $chat_id, $message, $message_id, $parse_mode='Markdown'){
+    public function doDF($order_info, $chat_id, $message_id, $parse_mode='Markdown'){
         if ($order_info && $order_info['status'] === 1) {
             $info = $order_info['info'];
             $message = '';
@@ -940,7 +939,7 @@ class ApiNewController extends Controller
     }
 
     //代收处理
-    public function doDS($order_info, $chat_id, $message, $message_id, $parse_mode='Markdown'){
+    public function doDS($order_info, $chat_id, $message_id, $parse_mode='Markdown'){
 
         if ($order_info && $order_info['status'] === 1) {
             $info = $order_info['info'];
