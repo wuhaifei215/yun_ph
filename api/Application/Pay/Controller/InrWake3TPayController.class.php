@@ -204,6 +204,7 @@ class InrWake3TPayController extends PayController
                 $signPars .= $k . "=" . $v . "&";
             }
         }
+        $signPars = rtrim($signPars,'&');
          log_place_order($this->code, "----签名串", $signPars);    //日志
         return md5($signPars); //最终的签名
     }
