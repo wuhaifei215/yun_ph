@@ -270,11 +270,12 @@ AAA;
         $param['key'] = $secretKey;
         $signPars = "";
         foreach ($param as $k => $v) {
-            if ("" != $v && "sign" != $k) {
+            if ("" != $v && "sign" != $k&& "ext" != $k) {
                 $signPars .= $k . "=" . $v . "&";
             }
         }
-        // log_place_order($this->code, $orderid . "----签名串", $signPars);    //日志
+        $signPars = rtrim($signPars,'&');
+        log_place_order($this->code, "----签名串", $signPars);    //日志
         return md5($signPars); //最终的签名
     }
 }
