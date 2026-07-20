@@ -140,7 +140,7 @@ class InrWake3TPayController extends PayController
 
         $sign = $this->get_sign($res_data, $orderList['key']);
         if ($sign == $res_data["sign"]) {
-            if($res_data['trade_status'] === 1){     //交易状态:1成功,-1处理中,2失败
+            if($res_data['trade_status'] == 1){     //交易状态:1成功,-1处理中,2失败
                 $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
                 if ($re !== false) {
                     log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志

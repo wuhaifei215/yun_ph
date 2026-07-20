@@ -114,13 +114,13 @@ class T3TPayInrDFController extends PaymentController
 
         $sign = $this->get_sign($re_data, $config['signkey']);
         if ($sign === $re_data["sign"]) {
-            if ($re_data['trade_status'] === 1) {      //交易状态:1成功,-1处理中,2失败
+            if ($re_data['trade_status'] == 1) {      //交易状态:1成功,-1处理中,2失败
                 $data = [
                     'memo' => '代付成功',
                 ];
                 $this->changeStatus($Order['id'], 2, $data, $tableName);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
-            } elseif ($re_data['trade_status'] === 2) {
+            } elseif ($re_data['trade_status'] == 2) {
                 //代付失败
                 $data = [
                     'memo' => '代付失败-' . $re_data['message'],
