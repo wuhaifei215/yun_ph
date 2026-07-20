@@ -83,7 +83,7 @@ class T3TPayInrDFController extends PaymentController
         //获取报文信息
         $re_data = $_REQUEST;
         //获取报文信息
-        $orderid = $re_data['orderid'];
+        $orderid = $re_data['out_trade_no'];
         //log_place_order($this->code . '_notifyserver', $orderid . "----异步回调报文头", json_encode($_SERVER));    //日志
         log_place_order($this->code . '_notifyurl', $orderid . "----异步回调", json_encode($_REQUEST, JSON_UNESCAPED_UNICODE));    //日志
         

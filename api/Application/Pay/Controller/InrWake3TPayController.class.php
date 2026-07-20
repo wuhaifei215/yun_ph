@@ -43,7 +43,7 @@ class InrWake3TPayController extends PayController
             'product_id' => '892',
             'out_trade_no' => $return['orderid'],
             'notify_url' => $return["notifyurl"],
-            'amount' => intval(sprintf('%.2f', $return['amount'])*100),
+            'amount' => sprintf('%.2f', $return['amount']),
             'time' => time(),
         );
         $native['sign'] = $this->get_sign($native, $return['signkey']);
@@ -106,7 +106,7 @@ class InrWake3TPayController extends PayController
     {
         unset($_REQUEST['PHPSESSID']);
         //获取报文信息
-        $orderid = $_REQUEST['orderid'];
+        $orderid = $_REQUEST['out_trade_no'];
         //log_place_order($this->code . '_notifyserver', $orderid . "----异步回调报文头", json_encode($_SERVER));    //日志
         log_place_order($this->code . '_notifyurl', $orderid . "----异步回调", json_encode($_REQUEST, JSON_UNESCAPED_UNICODE));    //日志
         if (!$orderid) return;
