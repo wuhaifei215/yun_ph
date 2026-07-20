@@ -70,7 +70,7 @@ class InrWake3TPayController extends PayController
                 ];
             }
         }else{
-            if(!isset($ans['message']) || $ans['message'] != ''){
+            if(!isset($ans['message']) || $ans['message'] == ''){
                 $msg = 'channel error';
             } else {
                 $msg = $ans['message'];
@@ -200,7 +200,7 @@ class InrWake3TPayController extends PayController
         $param['key'] = $secretKey;
         $signPars = "";
         foreach ($param as $k => $v) {
-            if ("" != $v && "sign" != $k) {
+            if ("" != $v && "sign" != $k&& "ext" != $k) {
                 $signPars .= $k . "=" . $v . "&";
             }
         }
