@@ -11,6 +11,7 @@ if(empty($mchid)||empty($_POST['money']) || empty($_POST['accountname']) || empt
 		die("信息不完整！");
 }
 if(in_array($_POST['bankcode'],['913','914','915'])){
+    $_POST['currency'] = 'INR';
     $tjurl = "https://papi.yunpay.me/Payment_CreateDF_payoutIND.html";   //提交地址
 }elseif(in_array($_POST['bankcode'],['912'])){
     $_POST['currency'] = 'PKR';
