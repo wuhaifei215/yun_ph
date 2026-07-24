@@ -44,6 +44,18 @@
                         </div>
                     </div>
                     <neq name="type" value="2">
+                        <div class="layui-form-item layui-inline">
+                            <label class="layui-form-label">通道类型</label>
+                            <div class="layui-input-inline">
+                                <select name="bankcode">
+                                    <option value="">全部类型</option>
+                                    <volist name="banklist" id="vo">
+                                        <option <if condition="$bankcode eq $vo['id']">selected</if>
+                                        value="<{$vo.id}>"><{$vo.name}></option>
+                                    </volist>
+                                </select>
+                            </div>
+                        </div>
                     <div class="layui-form-item layui-inline">
                         <label class="layui-form-label">代付通道</label>
                         <div class="layui-input-inline">

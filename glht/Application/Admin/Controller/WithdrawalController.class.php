@@ -494,9 +494,11 @@ class WithdrawalController extends BaseController
      */
     public function payment1()
     {
-        $df_list = M('PayForAnother')->where($where)->select();
-        
-        
+        //通道
+        $banklist = M("Product")->field('id,name,code')->select();
+        $this->assign("banklist", $banklist);
+        $df_list = M('PayForAnother')->select();
+
         $where    = array();
         // $currency = I("request.currency");
         // if($currency ==='PHP'){
@@ -541,6 +543,11 @@ class WithdrawalController extends BaseController
         }
         $this->assign("successtime", $successtime);
 
+        $bankcode = I("request.bankcode");
+        if ($bankcode) {
+            $where['bankcode'] = array('eq', $bankcode);
+        }
+        $this->assign("bankcode", $bankcode);
         
         $cstime =  date('Y-m-d 00:00:00' ,strtotime($sstime)- 3600 * 24 * 7);
         $cetime = $setime;
