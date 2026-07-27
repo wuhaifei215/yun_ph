@@ -12,8 +12,8 @@ use Think\Log;
 class ApiNewController extends Controller
 {
     protected $code = '';
-    protected $bot_name = 'YunPay_PHP_Bot';
-    protected $token = '8511905263:AAGIh5Tu8XRwkP7iglMDLdZUOFQFZ5v9_-8';
+    protected $bot_name = 'YUNpay3_Intl_Bot';
+    protected $token = '7890710783:AAHmnOTde6KRGbX4Mfq96w9mVZ2wV0Ze_K8';
     protected $callback = '';
     protected $title='YUNpay小管家';
 
