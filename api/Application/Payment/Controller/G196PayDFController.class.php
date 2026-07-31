@@ -79,7 +79,8 @@ class G196PayDFController extends PaymentController
                 $return = ['status' => 1, 'msg' => '申请正常'];
                 break;
             default:
-                $return = ['status' => 3, 'msg' => '申请失败--'. $result['msg']];
+                $return = ['status' => 0, 'msg' => $result['info']];
+//                $return = ['status' => 3, 'msg' => '申请失败--'. $result['msg']];
                 break;
         }
         return $return;
