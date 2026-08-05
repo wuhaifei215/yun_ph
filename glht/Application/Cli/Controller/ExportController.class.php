@@ -29,12 +29,12 @@ class ExportController extends Controller
     public function index(){
         echo "[" . date('Y-m-d H:i:s'). "] 自动代付任务触发\n";
         $redis = $this->redis_connect();
-        
+
         // $count = $redis->lLen('downList_now');
-        if($count >= 3){        //允许5条导出同时进行
-            echo "[" . date('Y-m-d H:i:s'). "] 有执行中的任务\n";
-            return;
-        }
+//        if($count >= 3){        //允许5条导出同时进行
+//            echo "[" . date('Y-m-d H:i:s'). "] 有执行中的任务\n";
+//            return;
+//        }
         //取出第一个
         $downKey = $redis->lPop('downList');
         // $redis->rPush('downList', $downKey);
@@ -48,7 +48,7 @@ class ExportController extends Controller
                 if($ttl > 60){
                     $redis->set($downKey , json_encode($list, JSON_UNESCAPED_UNICODE) ,$ttl);
                 }
-                
+
                 $re = false;
                 //插入正在下载列表
                 $redis->rPush('downList_now', $downKey);
@@ -77,7 +77,7 @@ class ExportController extends Controller
                             $redis->set($downKey , json_encode($list, JSON_UNESCAPED_UNICODE) ,$ttl);
                         }
                     }
-                    
+
                 }
                 // 获取队列中的所有元素
                 $queueItems = $redis->lrange('downList_now', 0, -1);
@@ -95,7 +95,7 @@ class ExportController extends Controller
         }
         echo "[" . date('Y-m-d H:i:s'). "] 自动代付任务结束\n\n";
     }
-    
+
     public function redis_connect(){
         //创建一个redis对象
         $redis = new \Redis();
@@ -109,7 +109,7 @@ class ExportController extends Controller
         // $redis->expire('downloadList',3600);
         //获取value
         // $list = $redis->get('downloadList');
-        
+
         // 在列表头部插入元素
         // $redis->lPush('list', 'value1');
         // 从列表左侧弹出元素
@@ -128,8 +128,8 @@ class ExportController extends Controller
         // $redis->sort($key, ['by' => $key.*.*, 'get' => '#']));
         return $redis;
     }
-    
-    
+
+
     /**
      * 导出交易订单
      * */
@@ -169,7 +169,7 @@ class ExportController extends Controller
             $where['pay_order.pay_successdate']   = ['between', [strtotime($sstime), strtotime($setime) ? strtotime($setime) : time()]];
             unset($where['successtime']);
         }
-        
+
         $file_path = "./Uploads/download/". date('Ymd') ."/" ;
         @mkdirs($file_path, 0777);
         @chmod($file_path, 0777);
@@ -182,11 +182,11 @@ class ExportController extends Controller
         $tables = $OrderModel->getTables($where);
         foreach ($tables as $table) {
             $sqlCount = $OrderModel->table($table)
-                    ->alias('as pay_order')
-                    ->join('LEFT JOIN pay_member ON pay_member.id+10000 = pay_order.pay_memberid')
-                    ->where($where)
-                    ->count();
-                    echo $OrderModel->table($table)->getLastSql();
+                ->alias('as pay_order')
+                ->join('LEFT JOIN pay_member ON pay_member.id+10000 = pay_order.pay_memberid')
+                ->where($where)
+                ->count();
+            echo $OrderModel->table($table)->getLastSql();
             if($sqlCount < 1){
                 continue;
             }
@@ -209,7 +209,7 @@ class ExportController extends Controller
                     ->join('LEFT JOIN pay_member ON pay_member.id+10000 = pay_order.pay_memberid')
                     ->field($filed)->where($where)->order('id desc')
                     ->limit($i * $sqlLimit,$sqlLimit)->select();
-                    // var_dump($dataArr);die;
+                // var_dump($dataArr);die;
                 foreach ($dataArr as $item) {
                     switch ($item['pay_status']) {
                         case 0:
@@ -274,8 +274,8 @@ class ExportController extends Controller
             return 'noData';
         }
     }
-    
-    
+
+
     //导出委托提款记录
     public function exportweituo($where,$uid='', $type='')
     {
@@ -310,7 +310,7 @@ class ExportController extends Controller
             $where['cldatetime']   = ['between', [$sstime, $setime ? $setime : date('Y-m-d')]];
             unset($where['successtime']);
         }
-        
+
         $file_path = "./Uploads/download/". date('Ymd') ."/" ;
         @mkdirs($file_path, 0777);
         @chmod($file_path, 0777);
@@ -325,7 +325,7 @@ class ExportController extends Controller
         $filed = 'userid,df_name,channel_mch_id,orderid,out_trade_no,tkmoney,sxfmoney,money,bankname,bankzhiname,banknumber,bankfullname,sqdatetime,cldatetime,status,memo';
         $Wttklist = D('Wttklist');
         $tables = $Wttklist->getTables($where);
-        
+
         $datas =[];
         foreach ($tables as $table) {
             $sqlCount = $Wttklist->table($table)->field($filed)->where($where)->count();
@@ -346,9 +346,9 @@ class ExportController extends Controller
                 $fileNameArr[] = $mark . '_' .  $i . '.csv';
                 // 将数据通过fputcsv写到文件句柄
                 fputcsv($fp, $title);
-                
+
                 $data = $Wttklist->table($table)->field($filed)->where($where)->order('id desc')->limit($i * $sqlLimit,$sqlLimit)->select();
-                
+
                 foreach ($data as $item) {
                     switch ($item['status']) {
                         case 0:
@@ -373,8 +373,8 @@ class ExportController extends Controller
                             $status = "已驳回";
                             break;
                     }
-        
-                    
+
+
                     if($type==3){
                         $list = array(
                             'memberid'       => "\t" .$item['userid'] + 10000,
@@ -396,21 +396,21 @@ class ExportController extends Controller
                         $title = array_push($title,'通道');
                     }else{
                         $list = array(
-                        'memberid'       => "\t" .$item['userid'] + 10000,
-                        'orderid'        => "\t" .$item['orderid'],
-                        'out_trade_no'   => "\t" .$item['out_trade_no'],
-                        'tkmoney'        => $item['tkmoney'],
-                        'sxfmoney'       => $item['sxfmoney'],
-                        'money'          => $item['money'],
-                        'bankname'       => "\t" .$item['bankname'],
-                        'bankzhiname'    => "\t" .$item['bankzhiname'],
-                        'banknumber'     => "\t" .$item['banknumber'],
-                        'bankfullname'   => "\t" .$item['bankfullname'],
-                        'sqdatetime'     => "\t" .$item['sqdatetime'],
-                        'cldatetime'     => "\t" .$item['cldatetime'],
-                        'status'         => "\t" .$status,
-                        "memo"           => "\t" .$item["memo"],
-                    );
+                            'memberid'       => "\t" .$item['userid'] + 10000,
+                            'orderid'        => "\t" .$item['orderid'],
+                            'out_trade_no'   => "\t" .$item['out_trade_no'],
+                            'tkmoney'        => $item['tkmoney'],
+                            'sxfmoney'       => $item['sxfmoney'],
+                            'money'          => $item['money'],
+                            'bankname'       => "\t" .$item['bankname'],
+                            'bankzhiname'    => "\t" .$item['bankzhiname'],
+                            'banknumber'     => "\t" .$item['banknumber'],
+                            'bankfullname'   => "\t" .$item['bankfullname'],
+                            'sqdatetime'     => "\t" .$item['sqdatetime'],
+                            'cldatetime'     => "\t" .$item['cldatetime'],
+                            'status'         => "\t" .$status,
+                            "memo"           => "\t" .$item["memo"],
+                        );
                     }
                     $cnt++;
                     if ($limit == $cnt) {
@@ -423,7 +423,7 @@ class ExportController extends Controller
                 }
                 fclose($fp);  //每生成一个文件关闭
             }
-            
+
         }
         if(!empty($fileNameArr)){
             //进行多个文件压缩
@@ -475,7 +475,7 @@ class ExportController extends Controller
             $where['datetime'] = ['between', [$cstime, $cetime ? $cetime : date('Y-m-d')]];
             unset($where['createtime']);
         }
-        
+
         $file_path = "./Uploads/download/". date('Ymd') ."/" ;
         @mkdirs($file_path, 0777);
         @chmod($file_path, 0777);
@@ -484,7 +484,7 @@ class ExportController extends Controller
 
         $title = array('订单号', '外部订单号','用户名', '类型', '原金额', '变动金额', '变动后金额', '变动时间', '备注');
         $filed = 'transid,orderid,userid,lx,ymoney,money,gmoney,datetime,contentstr';
-        
+
         $MoneychangeModel = D('Moneychange');
         $tables = $MoneychangeModel->getTables($where);
         $datas =[];
@@ -507,7 +507,7 @@ class ExportController extends Controller
                 $fileNameArr[] = $mark . '_' .  $i . '.csv';
                 // 将数据通过fputcsv写到文件句柄
                 fputcsv($fp, $title);
-                
+
                 $data = $MoneychangeModel->table($table)->field($filed)->where($where)->order('id desc')->limit($i * $sqlLimit,$sqlLimit)->select();
                 foreach ($data as $value) {
                     $list['transid'] = "\t" .$value["transid"];
@@ -536,7 +536,7 @@ class ExportController extends Controller
                             $list['lxstr'] = "提成";
                             break;
                         case 10:
-                            $list['lxstr'] = "委托结算";
+                            $list['lxstr'] = "代付结算";
                             break;
                         case 11:
                             $list['lxstr'] = "提款驳回";
@@ -558,6 +558,18 @@ class ExportController extends Controller
                             break;
                         case 17:
                             $list['lxstr'] = "手动结算驳回退回手续费";
+                            break;
+                        case 18:
+                            $list['lxstr'] = "代付失败退回";
+                            break;
+                        case 19:
+                            $list['lxstr'] = "代付失败退回手续费";
+                            break;
+                        case 20:
+                            $list['lxstr'] = "商户内转";
+                            break;
+                        case 21:
+                            $list['lxstr'] = "冲正退款";
                             break;
                         default:
                             $list['lxstr'] = "未知";
@@ -600,7 +612,7 @@ class ExportController extends Controller
             return 'noData';
         }
     }
-    
+
     /**
      * 导出Utr
      * */
@@ -615,24 +627,24 @@ class ExportController extends Controller
             $where['datetime'] = ['between', [$cstime, $cetime ? $cetime : date('Y-m-d')]];
             unset($where['createtime']);
         }
-        
+
         $file_path = "./Uploads/download/". date('Ymd') ."/" ;
         @mkdirs($file_path, 0777);
         @chmod($file_path, 0777);
         $fileName = $file_path . $uid . '_utrOrder' .time();
         $fileNameArr = array();
-        
+
         $utrModel = M('Utr');
         $title = [
-                '商户编号',
-                '系统订单号',
-                '下游订单号',
-                'UTR',
-                '支付通道',
-                '订单状态',
-                '查询状态',
-                '创建时间',
-            ];
+            '商户编号',
+            '系统订单号',
+            '下游订单号',
+            'UTR',
+            '支付通道',
+            '订单状态',
+            '查询状态',
+            '创建时间',
+        ];
         $filed = '*';
         $sqlCount = $utrModel->where($where)->count();
         echo $utrModel->getLastSql();
@@ -652,12 +664,12 @@ class ExportController extends Controller
             $fileNameArr[] = $mark . '_' .  $i . '.csv';
             // 将数据通过fputcsv写到文件句柄
             fputcsv($fp, $title);
-                
+
             $data = $utrModel->field($filed)->where($where)->order('id desc')->limit($i * $sqlLimit,$sqlLimit)->select();
-                
-    //        echo $utrModel->getLastSql();
+
+            //        echo $utrModel->getLastSql();
             foreach ($data as $item) {
-    
+
                 switch ($item['pay_status']) {
                     case 0:
                         $status = '未处理';
@@ -704,7 +716,7 @@ class ExportController extends Controller
                     'check_status' => "\t" .$check_status,
                     'datetime' => "\t" .$datetime,
                 ];
-                
+
                 $cnt++;
                 if ($limit == $cnt) {
                     //刷新一下输出buffer，防止由于数据过多造成问题
