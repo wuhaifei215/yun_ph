@@ -244,6 +244,9 @@ class CreateDFController extends Controller
                     } else {
                         // 设置策略路由标记
                         $this->userPayForAnother = $info;
+                        // doNext() 统一通过 channelId 加载最终代付通道。
+                        // 策略路由返回的本身就是 pay_for_another 记录，需显式回填其主键。
+                        $this->userPayForAnother['channelId'] = $info['id'];
                         $this->userPayForAnother['_isStrategyRoute'] = true;
                         return; // 策略路由成功，直接返回
                     }
@@ -402,6 +405,9 @@ class CreateDFController extends Controller
         // ->join('LEFT JOIN `pay_user_pay_for_another` AS B ON A.id = B.channel')
         // ->where(['B.userid' => $user_id,'B.pid' => $this->bankcode])->find();
         $channel = M('pay_for_another')->where(['id' => $this->userPayForAnother['channelId']])->find();
+        if (!$channel || empty($channel['id']) || empty($channel['code'])) {
+            $this->showmessage('Payment channel does not exist');
+        }
         // var_dump($channel);
         
         $channelConfig = $Tikuanconfig->where(['channel'=> $channel['id'] , 'userid' => 1 , 'tkzt' => 1])->find();       //通道规则
