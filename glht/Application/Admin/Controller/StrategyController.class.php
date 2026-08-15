@@ -721,8 +721,8 @@ class StrategyController extends BaseController
             foreach ($useridArr as $userid) {
                 // 检查商户国家是否与策略匹配
                 if ($strategyid > 0) {
-                    $member = M('Member')->find($userid);
-                    if (!$member || $member['currency'] !== $strategy['currency']) {
+                    $member_country = M('Member')->alias('m')->join('pay_country ON m.country_id=pay_country.id')->where(['m.id' => $userid])->find();
+                    if (!$member_country || $member_country['currency'] !== $strategy['currency']) {
                         $skipCount++;
                         continue;
                     }
