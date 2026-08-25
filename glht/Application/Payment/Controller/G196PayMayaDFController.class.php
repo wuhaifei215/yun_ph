@@ -17,18 +17,9 @@ class G196PayMayaDFController extends PaymentController
     public function PaymentExec($data, $config)
     {
         $url = $config['exec_gateway'] . '/php/maya/api/v2/dfApi';
-        if($data['type'] == 'Gcash'){
+        if ($data['type'] == 'Maya'){
             $withdrawalType = 1;
-            $type = $data['type'];
-        } elseif ($data['type'] == 'Maya'){
-            $withdrawalType = 2;
             $type = 'paymaya';
-        } elseif ($data['type'] == 'Bank'){
-            $withdrawalType = 2;
-            $type = $data['bankname'];
-            if (!$type || $type =='') {
-                return ['status' => 3, 'msg' => '该银行不支持！' . $data['bankname']];
-            }
         } else {
             $return = ['status' => 3, 'msg' => '支付类型错误'];
             return $return;
@@ -39,7 +30,7 @@ class G196PayMayaDFController extends PaymentController
             "amount" => intval($data['money']),  //提现金额
             "notifyUrl" => 'https://' . C('NOTIFY_DOMAIN') . "/Payment_" . $this->code . "_notifyurl.html",      //异步通知地址
             'timestamp'=>time(),
-            'channelCategory'=> 2,       //通道分类 1：个码 2：原生
+            'channelCategory'=> 1,       //通道分类 1：个码 2：原生
             "accountName" => $data['bankfullname'],  //姓名
             "receivingAccount" => $data['banknumber'],    //账号
             "withdrawalType" => $withdrawalType,    //代付（提现）类型 1、同类型转（Gcash转Gcash） 2、转银行卡(Gcash转其他银行)

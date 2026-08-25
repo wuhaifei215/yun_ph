@@ -17,18 +17,9 @@ class G196PayMayaDFController extends PaymentController
     public function PaymentExec($data, $config)
     {
         $url = $config['exec_gateway'] . '/php/maya/api/v2/dfApi';
-        if($data['type'] == 'Gcash'){
+        if ($data['type'] == 'Maya'){
             $withdrawalType = 1;
-            $type = $data['type'];
-        } elseif ($data['type'] == 'Maya'){
-            $withdrawalType = 2;
             $type = 'paymaya';
-        } elseif ($data['type'] == 'Bank'){
-            $withdrawalType = 2;
-            $type = $data['bankname'];
-            if (!$type || $type =='') {
-                return ['status' => 3, 'msg' => '该银行不支持！' . $data['bankname']];
-            }
         } else {
             $return = ['status' => 3, 'msg' => '支付类型错误'];
             return $return;
@@ -39,13 +30,13 @@ class G196PayMayaDFController extends PaymentController
             "amount" => intval($data['money']),  //提现金额
             "notifyUrl" => 'https://' . C('NOTIFY_DOMAIN') . "/Payment_" . $this->code . "_notifyurl.html",      //异步通知地址
             'timestamp'=>time(),
-            'channelCategory'=> 2,       //通道分类 1：个码 2：原生
+            'channelCategory'=> 1,       //通道分类 1：个码 2：原生
             "accountName" => $data['bankfullname'],  //姓名
             "receivingAccount" => $data['banknumber'],    //账号
             "withdrawalType" => $withdrawalType,    //代付（提现）类型 1、同类型转（Gcash转Gcash） 2、转银行卡(Gcash转其他银行)
             'withdrawalBankCode' =>$type,
         );
-        
+
         $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code, $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
         log_place_order($this->code, $data['orderid'] . "----提交地址", $url);    //日志
@@ -56,15 +47,15 @@ class G196PayMayaDFController extends PaymentController
         $returnContent = $this->http_post_json($url, $post_data);
         $result = json_decode($returnContent, true);
         log_place_order($this->code, $data['orderid'] . "----返回", json_encode($result, JSON_UNESCAPED_UNICODE));    //日志
-        
+
         try{
-                
+
             $redis = $this->redis_connect();
             $userdfpost = $redis->get('userdfpost_' . $data['out_trade_no']);
             $userdfpost = json_decode($userdfpost,true);
-            
+
             logApiAddPayment('商户提交', __METHOD__, $data['orderid'], $data['out_trade_no'], '/', $userdfpost, [], '0', '0', '1', '2');
-            
+
             // 结束并输出执行时间
             $endTime = microtime(TRUE);
             $doTime = floor(($endTime-$beginTime)*1000);
@@ -93,19 +84,19 @@ class G196PayMayaDFController extends PaymentController
         $orderid = $re_data['mer_no'];
         //log_place_order($this->code . '_notifyserver', $orderid . "----异步回调报文头", json_encode($_SERVER));    //日志
         log_place_order($this->code . '_notifyurl', $orderid . "----异步回调", $json);    //日志
-        
+
         $tableName ='';
         $Wttklistmodel = D('Wttklist');
         $date = date('Ymd',strtotime(substr($orderid, 1, 8)));  //获取订单日期
         $tableName = $Wttklistmodel->getRealTableName($date);
         $Order = $Wttklistmodel->table($tableName)->where(['orderid' => $orderid])->find();
-        
+
         // $Order = $this->selectOrder(['orderid' => $orderid]);
         if (!$Order) {
             log_place_order($this->code . '_notifyurl', $orderid . '----没有查询到Order！ ', $orderid);
             exit;
         }
-        
+
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
         //验证IP白名单
         if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
@@ -150,7 +141,7 @@ class G196PayMayaDFController extends PaymentController
             $data = [
                 'memo' => '签名错误',
             ];
-            
+
             $this->changeStatus($Order['id'], 0, $data, $tableName);
             // $this->handle($Order['id'], 0, $data, $tableName);
             $json_result = "fail";
@@ -162,7 +153,7 @@ class G196PayMayaDFController extends PaymentController
             // var_dump($e);
         }
     }
-    
+
     //账户余额查询
     public function queryBalance()
     {
@@ -197,8 +188,8 @@ AAA;
             $this->ajaxReturn(['status' => 1, 'msg' => '成功', 'data' => $html]);
         }
     }
-    
-        //账户余额查询
+
+    //账户余额查询
     public function queryBalance2($config)
     {
         $post_data = array(
@@ -263,7 +254,7 @@ AAA;
     //发送post请求，提交json字符串
     private function http_post_json($url, $postData, $options = array())
     {
-        
+
         $json = json_encode($postData, JSON_UNESCAPED_UNICODE);
         $curl = curl_init();
         curl_setopt_array($curl, array(
