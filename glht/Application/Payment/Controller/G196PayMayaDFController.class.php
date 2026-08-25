@@ -36,7 +36,7 @@ class G196PayMayaDFController extends PaymentController
             "withdrawalType" => $withdrawalType,    //代付（提现）类型 1、同类型转（Gcash转Gcash） 2、转银行卡(Gcash转其他银行)
             'withdrawalBankCode' =>$type,
         );
-        
+
         $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code, $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
         log_place_order($this->code, $data['orderid'] . "----提交地址", $url);    //日志
@@ -47,15 +47,15 @@ class G196PayMayaDFController extends PaymentController
         $returnContent = $this->http_post_json($url, $post_data);
         $result = json_decode($returnContent, true);
         log_place_order($this->code, $data['orderid'] . "----返回", json_encode($result, JSON_UNESCAPED_UNICODE));    //日志
-        
+
         try{
-                
+
             $redis = $this->redis_connect();
             $userdfpost = $redis->get('userdfpost_' . $data['out_trade_no']);
             $userdfpost = json_decode($userdfpost,true);
-            
+
             logApiAddPayment('商户提交', __METHOD__, $data['orderid'], $data['out_trade_no'], '/', $userdfpost, [], '0', '0', '1', '2');
-            
+
             // 结束并输出执行时间
             $endTime = microtime(TRUE);
             $doTime = floor(($endTime-$beginTime)*1000);
@@ -84,19 +84,19 @@ class G196PayMayaDFController extends PaymentController
         $orderid = $re_data['mer_no'];
         //log_place_order($this->code . '_notifyserver', $orderid . "----异步回调报文头", json_encode($_SERVER));    //日志
         log_place_order($this->code . '_notifyurl', $orderid . "----异步回调", $json);    //日志
-        
+
         $tableName ='';
         $Wttklistmodel = D('Wttklist');
         $date = date('Ymd',strtotime(substr($orderid, 1, 8)));  //获取订单日期
         $tableName = $Wttklistmodel->getRealTableName($date);
         $Order = $Wttklistmodel->table($tableName)->where(['orderid' => $orderid])->find();
-        
+
         // $Order = $this->selectOrder(['orderid' => $orderid]);
         if (!$Order) {
             log_place_order($this->code . '_notifyurl', $orderid . '----没有查询到Order！ ', $orderid);
             exit;
         }
-        
+
         $config = M('pay_for_another')->where(['code' => $this->code,'id'=>$Order['df_id']])->find();
         //验证IP白名单
         if ($this->verifyNotifyIp($config['notifyip'], $orderid) !== true) {
@@ -141,7 +141,7 @@ class G196PayMayaDFController extends PaymentController
             $data = [
                 'memo' => '签名错误',
             ];
-            
+
             $this->changeStatus($Order['id'], 0, $data, $tableName);
             // $this->handle($Order['id'], 0, $data, $tableName);
             $json_result = "fail";
@@ -153,7 +153,7 @@ class G196PayMayaDFController extends PaymentController
             // var_dump($e);
         }
     }
-    
+
     //账户余额查询
     public function queryBalance()
     {
@@ -161,7 +161,7 @@ class G196PayMayaDFController extends PaymentController
             $config = M('pay_for_another')->where(['code' => $this->code])->find();
             $post_data = array(
                 "custId" => $config['mch_id'], //商户号
-                "payCode" => 'Gcash',       //支付方式 示例值：巴西传：PIX，菲律宾传：Gcash或者Maya，越南传：VN
+                "payCode" => 'Maya',       //支付方式 示例值：巴西传：PIX，菲律宾传：Gcash或者Maya，越南传：VN
             );
             $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
             log_place_order($this->code . '_queryBalance', "提交", json_encode($post_data));    //日志
@@ -188,13 +188,13 @@ AAA;
             $this->ajaxReturn(['status' => 1, 'msg' => '成功', 'data' => $html]);
         }
     }
-    
-        //账户余额查询
+
+    //账户余额查询
     public function queryBalance2($config)
     {
         $post_data = array(
             "custId" => $config['mch_id'], //商户号
-            "payCode" => 'Gcash',       //支付方式 示例值：巴西传：PIX，菲律宾传：Gcash或者Maya，越南传：VN
+            "payCode" => 'Maya',       //支付方式 示例值：巴西传：PIX，菲律宾传：Gcash或者Maya，越南传：VN
         );
         $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code . '_queryBalance2', "提交", json_encode($post_data));    //日志
@@ -213,7 +213,7 @@ AAA;
         $post_data = [
             'custId' => $config['mch_id'],
             'merchantOrderId' => $data['orderid'],
-            'payCode' => 'Gcash',
+            'payCode' => 'Maya',
         ];
         $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code . '_PaymentQuery', $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
@@ -254,7 +254,7 @@ AAA;
     //发送post请求，提交json字符串
     private function http_post_json($url, $postData, $options = array())
     {
-        
+
         $json = json_encode($postData, JSON_UNESCAPED_UNICODE);
         $curl = curl_init();
         curl_setopt_array($curl, array(
