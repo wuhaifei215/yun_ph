@@ -44,7 +44,7 @@
     							<select name="product" lay-verify="" lay-search="" id="product" lay-filter="product">
     								<option value="">直接选择或搜索选择</option>
     								<volist name="product" id="c">
-    									<option value="<{$c.id}>"><{$c.id}> -- <{$c.name}></option>
+    									<option value="<{$c.id}>"><{$c.id}> -- <{$c.title}></option>
     								</volist>
     							</select>
     						</div>
@@ -82,7 +82,7 @@
         				    <volist name="country" id="vo" key="k">
             				    <if condition="$k%2 eq 1"><tr></if>
                 				    <td>
-                				        <input type="checkbox" title="" value="<{$vo.id}>" class='checkIds' lay-skin="primary"> &nbsp; <{$vo.name}>
+                				        <input type="checkbox" title="" value="<{$vo.id}>" class='checkIds' lay-skin="primary"> &nbsp; <{$vo.title}>
             				        </td>
             				    <if condition="$k%2 eq 0"></tr></if>
         				    </volist>
