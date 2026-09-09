@@ -88,11 +88,7 @@ class HxPayDFGcashController extends PaymentController
             ? (string) $result['merchantOrderNo']
             : '';
 
-        log_place_order(
-            $this->code . '_notifyurl',
-            $orderid . '----异步回调',
-            json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-        );
+        log_place_order( $this->code . '_notifyurl', $orderid . '----异步回调', json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) );
 
         $WttklistModel = D('Wttklist');
         $date = date('Ymd', strtotime(substr($orderid, 1, 8)));
@@ -349,7 +345,7 @@ HTML;
         if ($code !== 200) {
             $definiteRejections = [
                 40001, 40002, 40003, 40004, 40006, 40007, 40008, 40009, 40010,
-                40012, 40013, 40014, 40015, 40018, 40019, 40500, 41500,
+                40012, 40013, 40014, 40015, 40018, 40019, 40500, 41500, 41210,
             ];
             return [
                 'status' => in_array($code, $definiteRejections, true) ? 3 : 0,
@@ -550,7 +546,7 @@ HTML;
     private function writeNotifyLog($orderid, array $result, $message)
     {
         try {
-            logApiAddNotify($orderid, 0, $result, $message);
+            logApiAddNotify($orderid, 1, $result, $message);
         } catch (\Exception $exception) {
             log_place_order($this->code . '_notifyurl', $orderid . '----通知日志异常', $exception->getMessage());
         }
