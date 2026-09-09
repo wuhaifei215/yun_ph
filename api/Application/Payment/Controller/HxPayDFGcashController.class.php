@@ -139,12 +139,15 @@ class HxPayDFGcashController extends PaymentController
 
         $status = strtoupper((string) $result['status']);
         if ($status === 'SUCCESS') {
-            $this->changeStatus($order['id'], 2, ['memo' => 'HxPay代付成功'], $tableName);
+            $this->changeStatus($order['id'], 2, ['memo' => '代付成功'], $tableName);
             log_place_order($this->code . '_notifyurl', $orderid . '----订单更新', '代付成功');
-        } else {
-            $this->changeStatus($order['id'],3,['memo' => 'HxPay代付失败-' . $status],$tableName);
+        } elseif (in_array($status, ['FAILED', 'REJECT', 'REFUND', 'CLOSED'], true)) {
+            $error = !empty($result['errorMsg'])
+                ? (string) $result['errorMsg']
+                : (isset($response['msg']) ? (string) $response['msg'] : $status);
+            $this->changeStatus($order['id'],3,['memo' => '代付失败-' . $error],$tableName);
 
-            log_place_order($this->code . '_notifyurl', $orderid . '----订单更新', '代付失败-' . $status);
+            log_place_order($this->code . '_notifyurl', $orderid . '----订单更新', '代付失败-' . $error);
         }
 
         $this->writeNotifyLog($orderid, $result, 'SUCCESS');
