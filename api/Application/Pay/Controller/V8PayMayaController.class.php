@@ -8,7 +8,7 @@ class V8PayMayaController extends PayController
     private const CREATE_PATH = '/deposit/create';
     private const QUERY_PATH = '/deposit/transactions/';
     private const MAYA_WAKE_GATE = '004';
-    private const AES_KEY = '5ywYrSChuJBcja3vGkBWyYLDCzoMZKD7';
+    private const AES_KEY = 'i9AvrG4kn7ZbnlW6f0Yy0TjfEBMScNnV';
 
     private $code = '';
 

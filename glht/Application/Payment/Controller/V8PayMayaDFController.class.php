@@ -10,7 +10,7 @@ class V8PayMayaDFController extends PaymentController
     private const BALANCE_PATH = '/org/balance';
     private const GCASH_BANK_CODE = 8355;
     private const MAYA_BANK_CODE = 8392;
-    private const AES_KEY = 'EpPt34Kc67SyyDZspl2KmfKeMHw5tfh7';
+    private const AES_KEY = 'lfiPDgy8B9Lrlhwa6CPeMraL2auCY1vT';
 
     private $code = '';
 
