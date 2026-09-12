@@ -25,6 +25,17 @@ class HxPayDFGcashController extends PaymentController
         $gateway = $this->resolveEndpoint($config['exec_gateway'], self::CREATE_PATH);
         $notifyUrl = $this->buildNotifyUrl();
 
+        if($data['type'] == 'Gcash'){
+            $type = 'GCASH';
+        } elseif ($data['type'] == 'Maya'){
+            $type = 'MAYA';
+        } elseif ($data['type'] == 'Bank'){
+            $type = $data['bankname'];
+        } else {
+            $return = ['status' => 0, 'msg' => '支付类型错误'];
+            return $return;
+        }
+
         $request = [
             'currency' => 'PHP',
             'merchantId' => (string) $config['mch_id'],
@@ -35,7 +46,7 @@ class HxPayDFGcashController extends PaymentController
             'productCode' => (string) $productCode,
             'timestamp' => (string) floor(microtime(true) * 1000),
             'payeeName' => trim((string) $data['bankfullname']),
-            'payeeBankCode' => 'GCASH',
+            'payeeBankCode' => $type,
             'notifyUrl' => $notifyUrl,
         ];
         $request['signVersion'] = '2';
