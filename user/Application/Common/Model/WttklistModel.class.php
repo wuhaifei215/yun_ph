@@ -117,9 +117,9 @@ class WttklistModel extends DailyPartitionModel {
         return $this;
     }
 
-    public function getCount($options=array()){
+    public function getCount($options=array(), $queryOptions=array()){
         $field = 'count(id) as tp_count';
-        $count_arr = $this->getOrderByDateRange($field, $options);
+        $count_arr = $this->getOrderByDateRange($field, $options, '', '', '', $queryOptions);
         $count = 0;
         foreach ($count_arr as $ck => $cv){
             $count+=$cv['tp_count'];
@@ -127,7 +127,51 @@ class WttklistModel extends DailyPartitionModel {
         return $count;
     }
 
-    public function getSum($field='', $options=array()){
+    /**
+     * 代付系统订单号格式为年份字母 + YYYYMMDD + 其余流水号。
+     */
+    public function getDateFromOrderId($orderId){
+        if (!is_scalar($orderId)) {
+            return false;
+        }
+
+        $orderId = trim((string) $orderId);
+        if (!preg_match('/^[A-Z](\d{4})(\d{2})(\d{2})/', $orderId, $matches)) {
+            return false;
+        }
+
+        $year = intval($matches[1]);
+        $month = intval($matches[2]);
+        $day = intval($matches[3]);
+        if (!checkdate($month, $day, $year)) {
+            return false;
+        }
+
+        return $matches[1] . $matches[2] . $matches[3];
+    }
+
+    /**
+     * 精确代付系统订单号查询直接访问对应日表，避免跨日表 UNION ALL。
+     */
+    public function findByOrderId($orderId, $field='*', $options=array()){
+        $date = $this->getDateFromOrderId($orderId);
+        if ($date === false) {
+            return false;
+        }
+
+        $tableName = $this->getRealTableName($date);
+        if (!in_array($tableName, $this->orderTables, true)) {
+            return null;
+        }
+
+        $options['orderid'] = array('eq', trim((string) $orderId));
+        return $this->table($tableName)
+            ->field($field)
+            ->where($options)
+            ->find();
+    }
+
+    public function getSum($field='', $options=array(), $queryOptions=array()){
         $field_arr = explode(',' , $field);
         $field_str='';
         foreach ($field_arr as $v){
@@ -135,7 +179,7 @@ class WttklistModel extends DailyPartitionModel {
         }
         $field_str = rtrim($field_str, ','); // 移除最后一个
         $sum_arr=[];
-        $sum_arr = $this->getOrderByDateRange($field_str, $options);
+        $sum_arr = $this->getOrderByDateRange($field_str, $options, '', '', '', $queryOptions);
         $sum=[];
         foreach ($sum_arr as $sk => $sv){
             if($sv){
@@ -148,8 +192,17 @@ class WttklistModel extends DailyPartitionModel {
     }
 
     // 按时间范围查询数据表
-    public function getOrderByDateRange($field=array(), $options=array(), $limit='', $orderby='' , $groupby='') {
+    public function getOrderByDateRange($field=array(), $options=array(), $limit='', $orderby='' , $groupby='', $queryOptions=array()) {
         $this->createTable();
+        $queryOptions = is_array($queryOptions) ? $queryOptions : array();
+        $maxDays = isset($queryOptions['max_days']) ? max(0, intval($queryOptions['max_days'])) : 0;
+        $maxExecutionTime = isset($queryOptions['max_execution_time'])
+            ? max(0, min(60000, intval($queryOptions['max_execution_time'])))
+            : 0;
+        $selectHint = $maxExecutionTime > 0
+            ? '/*+ MAX_EXECUTION_TIME(' . $maxExecutionTime . ') */ '
+            : '';
+
         if(!$field){
             $field = '*';
         }else{
@@ -174,43 +227,49 @@ class WttklistModel extends DailyPartitionModel {
         list($startdate, $enddate) = $this->new_parseDate($options);
         if($startdate && $enddate){
             //获取时间段内的每一天
-            $data_arr = $this->getDateRange($startdate, $enddate);        // 构建查询语句
+            $data_arr = $this->getDateRange($startdate, $enddate);
+            if ($maxDays > 0 && count($data_arr) > $maxDays) {
+                E('在线查询最多支持' . $maxDays . '天，超过范围请使用异步导出');
+            }
+
+            // 构建查询语句
+            $selectSqlList = array();
             $break = 0;
             foreach ($data_arr as $date) {
                 $realTableName = $this->getRealTableName($date);
                 if(in_array($realTableName,$this->orderTables) && intval($date) >= $this->expire_date){
-                    $unionSql .= "SELECT {$field} FROM `{$realTableName}`";
+                    $selectSql = "SELECT {$field} FROM `{$realTableName}`";
                     if($where){
-                        $unionSql .= $where;
+                        $selectSql .= $where;
                     }
                     if($groupby){
-                        $unionSql .= $groupby;
+                        $selectSql .= $groupby;
                     }
-                    $unionSql .= " UNION All ";
+                    $selectSqlList[] = $selectSql;
                 }elseif($break == 0 && intval($date) < $this->expire_date){
-                    $unionSql .= "SELECT {$field} FROM `{$this->tablePrefix}{$this->tableName}`";
+                    $selectSql = "SELECT {$field} FROM `{$this->tablePrefix}{$this->tableName}`";
                     if($where){
-                        $unionSql .= $where;
+                        $selectSql .= $where;
                     }
                     if($groupby){
-                        $unionSql .= $groupby;
+                        $selectSql .= $groupby;
                     }
-                    $unionSql .= " UNION All ";
+                    $selectSqlList[] = $selectSql;
                     $break = 1;
                 }
                 if($break===1 && intval($date) < $this->expire_date){
                     break;
                 }
             }
-            $unionSql = rtrim($unionSql, 'UNION  All '); // 移除最后一个UNION
-            if($unionSql !=''){
+            if(!empty($selectSqlList)){
+                $unionSql = implode(' UNION ALL ', $selectSqlList);
                 if($orderby){
                     $unionSql .= $orderby;
                 }
                 if($limit){
                     $unionSql .= $limit;
                 }
-                $do_unionSql = 'SELECT * FROM (' . $unionSql . ') AS subquery';
+                $do_unionSql = 'SELECT ' . $selectHint . '* FROM (' . $unionSql . ') AS subquery';
                 // var_dump($do_unionSql);
                 // 执行联合查询
                 $result = $this->query($do_unionSql);
@@ -218,7 +277,7 @@ class WttklistModel extends DailyPartitionModel {
         }else{
             $realTableName = $this->getRealTableName($startdate);
             if(in_array($realTableName,$this->orderTables)){
-                $unionSql = "SELECT {$field} FROM `{$realTableName}`";
+                $unionSql = "SELECT {$selectHint}{$field} FROM `{$realTableName}`";
                 if($where){
                     $unionSql .= $where;
                 }
@@ -308,7 +367,7 @@ class WttklistModel extends DailyPartitionModel {
         $stimestamp = is_numeric($startdate)?$startdate:strtotime($startdate);
         $etimestamp = is_numeric($enddate)?$enddate:strtotime($enddate);
         // 计算日期段内有多少天
-        $days = floor(($etimestamp - $stimestamp) / 86400) + 1;
+        $days = floor(($etimestamp - $stimestamp) / 86400);
         // 保存每天日期
         $date = array();
         for($i = $days; $i >= 0; $i--){

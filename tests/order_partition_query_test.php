@@ -1,0 +1,374 @@
+<?php
+// Run with php -n tests/order_partition_query_test.php. Does not access external services.
+namespace Common\Model {
+    abstract class DailyPartitionModel
+    {
+        public $capturedTable;
+        public $capturedField;
+        public $capturedWhere;
+        public $findResult = array('id' => 1);
+
+        public function __construct() {}
+        protected function createTable() {}
+        public function table($table) { $this->capturedTable = $table; return $this; }
+        public function field($field) { $this->capturedField = $field; return $this; }
+        public function where($where) { $this->capturedWhere = $where; return $this; }
+        public function find() { return $this->findResult; }
+    }
+}
+
+namespace {
+    error_reporting(E_ALL);
+    set_error_handler(function ($level, $message) {
+        throw new \RuntimeException($message);
+    });
+
+    $checks = 0;
+
+    function E($message)
+    {
+        throw new \RuntimeException($message);
+    }
+
+    function check($condition, $message)
+    {
+        $GLOBALS['checks']++;
+        if (!$condition) {
+            throw new \RuntimeException($message);
+        }
+    }
+
+    require __DIR__ . '/../glht/Application/Common/Model/OrderModel.class.php';
+    require __DIR__ . '/../glht/Application/Common/Model/WttklistModel.class.php';
+
+    class TestOrderModel extends \Common\Model\OrderModel
+    {
+        public $capturedSql;
+        public $queryResult = array();
+
+        public function setOrderTables($tables)
+        {
+            $this->orderTables = $tables;
+        }
+
+        public function query($sql, $fetchSql = false, $master = false)
+        {
+            $this->capturedSql = $sql;
+            return $this->queryResult;
+        }
+    }
+
+    class TestWttklistModel extends \Common\Model\WttklistModel
+    {
+        public $capturedSql;
+        public $queryResult = array();
+
+        public function setOrderTables($tables)
+        {
+            $this->orderTables = $tables;
+        }
+
+        public function query($sql, $fetchSql = false, $master = false)
+        {
+            $this->capturedSql = $sql;
+            return $this->queryResult;
+        }
+    }
+
+    $model = new TestOrderModel();
+    $model->setOrderTables(array(
+        'pay_order',
+        'pay_order0915',
+        'pay_order0914',
+        'pay_order0913',
+        'pay_order0912',
+        'pay_order0911',
+        'pay_order0910',
+        'pay_order0909',
+        'pay_order0908',
+    ));
+
+    check($model->getDateFromOrderId('202609151234567890') === '20260915',
+        'Valid order id date is extracted');
+    check($model->getDateFromOrderId('202602301234567890') === false,
+        'Invalid calendar date is rejected');
+    check($model->getDateFromOrderId('invalid-order-id') === false,
+        'Invalid order id format is rejected');
+    check($model->getDateFromOrderId(array('20260915')) === false,
+        'Non-scalar order id is rejected');
+
+    $wideDateCondition = array('between', array(
+        strtotime('2026-08-01 00:00:00'),
+        strtotime('2026-09-15 23:59:59'),
+    ));
+    $model->capturedSql = null;
+    $result = $model->findByOrderId(
+        '202609151234567890',
+        'id,pay_orderid',
+        array(
+            'pay_memberid' => 10001,
+            'pay_applydate' => $wideDateCondition,
+        )
+    );
+    check($result['id'] === 1, 'Single-table lookup returns model result');
+    check($model->capturedTable === 'pay_order0915',
+        'Current order id routes to one daily table');
+    check($model->capturedField === 'id,pay_orderid',
+        'Single-table lookup preserves requested fields');
+    check($model->capturedWhere['pay_memberid'] === 10001,
+        'Single-table lookup preserves merchant isolation condition');
+    check($model->capturedWhere['pay_orderid'] === array('eq', '202609151234567890'),
+        'Single-table lookup adds exact order id condition');
+    check($model->capturedSql === null,
+        'Order id with a 46-day filter bypasses UNION query generation');
+
+    $model->findByOrderId('202502241234567890');
+    check($model->capturedTable === 'pay_order',
+        'Order before partition cutover routes to legacy table');
+
+    $model->capturedTable = null;
+    check($model->findByOrderId('202609161234567890') === null,
+        'Missing partition returns no result');
+    check($model->capturedTable === null,
+        'Missing partition does not execute a table query');
+
+    $twoDayOptions = array(
+        'pay_applydate' => array('between', array(
+            strtotime('2026-09-14 00:00:00'),
+            strtotime('2026-09-15 23:59:59'),
+        )),
+        'lock_status' => array('neq', 1),
+    );
+    $model->getOrderByDateRange(
+        'id,pay_orderid',
+        $twoDayOptions,
+        '0,50',
+        'id desc',
+        '',
+        array('max_days' => 7, 'max_execution_time' => 30000)
+    );
+    check(strpos($model->capturedSql, 'MAX_EXECUTION_TIME(30000)') !== false,
+        'Online query contains MySQL execution timeout');
+    check(substr_count($model->capturedSql, ' UNION ALL ') === 1,
+        'Two-day range generates exactly one UNION ALL');
+    check(strpos($model->capturedSql, '`pay_order0915`') !== false
+        && strpos($model->capturedSql, '`pay_order0914`') !== false,
+        'Date range includes only expected daily tables');
+    check(strpos($model->capturedSql, 'ORDER BY id desc LIMIT 0,50') !== false,
+        'Ordering and pagination are preserved');
+
+    $eightDayOptions = array(
+        'pay_applydate' => array('between', array(
+            strtotime('2026-09-08 00:00:00'),
+            strtotime('2026-09-15 23:59:59'),
+        )),
+    );
+    try {
+        $model->getOrderByDateRange(
+            'id',
+            $eightDayOptions,
+            '',
+            '',
+            '',
+            array('max_days' => 7, 'max_execution_time' => 30000)
+        );
+        check(false, 'Eight-day online query was accepted');
+    } catch (\RuntimeException $error) {
+        check(strpos($error->getMessage(), '最多支持7天') !== false,
+            'Eight-day online query is rejected before SQL execution');
+    }
+
+    $model->getOrderByDateRange(
+        'id',
+        $twoDayOptions,
+        '',
+        '',
+        '',
+        array('max_execution_time' => 999999)
+    );
+    check(strpos($model->capturedSql, 'MAX_EXECUTION_TIME(60000)') !== false,
+        'Execution timeout is capped at 60 seconds');
+
+    $model->getOrderByDateRange('id', $twoDayOptions);
+    check(strpos($model->capturedSql, 'MAX_EXECUTION_TIME') === false,
+        'Legacy callers remain unchanged when query protection is omitted');
+
+    $model->queryResult = array(array('tp_count' => 1), array('tp_count' => 2));
+    check($model->getCount(
+        $twoDayOptions,
+        array('max_days' => 7, 'max_execution_time' => 30000)
+    ) === 3, 'Count forwards query protection and sums partitions');
+
+    $withdrawalModel = new TestWttklistModel();
+    $withdrawalModel->setOrderTables(array(
+        'pay_wttklist',
+        'pay_wttklist0915',
+        'pay_wttklist0914',
+        'pay_wttklist0913',
+        'pay_wttklist0912',
+        'pay_wttklist0911',
+        'pay_wttklist0910',
+        'pay_wttklist0909',
+    ));
+
+    check($withdrawalModel->getDateFromOrderId('Q202609151234567890') === '20260915',
+        'Valid withdrawal order id date is extracted after its prefix');
+    check($withdrawalModel->getDateFromOrderId('q202609151234567890') === false,
+        'Lowercase withdrawal order prefix is rejected');
+    check($withdrawalModel->getDateFromOrderId('Q202602301234567890') === false,
+        'Invalid withdrawal calendar date is rejected');
+
+    $withdrawalModel->capturedSql = null;
+    $withdrawal = $withdrawalModel->findByOrderId(
+        'Q202609151234567890',
+        'id,orderid,status,money',
+        array(
+            'userid' => 1,
+            'sqdatetime' => array('between', array(
+                '2026-08-01 00:00:00',
+                '2026-09-15 23:59:59',
+            )),
+        )
+    );
+    check($withdrawal['id'] === 1, 'Withdrawal single-table lookup returns model result');
+    check($withdrawalModel->capturedTable === 'pay_wttklist0915',
+        'Withdrawal order id routes to one daily table');
+    check($withdrawalModel->capturedWhere['userid'] === 1,
+        'Withdrawal single-table lookup preserves user isolation condition');
+    check($withdrawalModel->capturedWhere['orderid'] === array('eq', 'Q202609151234567890'),
+        'Withdrawal single-table lookup adds exact order id condition');
+    check($withdrawalModel->capturedSql === null,
+        'Withdrawal order id with a wide filter bypasses UNION generation');
+
+    $withdrawalModel->findByOrderId('P202502241234567890');
+    check($withdrawalModel->capturedTable === 'pay_wttklist',
+        'Withdrawal before partition cutover routes to legacy table');
+
+    check(count($withdrawalModel->getDateRange(
+        '2026-09-15 00:00:00',
+        '2026-09-15 23:59:59'
+    )) === 1, 'Withdrawal same-day range generates one date');
+    check(count($withdrawalModel->getDateRange(
+        '2026-09-09 00:00:00',
+        '2026-09-15 23:59:59'
+    )) === 7, 'Withdrawal seven-day range generates seven dates');
+
+    $withdrawalTwoDayOptions = array(
+        'sqdatetime' => array('between', array(
+            '2026-09-14 00:00:00',
+            '2026-09-15 23:59:59',
+        )),
+        'status' => array('between', array(2, 3)),
+    );
+    $withdrawalModel->getOrderByDateRange(
+        'id,orderid',
+        $withdrawalTwoDayOptions,
+        '0,15',
+        'id desc',
+        '',
+        array('max_days' => 7, 'max_execution_time' => 30000)
+    );
+    check(strpos($withdrawalModel->capturedSql, 'MAX_EXECUTION_TIME(30000)') !== false,
+        'Withdrawal online query contains MySQL execution timeout');
+    check(substr_count($withdrawalModel->capturedSql, ' UNION ALL ') === 1,
+        'Withdrawal two-day range generates exactly one UNION ALL');
+
+    $withdrawalEightDayOptions = array(
+        'sqdatetime' => array('between', array(
+            '2026-09-08 00:00:00',
+            '2026-09-15 23:59:59',
+        )),
+    );
+    try {
+        $withdrawalModel->getOrderByDateRange(
+            'id',
+            $withdrawalEightDayOptions,
+            '',
+            '',
+            '',
+            array('max_days' => 7, 'max_execution_time' => 30000)
+        );
+        check(false, 'Eight-day withdrawal online query was accepted');
+    } catch (\RuntimeException $error) {
+        check(strpos($error->getMessage(), '最多支持7天') !== false,
+            'Eight-day withdrawal online query is rejected before SQL execution');
+    }
+
+    $adminController = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/Controller/OrderController.class.php'
+    );
+    $userController = file_get_contents(
+        __DIR__ . '/../glht/Application/User/Controller/OrderController.class.php'
+    );
+    $adminWithdrawalController = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/Controller/WithdrawalController.class.php'
+    );
+    $userWithdrawalController = file_get_contents(
+        __DIR__ . '/../glht/Application/User/Controller/WithdrawalController.class.php'
+    );
+    check(substr_count($adminController, 'findByOrderId(') >= 2,
+        'Admin normal and frozen lists use single-table lookup');
+    check(strpos($userController, "\$where['pay_memberid'] = 10000 + \$this->fans['uid'];") !== false,
+        'User controller retains merchant isolation assignment');
+    check(strpos($userController, 'findByOrderId($orderid') !== false,
+        'User list uses single-table lookup');
+    check(strpos($adminWithdrawalController, 'findByOrderId($orderid') !== false,
+        'Admin withdrawal list uses single-table lookup');
+    check(strpos($userWithdrawalController, "\$where['userid'] = \$this->fans['uid'];") !== false,
+        'User withdrawal controller retains user isolation assignment');
+    check(strpos($userWithdrawalController, 'findByOrderId($orderid') !== false,
+        'User withdrawal list uses single-table lookup');
+
+    $normalizeLineEndings = function ($source) {
+        return rtrim(str_replace(array("\r\n", "\r"), "\n", $source), "\n");
+    };
+    $normalizeOrderModel = function ($source) use ($normalizeLineEndings) {
+        $source = $normalizeLineEndings($source);
+        return preg_replace('/`pay_orderid` varchar\(\d+\)/',
+            '`pay_orderid` varchar(N)', $source);
+    };
+    $canonicalOrderModel = $normalizeOrderModel(file_get_contents(
+        __DIR__ . '/../glht/Application/Common/Model/OrderModel.class.php'
+    ));
+    $canonicalWithdrawalModel = $normalizeLineEndings(file_get_contents(
+        __DIR__ . '/../glht/Application/Common/Model/WttklistModel.class.php'
+    ));
+
+    foreach (array('glht', 'api', 'open', 'user') as $applicationRoot) {
+        $orderModelSource = file_get_contents(
+            __DIR__ . '/../' . $applicationRoot . '/Application/Common/Model/OrderModel.class.php'
+        );
+        $withdrawalModelSource = file_get_contents(
+            __DIR__ . '/../' . $applicationRoot . '/Application/Common/Model/WttklistModel.class.php'
+        );
+
+        check(strpos($orderModelSource, 'function findByOrderId(') !== false
+            && strpos($orderModelSource, "'max_execution_time'") !== false,
+            $applicationRoot . ' order model contains single-table and timeout protection');
+        check(strpos($orderModelSource, "rtrim(\$unionSql, 'UNION") === false,
+            $applicationRoot . ' order model no longer trims UNION as a character mask');
+        check(strpos($withdrawalModelSource, 'function findByOrderId(') !== false
+            && strpos($withdrawalModelSource, "'max_execution_time'") !== false,
+            $applicationRoot . ' withdrawal model contains single-table and timeout protection');
+        check(strpos($withdrawalModelSource,
+            'floor(($etimestamp - $stimestamp) / 86400) + 1') === false,
+            $applicationRoot . ' withdrawal date range has no extra day');
+        check($normalizeOrderModel($orderModelSource) === $canonicalOrderModel,
+            $applicationRoot . ' order model logic matches the canonical glht copy');
+        check($normalizeLineEndings($withdrawalModelSource) === $canonicalWithdrawalModel,
+            $applicationRoot . ' withdrawal model matches the canonical glht copy');
+    }
+
+    check($normalizeLineEndings(file_get_contents(
+        __DIR__ . '/../glht/Application/User/Controller/OrderController.class.php'
+    )) === $normalizeLineEndings(file_get_contents(
+        __DIR__ . '/../user/Application/User/Controller/OrderController.class.php'
+    )), 'Standalone user order controller matches glht user controller');
+    check($normalizeLineEndings(file_get_contents(
+        __DIR__ . '/../glht/Application/User/Controller/WithdrawalController.class.php'
+    )) === $normalizeLineEndings(file_get_contents(
+        __DIR__ . '/../user/Application/User/Controller/WithdrawalController.class.php'
+    )), 'Standalone user withdrawal controller matches glht user controller');
+
+    echo 'OK (' . $checks . " behavioral checks)\n";
+}
