@@ -405,6 +405,12 @@ namespace {
     $glhtAutodfController = file_get_contents(
         __DIR__ . '/../glht/Application/Cli/Controller/AutodfController.class.php'
     );
+    $userCommonFunctions = file_get_contents(
+        __DIR__ . '/../user/Application/Common/Common/function.php'
+    );
+    $userPaymentController = file_get_contents(
+        __DIR__ . '/../user/Application/Payment/Controller/PaymentController.class.php'
+    );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
     $adminIndexStart = strpos($adminController, 'public function index()');
@@ -588,6 +594,15 @@ namespace {
             && substr_count($refundPair[1], ", \$v['orderid']);") >= 3,
             'Automated payout handlers carry the system order id into refund processing');
     }
+    check(strpos($userCommonFunctions, 'lockForStatusChange($systemOrderId, array(0, 1))') !== false
+        && strpos($userCommonFunctions, 'transitionStatusFromAllowed(') !== false,
+        'User payout refund uses the routed application service');
+    check(strpos($userPaymentController, "'orderid' => \$Wttklist['orderid']") !== false
+        && strpos($userPaymentController, '], $return, $tableName);') !== false,
+        'User payment handler passes routing and callback context into refund processing');
+    check(strpos($userDfpayController, "'orderid' => \$orderId") !== false
+        && substr_count($userDfpayController, ', $table, $orderid);') >= 2,
+        'Standalone payout handler carries its new system order id into refund processing');
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

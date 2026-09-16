@@ -230,7 +230,12 @@ class PaymentController extends Controller
                 //各种失败未返回 并退回金额
                 $message = isset($return['memo'])?$return['memo']:'代付失败！';
                 $message = $message .'-'.date('Y-m-d H:i:s').'<br>'.$memo;
-                Reject(['id' => $id, 'status' => '4','message'=> $message],$return);
+                Reject([
+                    'id' => $id,
+                    'orderid' => $Wttklist['orderid'],
+                    'status' => '4',
+                    'message'=> $message,
+                ], $return, $tableName);
                 //异步通知下游
                 Automatic_Notify($id);
                 return;

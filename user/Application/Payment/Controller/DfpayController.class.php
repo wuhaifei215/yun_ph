@@ -332,7 +332,7 @@ class DfpayController extends Controller
             $file = APP_PATH .  'Payment/Controller/' . $channel['code'] . 'Controller.class.php';
             if( !file_exists($file) ) {
                 $data = ['memo'=> '代付通道文件不存在'];
-                $this->handle($id, 3, $data, $table);
+                $this->handle($id, 3, $data, $table, $orderid);
 //                return ['status' => 0, 'msg' => '系统出错，请您联系管理员处理!'];
             }
             //加锁防止重复提交
@@ -350,7 +350,7 @@ class DfpayController extends Controller
                         $data = [
                             'memo' => $result['msg'],
                         ];
-                        $this->handle($id, $result['status'], $data, $table);
+                        $this->handle($id, $result['status'], $data, $table, $orderid);
                         $Wttklist->table($table)->where(['id' => $id])->save(['is_auto' => 1, 'last_submit_time' => time(), 'auto_submit_try' => ['exp', 'auto_submit_try+1'], 'df_lock' => 0]);
                     }
                 }
@@ -621,7 +621,7 @@ class DfpayController extends Controller
         exit;
     }
     
-    protected function handle($id, $status = 1, $return,$table='Wttklist'){
+    protected function handle($id, $status = 1, $return,$table='Wttklist', $orderId = ''){
 	    //处理成功返回的数据
         $Wttklist = D('Wttklist');
         $memo = $Wttklist->table($table)->where(['id' => $id])->getField('memo');
@@ -642,7 +642,12 @@ class DfpayController extends Controller
 				 //各种失败未返回 并退回金额
 				$message = isset($return['memo'])?$return['memo']:'代付失败！';
 				$message = $message .' - '.date('Y-m-d H:i:s').'<br>'.$memo;
-				Reject(['id' => $id, 'status' => '4','message'=> $message],$return);
+				Reject([
+                    'id' => $id,
+                    'orderid' => $orderId,
+                    'status' => '4',
+                    'message'=> $message,
+                ], $return, $table);
                 //异步通知下游
                 // Automatic_Notify($id);
 				return;
