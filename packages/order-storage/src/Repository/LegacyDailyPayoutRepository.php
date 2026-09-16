@@ -52,6 +52,20 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
         return $result;
     }
 
+    public function updateThirdPartyOrderId($orderId, $thirdPartyOrderId)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $thirdPartyOrderId = trim((string) $thirdPartyOrderId);
+        if ($thirdPartyOrderId === '') {
+            throw new \InvalidArgumentException('Third-party payout order id is required');
+        }
+        $date = $this->requireSystemOrderDate($orderId);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array('orderid' => array('eq', trim((string) $orderId))))
+            ->save(array('three_orderid' => $thirdPartyOrderId));
+    }
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = Consistency::STRONG)
     {
         $this->applyConsistency($consistency);

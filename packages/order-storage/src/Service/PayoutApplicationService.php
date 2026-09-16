@@ -28,6 +28,12 @@ final class PayoutApplicationService
         return $this->repository->createMany($payoutRows);
     }
 
+    public function recordThirdPartyOrderId($orderId, $thirdPartyOrderId)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->updateThirdPartyOrderId($orderId, $thirdPartyOrderId);
+    }
+
     public function transitionStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
         WriteMode::requireLegacy($this->writeMode);

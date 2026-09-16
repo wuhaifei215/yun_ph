@@ -711,7 +711,30 @@ namespace {
             check(strpos($paymentBaseController, 'changeStatusBySystemOrderId(') !== false
                 && strpos($paymentBaseController, 'transitionStatusFromAllowed(') !== false,
                 'Shared payout callback handler provides routed conditional state changes');
+            check(strpos($paymentBaseController, 'protected function recordThirdPartyOrderId(') !== false
+                && strpos($paymentBaseController, '->recordThirdPartyOrderId($orderId, $thirdPartyOrderId)') !== false,
+                'Shared payout controller records provider ids through the application service');
         }
+    }
+    foreach (array(
+        'api/Application/Payment/Controller/WinPayDFController.class.php',
+        'api/Application/Payment/Controller/WinPayMxnDFController.class.php',
+        'api/Application/Payment/Controller/WinPayPakDFController.class.php',
+        'api/Application/Payment/Controller/WinPayPakEPDFController.class.php',
+        'glht/Application/Payment/Controller/WinPayDFController.class.php',
+        'glht/Application/Payment/Controller/WinPayMxnDFController.class.php',
+        'glht/Application/Payment/Controller/WinPayPakDFController.class.php',
+        'glht/Application/Payment/Controller/WinPayPakEPDFController.class.php',
+        'open/Application/Payment/Controller/WinPayDFController.class.php',
+    ) as $providerIdPath) {
+        $providerIdController = file_get_contents(__DIR__ . '/../' . $providerIdPath);
+        $paymentExecStart = strpos($providerIdController, 'public function PaymentExec(');
+        $paymentExecEnd = strpos($providerIdController, 'public function notifyurl()', $paymentExecStart);
+        $paymentExec = substr($providerIdController, $paymentExecStart, $paymentExecEnd - $paymentExecStart);
+        check(strpos($paymentExec, 'recordThirdPartyOrderId(') !== false
+            && strpos($paymentExec, 'getRealTableName(') === false
+            && strpos($paymentExec, '->table(') === false,
+            'Payout submission records its provider id without selecting a daily table: ' . $providerIdPath);
     }
     foreach (array(
         file_get_contents(__DIR__ . '/../api/Application/Payment/Controller/IndexController.class.php'),

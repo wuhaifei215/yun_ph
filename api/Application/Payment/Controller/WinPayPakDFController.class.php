@@ -63,11 +63,7 @@ class WinPayPakDFController extends PaymentController
         // log_place_order($this->code, $data['orderid'] . "----状态：", $result['status']);    //日志
         if($result['code'] === '000000'){
             //保存第三方订单号
-            $orderid = $data['orderid'];
-            $Wttklistmodel = D('Wttklist');
-            $date = date('Ymd',strtotime(substr($orderid, 1, 8)));  //获取订单日期
-            $tableName = $Wttklistmodel->getRealTableName($date);
-            $re_save = $Wttklistmodel->table($tableName)->where(['orderid' => $orderid])->save(['three_orderid'=>$result['order']]);
+            $this->recordThirdPartyOrderId($data['orderid'], $result['order']);
             
             switch ($result['ordStatus']) {      //订单状态 01:待结算06:清算中07:清算完成08:清算失败09:清算撤销
                 case '01':

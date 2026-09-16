@@ -10,6 +10,8 @@ interface PayoutRepositoryInterface
 
     public function createMany(array $payoutRows);
 
+    public function updateThirdPartyOrderId($orderId, $thirdPartyOrderId);
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong');
 
     public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong');

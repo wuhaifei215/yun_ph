@@ -176,6 +176,14 @@ class PaymentController extends Controller
         return $lists;
     }
 
+    protected function recordThirdPartyOrderId($orderId, $thirdPartyOrderId)
+    {
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        return (new \OrderStorage\Service\PayoutApplicationService($repository))
+            ->recordThirdPartyOrderId($orderId, $thirdPartyOrderId);
+    }
+
 
 
     protected function checkMoney($uid,$money){

@@ -108,6 +108,12 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         $this->arguments = func_get_args();
         return 13;
     }
+    public function updateThirdPartyOrderId($orderId, $thirdPartyOrderId)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong')
     {
         $this->method = __FUNCTION__;
@@ -326,6 +332,10 @@ checkFoundation($payoutApplicationService->createMany(array(
     array('sqdatetime' => '2026-09-16 10:01:00'),
 )) === 13 && $capturingPayoutRepository->method === 'createMany',
     'Payout application service delegates legacy batch creation');
+$payoutApplicationService->recordThirdPartyOrderId('Q2026091612345', 'provider-123');
+checkFoundation($capturingPayoutRepository->method === 'updateThirdPartyOrderId'
+    && $capturingPayoutRepository->arguments === array('Q2026091612345', 'provider-123'),
+    'Payout application service delegates third-party order id recording');
 $lockedPayout = $payoutApplicationService->lockForStatusChange('Q2026091612345', array(0, 1));
 checkFoundation($capturingPayoutRepository->method === 'findBySystemOrderIdForUpdate'
     && $lockedPayout['status'] === 0,
@@ -424,6 +434,17 @@ checkFoundation($legacyPayoutModel->whereValue['status'] === array('eq', 1),
     'Payout status update includes expected status');
 checkFoundation($legacyPayoutModel->savedData['status'] === 2,
     'Payout status update writes target status');
+$legacyPayoutRepository->updateThirdPartyOrderId('Q2026091612345', 'provider-123');
+checkFoundation($legacyPayoutModel->masterValue === true
+    && $legacyPayoutModel->tableName === 'resolved_20260916',
+    'Third-party payout order id write routes to one daily table on Primary');
+checkFoundation($legacyPayoutModel->whereValue === array(
+        'orderid' => array('eq', 'Q2026091612345'),
+    ) && $legacyPayoutModel->savedData === array('three_orderid' => 'provider-123'),
+    'Third-party payout order id write uses the system order id');
+expectFoundationException(InvalidArgumentException::class, function () use ($legacyPayoutRepository) {
+    $legacyPayoutRepository->updateThirdPartyOrderId('Q2026091612345', '');
+}, 'Third-party payout order id write rejects an empty provider id');
 $legacyPayoutModel->findRow = array('id' => 9, 'orderid' => 'Q2026091612345', 'status' => 1);
 $lockedPayout = $legacyPayoutRepository->findBySystemOrderIdForUpdate(
     'Q2026091612345',
