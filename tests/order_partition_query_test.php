@@ -741,6 +741,14 @@ namespace {
         'glht/Application/Payment/Controller/G196PayMayaDFController.class.php',
         'api/Application/Payment/Controller/G7tPayDFController.class.php',
         'glht/Application/Payment/Controller/G7tPayDFController.class.php',
+        'api/Application/Payment/Controller/H88PayDFController.class.php',
+        'glht/Application/Payment/Controller/H88PayDFController.class.php',
+        'api/Application/Payment/Controller/H88PayDF222Controller.class.php',
+        'glht/Application/Payment/Controller/H88PayDF222Controller.class.php',
+        'api/Application/Payment/Controller/H88PayPAKDFController.class.php',
+        'glht/Application/Payment/Controller/H88PayPAKDFController.class.php',
+        'api/Application/Payment/Controller/HiPayDFGcashController.class.php',
+        'glht/Application/Payment/Controller/HiPayDFGcashController.class.php',
     ) as $callbackPath) {
         $callbackController = file_get_contents(__DIR__ . '/../' . $callbackPath);
         $notifyStart = strpos($callbackController, 'public function notifyurl()');
