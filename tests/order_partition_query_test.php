@@ -375,6 +375,9 @@ namespace {
     $statisticsController = file_get_contents(
         __DIR__ . '/../glht/Application/Admin/Controller/StatisticsController.class.php'
     );
+    $apiPayController = file_get_contents(
+        __DIR__ . '/../api/Application/Pay/Controller/PayController.class.php'
+    );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
     $adminIndexStart = strpos($adminController, 'public function index()');
@@ -462,6 +465,15 @@ namespace {
         'Statistics detail view uses cursor navigation');
     check(strpos($statisticsView, 'name="c" value="Statistics"') !== false,
         'Statistics filters submit back to the statistics controller');
+    $orderAddStart = strpos($apiPayController, 'protected function orderadd(');
+    $orderAddEnd = strpos($apiPayController, 'protected function EditMoney(', $orderAddStart);
+    $orderAdd = substr($apiPayController, $orderAddStart, $orderAddEnd - $orderAddStart);
+    check(strpos($orderAdd, 'OrderApplicationService') !== false
+        && strpos($orderAdd, '->create($data)') !== false,
+        'Central pay-in creation uses the shared application service');
+    check(strpos($orderAdd, 'getRealTableName(') === false
+        && strpos($orderAdd, '->table(') === false,
+        'Central pay-in creation no longer selects a physical daily table');
     check(strpos($userController, "\$where['pay_memberid'] = 10000 + \$this->fans['uid'];") !== false,
         'User controller retains merchant isolation assignment');
     check(strpos($userController, 'findByOrderId($orderid') !== false,

@@ -3,6 +3,8 @@
 namespace Pay\Controller;
 
 use Think\Controller;
+use OrderStorage\Repository\LegacyDailyOrderRepository;
+use OrderStorage\Service\OrderApplicationService;
 
 class PayController extends Controller
 {
@@ -304,7 +306,12 @@ class PayController extends Controller
             $data['t'] = $tikuanconfig['t1zt'];
             //添加订单
             try {
-                $or_add = $Order->table($Order->getRealTableName(date('Y-m-d', $data['pay_applydate'])))->add($data);
+                require_once dirname(dirname(dirname(dirname(__DIR__))))
+                    . '/packages/order-storage/bootstrap.php';
+                $orderApplicationService = new OrderApplicationService(
+                    new LegacyDailyOrderRepository($Order)
+                );
+                $or_add = $orderApplicationService->create($data);
                 
                 //下游单号存入缓存，防止重复提交
                 $redis = $this->redis_connect();
