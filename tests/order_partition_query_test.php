@@ -781,6 +781,14 @@ namespace {
         'glht/Application/Payment/Controller/TigerPayDFController.class.php',
         'api/Application/Payment/Controller/TigerPayDF2Controller.class.php',
         'glht/Application/Payment/Controller/TigerPayDF2Controller.class.php',
+        'api/Application/Payment/Controller/TigerPayIndWakeDFController.class.php',
+        'glht/Application/Payment/Controller/TigerPayIndWakeDFController.class.php',
+        'api/Application/Payment/Controller/TigerPayIndWapDFController.class.php',
+        'glht/Application/Payment/Controller/TigerPayIndWapDFController.class.php',
+        'api/Application/Payment/Controller/TigerPayPAKDFController.class.php',
+        'glht/Application/Payment/Controller/TigerPayPAKDFController.class.php',
+        'api/Application/Payment/Controller/U88PayDFController.class.php',
+        'glht/Application/Payment/Controller/U88PayDFController.class.php',
     ) as $callbackPath) {
         $callbackController = file_get_contents(__DIR__ . '/../' . $callbackPath);
         $notifyStart = strpos($callbackController, 'public function notifyurl()');
