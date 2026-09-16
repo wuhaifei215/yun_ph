@@ -1073,6 +1073,13 @@ class PayController extends Controller
         return $redis;
     }
     
+    protected function findOrderByMerchantOrderIdOnDate($outTradeId, $date, $merchantId)
+    {
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        return (new OrderQueryService(new LegacyDailyOrderRepository(D('Order'))))
+            ->findForMerchantByMerchantOrderIdOnDate($outTradeId, $date, $merchantId);
+    }
+
     protected function getOrder($orderid){
         require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
         return (new OrderQueryService(new LegacyDailyOrderRepository(D('Order'))))

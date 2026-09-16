@@ -12,6 +12,8 @@ interface OrderRepositoryInterface
 
     public function findByMerchantOrderId($merchantId, $outTradeId, $consistency = 'strong');
 
+    public function findByMerchantOrderIdOnDate($merchantId, $outTradeId, $date, $consistency = 'strong');
+
     public function findBySystemOrderIdForUpdate(
         $orderId,
         array $allowedPaymentStatuses,

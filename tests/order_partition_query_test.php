@@ -556,6 +556,16 @@ namespace {
         && strpos($payinRepair, 'getRealTableName(') === false
         && strpos($payinRepair, '->table(') === false,
         'Pay-in repair and browser status checks use the shared exact lookup');
+    check(strpos($apiPayController, 'protected function findOrderByMerchantOrderIdOnDate(') !== false
+        && strpos($apiPayController, 'findForMerchantByMerchantOrderIdOnDate(') !== false,
+        'Central pay-in API exposes a tenant-scoped dated lookup helper');
+    $payinTradeController = file_get_contents(
+        __DIR__ . '/../api/Application/Pay/Controller/TradeController.class.php'
+    );
+    check(substr_count($payinTradeController, 'findOrderByMerchantOrderIdOnDate(') === 2
+        && strpos($payinTradeController, 'getRealTableName(') === false
+        && strpos($payinTradeController, '->table(') === false,
+        'Merchant pay-in query uses the dated shared lookup with its next-day fallback');
     foreach (array(
         'api/Application/Pay/Controller/HxPayGcashController.class.php',
         'api/Application/Pay/Controller/HxPayMayaController.class.php',

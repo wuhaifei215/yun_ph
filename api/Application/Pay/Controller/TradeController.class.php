@@ -70,24 +70,19 @@ class TradeController extends PayController
         // $redis = $this->redis_connect();
         // $order = $redis->get($out_trade_id);
         // if(!$order || empty($order)){
-            $where = [
-                'pay_memberid'=>$pay_memberid,
-                'out_trade_id'=>$out_trade_id,
-                'pay_applydate'=>['between',[strtotime($pay_applydate . ' 00:00:00'),strtotime($pay_applydate . ' 23:59:59')]],
-            ];
-            $OrderModel = D('Order'); 
-            $order = $OrderModel->table($OrderModel->getRealTableName($pay_applydate))->where($where)->find();
-            // echo $OrderModel->table($OrderModel->getRealTableName($pay_applydate))->getLastSql();
+            $order = $this->findOrderByMerchantOrderIdOnDate(
+                $out_trade_id,
+                $pay_applydate,
+                $pay_memberid
+            );
             if(!$order){
-                $where = [
-                    'pay_memberid'=>$pay_memberid,
-                    'out_trade_id'=>$out_trade_id,
-                    'pay_applydate'=>['between',[strtotime($pay_applydate . ' 00:00:00'),strtotime($pay_applydate . ' 23:59:59') + 86400]],
-                ];
                 $t_date = date('Y-m-d',strtotime($pay_applydate . ' 23:59:59') + 86400);
-                $OrderModel = D('Order'); 
                 try {
-                    $order = $OrderModel->table($OrderModel->getRealTableName($t_date))->where($where)->find();
+                    $order = $this->findOrderByMerchantOrderIdOnDate(
+                        $out_trade_id,
+                        $t_date,
+                        $pay_memberid
+                    );
                 } catch (\Exception $e) {
                     
                 }

@@ -52,6 +52,20 @@ final class OrderQueryService
         );
     }
 
+    public function findForMerchantByMerchantOrderIdOnDate(
+        $outTradeId,
+        $date,
+        $authenticatedMerchantId,
+        $allowReplica = false
+    ) {
+        return $this->repository->findByMerchantOrderIdOnDate(
+            $this->requireTenantId($authenticatedMerchantId),
+            $outTradeId,
+            $date,
+            $allowReplica ? Consistency::EVENTUAL : Consistency::STRONG
+        );
+    }
+
     private function requireTenantId($tenantId)
     {
         if (!is_numeric($tenantId) || (int) $tenantId <= 0) {

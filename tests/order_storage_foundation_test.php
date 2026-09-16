@@ -61,6 +61,12 @@ final class CapturingOrderRepository implements OrderRepositoryInterface
         return array('id' => 1);
     }
     public function findByMerchantOrderId($merchantId, $outTradeId, $consistency = 'strong') { return null; }
+    public function findByMerchantOrderIdOnDate($merchantId, $outTradeId, $date, $consistency = 'strong')
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('id' => 3);
+    }
     public function findBySystemOrderIdForUpdate($orderId, array $allowedPaymentStatuses, $expectedLockStatus)
     {
         $this->method = __FUNCTION__;
@@ -268,6 +274,16 @@ $orderService->findForAdmin('2026091612345');
 checkFoundation($capturingOrderRepository->arguments[1] === null
     && $capturingOrderRepository->arguments[2] === Consistency::STRONG,
     'Admin exact order lookup uses Primary without tenant injection');
+$datedOrder = $orderService->findForMerchantByMerchantOrderIdOnDate(
+    'merchant-order',
+    '2026-09-16',
+    10023
+);
+checkFoundation($capturingOrderRepository->method === 'findByMerchantOrderIdOnDate'
+    && $capturingOrderRepository->arguments === array(
+        10023, 'merchant-order', '2026-09-16', Consistency::STRONG,
+    ) && $datedOrder['id'] === 3,
+    'Dated merchant order lookup injects the authenticated merchant and selects Primary');
 $orderApplicationService = new OrderApplicationService($capturingOrderRepository, 'legacy');
 checkFoundation($orderApplicationService->create(array('pay_applydate' => 123)) === 11
     && $capturingOrderRepository->method === 'create',
@@ -387,6 +403,24 @@ checkFoundation(strpos($legacyOrderModel->findArguments[1], 'memberid') !== fals
     && strpos($legacyOrderModel->findArguments[1], 'pay_tongdao') !== false
     && strpos($legacyOrderModel->findArguments[1], 'pay_callbackurl') !== false,
     'Legacy exact order read includes callback verification and settlement fields');
+$legacyOrderModel->findRow = array('id' => 7, 'pay_orderid' => '2026091612345');
+$datedOrder = $legacyOrderRepository->findByMerchantOrderIdOnDate(
+    10023,
+    'merchant-order',
+    '2026-09-16'
+);
+checkFoundation($legacyOrderModel->masterValue === true
+    && $legacyOrderModel->tableName === 'resolved_20260916',
+    'Dated merchant order lookup routes to one daily table on Primary');
+checkFoundation($legacyOrderModel->whereValue['pay_memberid'] === array('eq', 10023)
+    && $legacyOrderModel->whereValue['out_trade_id'] === array('eq', 'merchant-order')
+    && $legacyOrderModel->whereValue['pay_applydate'] === array('between', array(
+        strtotime('2026-09-16 00:00:00'), strtotime('2026-09-16 23:59:59'),
+    )) && $datedOrder['id'] === 7,
+    'Dated merchant order lookup enforces tenant, merchant order id, and day bounds');
+expectFoundationException(InvalidArgumentException::class, function () use ($legacyOrderRepository) {
+    $legacyOrderRepository->findByMerchantOrderIdOnDate(10023, 'merchant-order', '2026-02-30');
+}, 'Dated merchant order lookup rejects an invalid calendar date');
 
 $legacyOrderModel->rows = array(
     array('id' => 5, 'pay_applydate' => 300),

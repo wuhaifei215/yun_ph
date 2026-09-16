@@ -39,6 +39,38 @@ final class LegacyDailyOrderRepository extends AbstractLegacyDailyRepository imp
         return $this->findBySystemOrderId($orderId, $merchantId, $consistency);
     }
 
+    public function findByMerchantOrderIdOnDate(
+        $merchantId,
+        $outTradeId,
+        $date,
+        $consistency = Consistency::STRONG
+    ) {
+        $this->applyConsistency($consistency);
+        $date = trim((string) $date);
+        $parsedDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        $errors = \DateTimeImmutable::getLastErrors();
+        if (!$parsedDate || ($errors !== false && ($errors['warning_count'] || $errors['error_count']))
+            || $parsedDate->format('Y-m-d') !== $date) {
+            throw new \InvalidArgumentException('Invalid order query date');
+        }
+        $outTradeId = trim((string) $outTradeId);
+        if ($outTradeId === '') {
+            throw new \InvalidArgumentException('Merchant order id is required');
+        }
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'pay_memberid' => array('eq', (int) $merchantId),
+                'out_trade_id' => array('eq', $outTradeId),
+                'pay_applydate' => array('between', array(
+                    strtotime($date . ' 00:00:00'),
+                    strtotime($date . ' 23:59:59'),
+                )),
+            ))
+            ->field(implode(',', (new OrderQueryCriteria($date, $date))->fields()))
+            ->find();
+    }
+
     public function findBySystemOrderIdForUpdate(
         $orderId,
         array $allowedPaymentStatuses,
