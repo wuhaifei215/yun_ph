@@ -1401,20 +1401,26 @@ class OrderController extends BaseController
     public function doForzen()
     {
         UserLogService::HTwrite(3, '冻结订单', '冻结订单');
-        $orderId = I('orderid/d', 0);
+        $orderId = I('orderid', '', 'trim,string,strip_tags,htmlspecialchars');
         if (!$orderId)
-            $this->error("订单ID有误");
+            $this->error("系统订单号有误");
 
         $OrderModel = D('Order');
-        $tables = $OrderModel->getTables();
-        foreach ($tables as $v){
-            $order = $OrderModel->table($v)->where(["id" => $orderId])->find();
-            if(!empty($order)){
-                $realTableName = $v;
-                break;
-            }
+        require_once dirname(dirname(dirname(dirname(__DIR__))))
+            . '/packages/order-storage/bootstrap.php';
+        try {
+            $orderRepository = new LegacyDailyOrderRepository($OrderModel);
+            $queryService = new OrderQueryService($orderRepository);
+            $applicationService = new OrderApplicationService($orderRepository);
+            $order = $queryService->findForAdmin($orderId);
+        } catch (\InvalidArgumentException $error) {
+            $this->error('系统订单号格式不正确');
+            return;
         }
-//        $order = M("order")->where(['id' => $orderId])->find();
+        if (!$order) {
+            $this->error('订单不存在');
+            return;
+        }
         if ($order["pay_status"] < 1) {
             $this->error("该订单没有支付成功，不能冻结");
         }
@@ -1441,8 +1447,12 @@ class OrderController extends BaseController
             $member_data['blockedbalance_inr'] = ['exp', "blockedbalance_inr+" . $order['pay_actualamount']];
         }
 
-        $order = $OrderModel->table($realTableName)->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]))->lock(true)->find();
-//        $order = M("order")->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]))->lock(true)->find();
+        $order = $applicationService->lockForBalanceChange($orderId, array(1, 2), 0);
+        if (!$order) {
+            M()->rollback();
+            $this->error('订单状态已变化，请刷新后重试');
+            return;
+        }
 
         //需要检测是否已解冻，如果未解冻直接修改自动解冻状态，如果解冻，直接扣余额
         $maps['status'] = array('eq', 0);
@@ -1454,7 +1464,7 @@ class OrderController extends BaseController
             $res = M('member')->where(['id' => $userId])->save($member_data);
         }
 
-        $orderRe = $OrderModel->table($realTableName)->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['LT', 1]))->save(['lock_status' => 1]);
+        $orderRe = $applicationService->transitionLockStatus($orderId, array(1, 2), 0, 1);
         $data = array();
         $data['userid'] = $userId;
         $data['ymoney'] = $ymoney;
@@ -1490,19 +1500,25 @@ class OrderController extends BaseController
     public function thawOrder()
     {
         UserLogService::HTwrite(3, '解冻已冻结订单', '解冻已冻结订单');
-        $orderId = I('orderid/d', 0);
-        if (!$orderId) $this->error("订单ID有误");
+        $orderId = I('orderid', '', 'trim,string,strip_tags,htmlspecialchars');
+        if (!$orderId) $this->error("系统订单号有误");
 
         $OrderModel = D('Order');
-        $tables = $OrderModel->getTables();
-        foreach ($tables as $v){
-            $order = $OrderModel->table($v)->where(["id" => $orderId])->find();
-            if(!empty($order)){
-                $realTableName = $v;
-                break;
-            }
+        require_once dirname(dirname(dirname(dirname(__DIR__))))
+            . '/packages/order-storage/bootstrap.php';
+        try {
+            $orderRepository = new LegacyDailyOrderRepository($OrderModel);
+            $queryService = new OrderQueryService($orderRepository);
+            $applicationService = new OrderApplicationService($orderRepository);
+            $order = $queryService->findForAdmin($orderId);
+        } catch (\InvalidArgumentException $error) {
+            $this->error('系统订单号格式不正确');
+            return;
         }
-//        $order = M("order")->where(['id' => $orderId])->find();
+        if (!$order) {
+            $this->error('订单不存在');
+            return;
+        }
         if ($order["pay_status"] < 1) {
             $this->error("该订单没有支付成功，不能解冻");
         }
@@ -1528,11 +1544,16 @@ class OrderController extends BaseController
             $member_data['blockedbalance_inr'] = ['exp', "blockedbalance_inr-" . $order['pay_actualamount']];
         }
 
-        $order = $OrderModel->table($realTableName)->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['eq', 1]))->lock(true)->find();
+        $order = $applicationService->lockForBalanceChange($orderId, array(1, 2), 1);
+        if (!$order) {
+            M()->rollback();
+            $this->error('订单状态已变化，请刷新后重试');
+            return;
+        }
         //需要检测是否已解冻，如果未解冻直接修改自动解冻状态，如果解冻，直接扣余额
         $res = M('member')->where(array('id' => $userId))->save($member_data);
         //记录日志
-        $orderRe = $OrderModel->table($realTableName)->where(array("id" => $orderId, "pay_status" => ['in', '1,2'], "lock_status" => ['eq', 1]))->save(array("lock_status" => 2));
+        $orderRe = $applicationService->transitionLockStatus($orderId, array(1, 2), 1, 2);
         $data = array();
         $data['userid'] = $userId;
         $data['ymoney'] = $ymoney;

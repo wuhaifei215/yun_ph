@@ -39,6 +39,26 @@ final class LegacyDailyOrderRepository extends AbstractLegacyDailyRepository imp
         return $this->findBySystemOrderId($orderId, $merchantId, $consistency);
     }
 
+    public function findBySystemOrderIdForUpdate(
+        $orderId,
+        array $allowedPaymentStatuses,
+        $expectedLockStatus
+    ) {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        $statuses = $this->normalizeStatuses($allowedPaymentStatuses);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'pay_orderid' => array('eq', trim((string) $orderId)),
+                'pay_status' => array('in', implode(',', $statuses)),
+                'lock_status' => array('eq', (int) $expectedLockStatus),
+            ))
+            ->lock(true)
+            ->field(implode(',', (new OrderQueryCriteria(date('Y-m-d'), date('Y-m-d')))->fields()))
+            ->find();
+    }
+
     public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
         $this->applyConsistency(Consistency::STRONG);
@@ -51,6 +71,25 @@ final class LegacyDailyOrderRepository extends AbstractLegacyDailyRepository imp
                 'pay_status' => array('eq', $expectedStatus),
             ))
             ->save($changes);
+    }
+
+    public function updateLockStatus(
+        $orderId,
+        array $allowedPaymentStatuses,
+        $expectedLockStatus,
+        $targetLockStatus
+    ) {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        $statuses = $this->normalizeStatuses($allowedPaymentStatuses);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'pay_orderid' => array('eq', trim((string) $orderId)),
+                'pay_status' => array('in', implode(',', $statuses)),
+                'lock_status' => array('eq', (int) $expectedLockStatus),
+            ))
+            ->save(array('lock_status' => (int) $targetLockStatus));
     }
 
     public function search(
@@ -75,5 +114,21 @@ final class LegacyDailyOrderRepository extends AbstractLegacyDailyRepository imp
             $queryOptions
         );
         return $this->resultPage((array) $rows, $limit, 'pay_applydate');
+    }
+
+    private function normalizeStatuses(array $statuses)
+    {
+        $result = array();
+        foreach ($statuses as $status) {
+            if (!is_numeric($status) || (int) $status < 0) {
+                throw new \InvalidArgumentException('Payment status must be a non-negative integer');
+            }
+            $result[] = (int) $status;
+        }
+        $result = array_values(array_unique($result));
+        if (!$result) {
+            throw new \InvalidArgumentException('At least one payment status is required');
+        }
+        return $result;
     }
 }

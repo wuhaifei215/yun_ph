@@ -61,8 +61,24 @@ final class CapturingOrderRepository implements OrderRepositoryInterface
         return array('id' => 1);
     }
     public function findByMerchantOrderId($merchantId, $outTradeId, $consistency = 'strong') { return null; }
+    public function findBySystemOrderIdForUpdate($orderId, array $allowedPaymentStatuses, $expectedLockStatus)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('id' => 1, 'lock_status' => $expectedLockStatus);
+    }
     public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
+    public function updateLockStatus(
+        $orderId,
+        array $allowedPaymentStatuses,
+        $expectedLockStatus,
+        $targetLockStatus
+    ) {
         $this->method = __FUNCTION__;
         $this->arguments = func_get_args();
         return 1;
@@ -115,6 +131,9 @@ class FakeLegacyModel
     public $tableName;
     public $whereValue;
     public $savedData;
+    public $locked;
+    public $selectedFields;
+    public $findRow = array('id' => 7, 'pay_orderid' => '2026091612345');
     public $rows = array();
 
     public function master($value) { $this->masterValue = $value; return $this; }
@@ -138,6 +157,9 @@ class FakeLegacyModel
     public function getRealTableName($date) { return 'resolved_' . str_replace('-', '', $date); }
     public function table($table) { $this->tableName = $table; return $this; }
     public function where($where) { $this->whereValue = $where; return $this; }
+    public function lock($locked) { $this->locked = $locked; return $this; }
+    public function field($fields) { $this->selectedFields = $fields; return $this; }
+    public function find() { return $this->findRow; }
     public function save($data) { $this->savedData = $data; return 1; }
     public function add($data) { $this->savedData = $data; return 11; }
 }
@@ -216,6 +238,14 @@ checkFoundation($capturingOrderRepository->method === 'updateStatus'
     && $capturingOrderRepository->arguments[1] === 0
     && $capturingOrderRepository->arguments[2] === 1,
     'Order application service preserves compare-and-set status transition');
+$lockedOrder = $orderApplicationService->lockForBalanceChange('2026091612345', array(1, 2), 0);
+checkFoundation($capturingOrderRepository->method === 'findBySystemOrderIdForUpdate'
+    && $lockedOrder['lock_status'] === 0,
+    'Order application service delegates the locking balance-change read');
+$orderApplicationService->transitionLockStatus('2026091612345', array(1, 2), 0, 1);
+checkFoundation($capturingOrderRepository->method === 'updateLockStatus'
+    && $capturingOrderRepository->arguments[3] === 1,
+    'Order application service delegates compare-and-set lock transition');
 expectFoundationException(LogicException::class, function () use ($capturingOrderRepository) {
     (new OrderApplicationService($capturingOrderRepository, 'dual'))->create(array());
 }, 'Dual order writes stay disabled before migration gates pass');
@@ -310,6 +340,21 @@ checkFoundation($legacyOrderModel->whereValue['pay_status'] === array('eq', 0),
     'Order status update includes expected status');
 checkFoundation($legacyOrderModel->savedData['pay_status'] === 1,
     'Order status update writes target status');
+$legacyOrderModel->findRow = array('id' => 7, 'pay_orderid' => '2026091612345', 'lock_status' => 0);
+$lockedOrder = $legacyOrderRepository->findBySystemOrderIdForUpdate('2026091612345', array(1, 2), 0);
+checkFoundation($legacyOrderModel->tableName === 'resolved_20260916'
+    && $legacyOrderModel->locked === true,
+    'Locking order read routes to one daily table on Primary');
+checkFoundation($legacyOrderModel->whereValue['pay_status'] === array('in', '1,2')
+    && $lockedOrder['lock_status'] === 0,
+    'Locking order read requires allowed payment and expected lock status');
+$legacyOrderRepository->updateLockStatus('2026091612345', array(1, 2), 0, 1);
+checkFoundation($legacyOrderModel->whereValue['lock_status'] === array('eq', 0)
+    && $legacyOrderModel->savedData === array('lock_status' => 1),
+    'Lock status update uses compare-and-set conditions');
+expectFoundationException(InvalidArgumentException::class, function () use ($legacyOrderRepository) {
+    $legacyOrderRepository->updateLockStatus('2026091612345', array(), 0, 1);
+}, 'Lock status update rejects an empty payment status set');
 
 $legacyPayoutModel = new FakeLegacyModel();
 $legacyPayoutModel->rows = array(

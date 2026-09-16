@@ -32,4 +32,29 @@ final class OrderApplicationService
             $changes
         );
     }
+
+    public function lockForBalanceChange($orderId, array $allowedPaymentStatuses, $expectedLockStatus)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->findBySystemOrderIdForUpdate(
+            $orderId,
+            $allowedPaymentStatuses,
+            $expectedLockStatus
+        );
+    }
+
+    public function transitionLockStatus(
+        $orderId,
+        array $allowedPaymentStatuses,
+        $expectedLockStatus,
+        $targetLockStatus
+    ) {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->updateLockStatus(
+            $orderId,
+            $allowedPaymentStatuses,
+            $expectedLockStatus,
+            $targetLockStatus
+        );
+    }
 }

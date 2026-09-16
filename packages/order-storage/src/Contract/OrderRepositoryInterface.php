@@ -12,7 +12,20 @@ interface OrderRepositoryInterface
 
     public function findByMerchantOrderId($merchantId, $outTradeId, $consistency = 'strong');
 
+    public function findBySystemOrderIdForUpdate(
+        $orderId,
+        array $allowedPaymentStatuses,
+        $expectedLockStatus
+    );
+
     public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array());
+
+    public function updateLockStatus(
+        $orderId,
+        array $allowedPaymentStatuses,
+        $expectedLockStatus,
+        $targetLockStatus
+    );
 
     public function search(
         OrderQueryCriteria $criteria,

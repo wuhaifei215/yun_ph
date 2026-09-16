@@ -223,7 +223,7 @@
 
                 <neq name="vo.pay_status" value="0">
                   <if condition="$vo['lock_status']==0">
-                    <button class="layui-btn layui-btn-small layui-btn-normal" onclick="forzenOrder(this,'<{$vo.id}>')">冻结订单</button>
+                    <button class="layui-btn layui-btn-small layui-btn-normal" onclick="forzenOrder(this,'<{$vo.pay_orderid}>')">冻结订单</button>
                   </if>
                 </neq>
                 

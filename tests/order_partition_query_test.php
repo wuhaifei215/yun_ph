@@ -428,6 +428,18 @@ namespace {
     );
     check(strpos($adminOrderView, "['orderid'=>\$vo[pay_orderid]]") !== false,
         'Admin status actions submit the routable system order id');
+    $freezeStart = strpos($adminController, 'public function doForzen()');
+    $freezeEnd = strpos($adminController, 'public function frozenOrder()', $freezeStart);
+    $freezeActions = substr($adminController, $freezeStart, $freezeEnd - $freezeStart);
+    check(strpos($freezeActions, 'lockForBalanceChange(') !== false
+        && strpos($freezeActions, 'transitionLockStatus(') !== false,
+        'Admin freeze actions use repository locking and compare-and-set updates');
+    check(strpos($freezeActions, 'getTables()') === false
+        && strpos($freezeActions, '$realTableName') === false,
+        'Admin freeze actions no longer scan or expose physical order tables');
+    check(substr_count($freezeActions, 'M()->startTrans();') === 2
+        && substr_count($freezeActions, 'M()->commit();') === 2,
+        'Admin freeze and thaw keep balance and order changes in database transactions');
     $statisticsListStart = strpos($statisticsController, '$queryWhere = array();');
     $statisticsListEnd = strpos($statisticsController, '$amount = $rate = $realmoney = 0;', $statisticsListStart);
     $statisticsList = substr(
