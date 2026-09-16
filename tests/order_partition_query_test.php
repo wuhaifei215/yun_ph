@@ -402,6 +402,9 @@ namespace {
     $openAutodfController = file_get_contents(
         __DIR__ . '/../open/Application/Cli/Controller/AutodfController.class.php'
     );
+    $glhtAutodfController = file_get_contents(
+        __DIR__ . '/../glht/Application/Cli/Controller/AutodfController.class.php'
+    );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
     $adminIndexStart = strpos($adminController, 'public function index()');
@@ -576,6 +579,7 @@ namespace {
     foreach (array(
         array($apiCommonFunctions, $apiAutodfController),
         array($openCommonFunctions, $openAutodfController),
+        array($glhtCommonFunctions, $glhtAutodfController),
     ) as $refundPair) {
         check(strpos($refundPair[0], 'lockForStatusChange($systemOrderId, array(0, 1))') !== false
             && strpos($refundPair[0], 'transitionStatusFromAllowed(') !== false,

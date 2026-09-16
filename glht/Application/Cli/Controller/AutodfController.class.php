@@ -143,7 +143,7 @@ class AutodfController extends Controller
                             'cost' => $cost,
                             'rate_type' => $channel['rate_type'],
                         ];
-                        $this->handle($v['id'], $result['status'], $data);
+                        $this->handle($v['id'], $result['status'], $data, $v['orderid']);
                         $this->logAutoDf($v['id'], 1, $result['status'], $result['msg']);
                         $success++;
                         M('Wttklist')->where(['id' => $v['id']])->save(['is_auto' => 1, 'last_submit_time' => time(), 'auto_submit_try' => ['exp', 'auto_submit_try+1'], 'df_lock' => 0]);
@@ -287,7 +287,7 @@ class AutodfController extends Controller
                             'cost' => $cost,
                             'rate_type' => $channel['rate_type'],
                         ];
-                        $this->handle($v['id'], $result['status'], $data);
+                        $this->handle($v['id'], $result['status'], $data, $v['orderid']);
                         $this->logAutoDf($v['id'], 1, $result['status'], $result['msg']);
                         $success++;
                         M('Wttklist')->where(['id' => $v['id']])->save(['is_auto' => 1, 'last_submit_time' => time(), 'auto_submit_try' => ['exp', 'auto_submit_try+1'], 'df_lock' => 0]);
@@ -345,7 +345,7 @@ class AutodfController extends Controller
                             'code'      => $pfa_list['code'],
                             'df_name'   => $pfa_list['title'],
                         ];
-                        $this->handle($v['id'], $result['status'], $data);
+                        $this->handle($v['id'], $result['status'], $data, $v['orderid']);
                         $this->logAutoDf($v['id'], 2, $result['status'], $result['msg']);
                     }
                 }
@@ -360,7 +360,7 @@ class AutodfController extends Controller
     }
 
 
-    protected function handle($id, $status = 1, $return){
+    protected function handle($id, $status = 1, $return, $orderId = ''){
 	    //处理成功返回的数据
         $memo = M('Wttklist')->where(['id' => $id])->getField('memo');
         $data = array();
@@ -380,7 +380,12 @@ class AutodfController extends Controller
 				 //各种失败未返回 并退回金额
 				$message = isset($return['memo'])?$return['memo']:'代付失败！';
 				$message = $message .' - '.date('Y-m-d H:i:s').'<br>'.$memo;
-				Reject(['id' => $id, 'status' => '4','message'=> $message],$return);
+				Reject([
+                    'id' => $id,
+                    'orderid' => $orderId,
+                    'status' => '4',
+                    'message'=> $message,
+                ], $return);
                 //异步通知下游
                 // Automatic_Notify($id);
 				return;
