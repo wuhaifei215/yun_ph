@@ -125,10 +125,7 @@ class HxPayGcashController extends PayController
             json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
         );
 
-        $OrderModel = D('Order');
-        $date = date('Ymd', strtotime(substr($orderid, 0, 8)));
-        $tableName = $OrderModel->getRealTableName($date);
-        $order = $OrderModel->table($tableName)->where(['pay_orderid' => $orderid])->find();
+        $order = $this->getOrder($orderid);
         if (!$order) {
             log_place_order($this->code . '_notifyurl', $orderid . '----订单不存在', $orderid);
             $this->respondNotification('Order FAIL', 404);
@@ -240,17 +237,8 @@ class HxPayGcashController extends PayController
 
     private function findLocalOrder($orderid)
     {
-        $dateText = substr((string)$orderid, 0, 8);
-        if (!preg_match('/^\d{8}$/', $dateText)) {
-            return [];
-        }
-
         try {
-            $OrderModel = D('Order');
-            return (array)$OrderModel
-                ->table($OrderModel->getRealTableName(date('Y-m-d', strtotime($dateText))))
-                ->where(['pay_orderid' => (string)$orderid])
-                ->find();
+            return (array)$this->getOrder($orderid);
         } catch (\Exception $exception) {
             log_place_order($this->code . '_queryOrder', $orderid . '----本地订单读取异常', $exception->getMessage());
             return [];

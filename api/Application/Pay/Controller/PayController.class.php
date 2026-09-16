@@ -5,6 +5,7 @@ namespace Pay\Controller;
 use Think\Controller;
 use OrderStorage\Repository\LegacyDailyOrderRepository;
 use OrderStorage\Service\OrderApplicationService;
+use OrderStorage\Service\OrderQueryService;
 
 class PayController extends Controller
 {
@@ -1073,11 +1074,9 @@ class PayController extends Controller
     }
     
     protected function getOrder($orderid){
-        $OrderModel = D('Order');
-        $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $tablename = $OrderModel->getRealTableName($date);
-        $orderList = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();
-        return $orderList;
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        return (new OrderQueryService(new LegacyDailyOrderRepository(D('Order'))))
+            ->findForAdmin($orderid);
     }
 
     /**

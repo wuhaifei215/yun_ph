@@ -264,6 +264,10 @@ checkFoundation($capturingOrderRepository->arguments[1] === 10023,
     'Exact order lookup includes authenticated merchant');
 checkFoundation($capturingOrderRepository->arguments[2] === Consistency::STRONG,
     'Exact business order lookup defaults to Primary');
+$orderService->findForAdmin('2026091612345');
+checkFoundation($capturingOrderRepository->arguments[1] === null
+    && $capturingOrderRepository->arguments[2] === Consistency::STRONG,
+    'Admin exact order lookup uses Primary without tenant injection');
 $orderApplicationService = new OrderApplicationService($capturingOrderRepository, 'legacy');
 checkFoundation($orderApplicationService->create(array('pay_applydate' => 123)) === 11
     && $capturingOrderRepository->method === 'create',

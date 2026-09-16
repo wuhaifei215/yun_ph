@@ -299,10 +299,6 @@ class DfpayController extends Controller
                 ];
             }
             $res1 = $Member->where(['id' => $user_id])->save(['balance' => $balance]);
-            //获取数据表名称
-            
-
-            $table = $Wttklist->getRealTableName($wttkData['sqdatetime']);
             require_once dirname(dirname(dirname(dirname(__DIR__))))
                 . '/packages/order-storage/bootstrap.php';
             $res2 = (new PayoutApplicationService(

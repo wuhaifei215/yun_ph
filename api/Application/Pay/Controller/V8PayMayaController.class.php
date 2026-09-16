@@ -249,13 +249,8 @@ class V8PayMayaController extends PayController
 
     private function findOrder($orderid)
     {
-        $dateText = substr((string)$orderid, 0, 8);
-        if (!preg_match('/^\d{8}$/', $dateText)) {
-            return [];
-        }
         try {
-            $model = D('Order');
-            return (array)$model->table($model->getRealTableName(date('Y-m-d', strtotime($dateText))))->where(['pay_orderid' => $orderid])->find();
+            return (array)$this->getOrder($orderid);
         } catch (\Exception $exception) {
             return [];
         }

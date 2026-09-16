@@ -516,6 +516,30 @@ namespace {
     check(strpos($orderAdd, 'getRealTableName(') === false
         && strpos($orderAdd, '->table(') === false,
         'Central pay-in creation no longer selects a physical daily table');
+    $payinGetOrderStart = strpos($apiPayController, 'protected function getOrder(');
+    $payinGetOrderEnd = strpos($apiPayController, 'protected function getClientIp()', $payinGetOrderStart);
+    $payinGetOrder = substr(
+        $apiPayController,
+        $payinGetOrderStart,
+        $payinGetOrderEnd - $payinGetOrderStart
+    );
+    check(strpos($payinGetOrder, 'OrderQueryService') !== false
+        && strpos($payinGetOrder, 'findForAdmin($orderid)') !== false,
+        'Shared pay-in exact lookup uses the query service');
+    check(strpos($payinGetOrder, 'getRealTableName(') === false
+        && strpos($payinGetOrder, '->table(') === false,
+        'Shared pay-in exact lookup does not select a physical table');
+    foreach (array(
+        'api/Application/Pay/Controller/HxPayGcashController.class.php',
+        'api/Application/Pay/Controller/HxPayMayaController.class.php',
+        'api/Application/Pay/Controller/V8PayMayaController.class.php',
+    ) as $specialPayinPath) {
+        $specialPayinController = file_get_contents(__DIR__ . '/../' . $specialPayinPath);
+        check(strpos($specialPayinController, '$this->getOrder($orderid)') !== false
+            && strpos($specialPayinController, 'getRealTableName(') === false
+            && strpos($specialPayinController, '->table(') === false,
+            'Special pay-in callback uses the shared exact lookup: ' . $specialPayinPath);
+    }
     $payoutCreationControllers = array(
         $apiPayoutController,
         $apiPayout2Controller,
@@ -575,6 +599,8 @@ namespace {
         'Standalone payout API creates orders through the shared application service');
     check(strpos($userDfpayAdd, '$res2 = $Wttklist->table($table)->add($wttkData)') === false,
         'Standalone payout API no longer creates orders through a physical table');
+    check(strpos($userDfpayAdd, '$Wttklist->getRealTableName(') === false,
+        'Standalone payout API does not compute an unused physical table name');
     check(strpos($userDfpayAdd, 'M()->startTrans();') !== false
         && strpos($userDfpayAdd, 'M()->commit();') !== false,
         'Standalone payout API keeps its balance and order creation transaction');
