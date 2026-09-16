@@ -593,6 +593,15 @@ namespace {
         check(strpos($refundPair[1], "'orderid' => \$orderId") !== false
             && substr_count($refundPair[1], ", \$v['orderid']);") >= 3,
             'Automated payout handlers carry the system order id into refund processing');
+        $handleStart = strpos($refundPair[1], 'protected function handle($id, $status = 1');
+        $handleEnd = strpos($refundPair[1], '// protected function handle(', $handleStart);
+        $activeHandle = substr($refundPair[1], $handleStart, $handleEnd - $handleStart);
+        check(strpos($activeHandle, 'findForAdmin($orderId)') !== false
+            && strpos($activeHandle, 'transitionStatusFromAllowed(') !== false,
+            'Automated payout success states use routed strong reads and conditional writes');
+        check(strpos($activeHandle, 'Automatic_Notify($orderId)') !== false
+            && strpos($activeHandle, "M('Wttklist')->where(['id' => \$id])->getField('memo')") === false,
+            'Automated payout notifications and reads use the system order id');
     }
     check(strpos($userCommonFunctions, 'lockForStatusChange($systemOrderId, array(0, 1))') !== false
         && strpos($userCommonFunctions, 'transitionStatusFromAllowed(') !== false,

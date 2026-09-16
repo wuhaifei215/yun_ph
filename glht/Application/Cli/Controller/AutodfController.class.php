@@ -362,7 +362,15 @@ class AutodfController extends Controller
 
     protected function handle($id, $status = 1, $return, $orderId = ''){
 	    //处理成功返回的数据
-        $memo = M('Wttklist')->where(['id' => $id])->getField('memo');
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        $payoutQueryService = new \OrderStorage\Service\PayoutQueryService($repository);
+        $payoutApplicationService = new \OrderStorage\Service\PayoutApplicationService($repository);
+        $payout = $payoutQueryService->findForAdmin($orderId);
+        if (!$payout || $payout['status'] > 1) {
+            return;
+        }
+        $memo = $payout['memo'];
         $data = array();
 		switch($status){
 			case 1:
@@ -391,17 +399,23 @@ class AutodfController extends Controller
 				return;
 			default:
 				 //订单状态不改变
-				 $sta = M('Wttklist')->where(['id' => $id])->getField('status');
+				 $sta = $payout['status'];
 				 $data['status'] = $sta;
 				 $data['memo']  = '状态不改变！ - '. $return['memo']. date('Y-m-d H:i:s').'<br>'.$memo;
 		}
         if(in_array($status, [0,1,2])){
         	$data = array_merge($data, $return);
-            $where = ['id'=>$id, 'status'=>['in', '0,1']];
-        	M('Wttklist')->where($where)->save($data);
+            $targetStatus = $data['status'];
+            unset($data['status']);
+            $payoutApplicationService->transitionStatusFromAllowed(
+                $orderId,
+                array(0, 1),
+                $targetStatus,
+                $data
+            );
         }
         //异步通知下游
-        Automatic_Notify($id);
+        Automatic_Notify($orderId);
 	}
 	
     // protected function handle($id, $status=1, $return){
