@@ -118,11 +118,7 @@ class BDNagadACEPayController extends PayController
         //过滤数据，防SQL注入
         // $check_data = sqlInj($result);
         // if ($check_data === false) return;
-        $OrderModel = D('Order');
-        $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $tablename = $OrderModel->getRealTableName($date);
-
-        $orderList = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();
+        $orderList = $this->getOrder($orderid);
         if (!$orderList) return;
         
         //验证IP白名单

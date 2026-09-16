@@ -540,6 +540,34 @@ namespace {
             && strpos($specialPayinController, '->table(') === false,
             'Special pay-in callback uses the shared exact lookup: ' . $specialPayinPath);
     }
+    foreach (array(
+        'api/Application/Pay/Controller/BDbKashACEPayController.class.php',
+        'api/Application/Pay/Controller/BDbKashCBPayController.class.php',
+        'api/Application/Pay/Controller/BDNagadACEPayController.class.php',
+        'api/Application/Pay/Controller/BDNagadCBPayController.class.php',
+        'api/Application/Pay/Controller/FlowPayPakEPController.class.php',
+        'api/Application/Pay/Controller/FlowPayPakJZController.class.php',
+        'api/Application/Pay/Controller/Gcash196Pay2Controller.class.php',
+        'api/Application/Pay/Controller/Gcash196PayController.class.php',
+        'api/Application/Pay/Controller/Gcash982PayController.class.php',
+        'api/Application/Pay/Controller/GcashAliPayController.class.php',
+    ) as $payinCallbackPath) {
+        $payinCallbackController = file_get_contents(__DIR__ . '/../' . $payinCallbackPath);
+        $payinNotifyStart = strpos($payinCallbackController, 'public function notifyurl()');
+        $payinNotifyEnd = strpos($payinCallbackController, 'public function ', $payinNotifyStart + 25);
+        if ($payinNotifyEnd === false) {
+            $payinNotifyEnd = strlen($payinCallbackController);
+        }
+        $payinNotify = substr(
+            $payinCallbackController,
+            $payinNotifyStart,
+            $payinNotifyEnd - $payinNotifyStart
+        );
+        check(strpos($payinNotify, '$this->getOrder($orderid)') !== false
+            && strpos($payinNotify, 'getRealTableName(') === false
+            && strpos($payinNotify, '->table(') === false,
+            'Pay-in callback uses the shared exact lookup: ' . $payinCallbackPath);
+    }
     $payoutCreationControllers = array(
         $apiPayoutController,
         $apiPayout2Controller,
