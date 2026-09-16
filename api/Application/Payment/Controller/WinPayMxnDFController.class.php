@@ -106,10 +106,7 @@ class WinPayMxnDFController extends PaymentController
         log_place_order($this->code . '_notifyurl', $orderid . "----异步回调", json_encode($_REQUEST, JSON_UNESCAPED_UNICODE));    //日志
         
         $tableName ='';
-        $Wttklistmodel = D('Wttklist');
-        $date = date('Ymd',strtotime(substr($orderid, 1, 8)));  //获取订单日期
-        $tableName = $Wttklistmodel->getRealTableName($date);
-        $Order = $Wttklistmodel->table($tableName)->where(['orderid' => $orderid])->find();
+        $Order = $this->selectOrder(['orderid' => $orderid]);
         
         // $Order = $this->selectOrder(['orderid' => $orderid]);
         if (!$Order) {
@@ -137,7 +134,7 @@ class WinPayMxnDFController extends PaymentController
                 $data = [
                     'memo' => '代付成功',
                 ];
-                $this->changeStatus($Order['id'], 2, $data, $tableName);
+                $this->changeStatus($Order['id'], 2, $data, '', $orderid);
                 // $this->handle($Order['id'], 2, $data, $tableName);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
                 $json_result = "000000";
@@ -146,7 +143,7 @@ class WinPayMxnDFController extends PaymentController
                 $data = [
                     'memo' => '代付失败-' . $re_data['casDesc'],
                 ];
-                $this->changeStatus($Order['id'], 3, $data, $tableName);
+                $this->changeStatus($Order['id'], 3, $data, '', $orderid);
                 // $this->handle($Order['id'], 3, $data, $tableName);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付失败");    //日志
                 $json_result = "000000";
