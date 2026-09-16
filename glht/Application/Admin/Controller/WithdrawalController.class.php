@@ -1229,16 +1229,12 @@ class WithdrawalController extends BaseController
         $verifyGoogle = adminGoogleBind($uid);
         
         $orderid = I("request.orderid", '', 'trim,string,strip_tags,htmlspecialchars');
-        $Wttklistmodel = D('Wttklist');
-        $date = date('Ymd',strtotime(substr($orderid, 1, 8)));  //获取订单日期
-        $WttklistTableName = $Wttklistmodel->getRealTableName($date);
-        $where=[
-             'orderid'=> $orderid,
-             'status' => ['between',['2', '3']]
-         ];
-        $withdraw = $Wttklistmodel->table($WttklistTableName)->where($where)->find();
-        // echo $Wttklistmodel->table($WttklistTableName)->getLastSql();
-        if (!$withdraw || empty($withdraw)) {
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        $payoutQueryService = new \OrderStorage\Service\PayoutQueryService($repository);
+        $payoutApplicationService = new \OrderStorage\Service\PayoutApplicationService($repository);
+        $withdraw = $payoutQueryService->findForAdmin($orderid);
+        if (!$withdraw || !in_array((int) $withdraw['status'], array(2, 3), true)) {
             $this->ajaxReturn(['status' => 0, 'msg' => '提款申请不存在']);
         }
         
@@ -1313,6 +1309,11 @@ class WithdrawalController extends BaseController
             
             //开启事物
             M()->startTrans();
+            $withdraw = $payoutApplicationService->lockForStatusChange($orderid, array(2, 3));
+            if (!$withdraw) {
+                M()->rollback();
+                $this->ajaxReturn(['status' => 0, 'msg' => '订单当前状态不允许退款']);
+            }
             
             $Member     = M('Member');
             $memberInfo = $Member->where(['id' => $withdraw['userid']])->lock(true)->find();
@@ -1389,10 +1390,14 @@ class WithdrawalController extends BaseController
                     $this->ajaxReturn(['status' => 0, 'msg' => '退款失败4']);
                 }
             }
-            $data['status']     = 4;
             $data["cldatetime"] = date("Y-m-d H:i:s");
             $data["memo"] = '冲正退款 - ' . date('Y-m-d H:i:s') . ';' . $withdraw['memo'];
-            $res5 = $Wttklistmodel->table($WttklistTableName)->where($where)->save($data);
+            $res5 = $payoutApplicationService->transitionStatusFromAllowed(
+                $orderid,
+                array(2, 3),
+                4,
+                $data
+            );
             
             //更新回调信息
             $withdraw['status'] = 4;

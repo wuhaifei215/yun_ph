@@ -603,6 +603,16 @@ namespace {
     );
     check(strpos($editStatusView, 'name="orderid"') !== false,
         'Admin manual payout form preserves the system order id');
+    $refundStart = strpos($adminWithdrawalController, 'public function refund()');
+    $refundEnd = strpos($adminWithdrawalController, 'public function notifyAllOrder()', $refundStart);
+    $refund = substr($adminWithdrawalController, $refundStart, $refundEnd - $refundStart);
+    check(strpos($refund, 'findForAdmin($orderid)') !== false
+        && strpos($refund, 'lockForStatusChange($orderid, array(2, 3))') !== false,
+        'Admin payout reversal rechecks and locks the routed successful order');
+    check(strpos($refund, 'transitionStatusFromAllowed(') !== false
+        && strpos($refund, '$Wttklistmodel') === false
+        && strpos($refund, '$WttklistTableName') === false,
+        'Admin payout reversal conditionally updates through the application service');
     $refundAllStart = strpos($adminWithdrawalController, 'public function refundAll()');
     $refundAllEnd = strpos($adminWithdrawalController, 'public function exportpayment()', $refundAllStart);
     $refundAll = substr(
