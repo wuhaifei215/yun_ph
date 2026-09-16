@@ -369,14 +369,14 @@ class PayController extends Controller
         }
         $redis->set('EditMoney' . $trans_id,'1',120);
         
-        $m_Order = D("Order");
-        $date = date('Ymd', strtotime(substr($trans_id, 0, 8)));  //获取订单日期
-
-        $order_info = $m_Order->table($m_Order->getRealTableName($date))->where(['pay_orderid' => $trans_id, 'pay_tongdao' => $pay_name])->find(); //获取订单信息
-        if (!$order_info) {
+        $order_info = $this->getOrder($trans_id);
+        if (!$order_info || (string)$order_info['pay_tongdao'] !== (string)$pay_name) {
             log_place_order('EditMoney', "处理订单异常", "查询(" . $trans_id . ")----通道：" . $pay_name);    //日志
             return false;
         }
+        $orderApplicationService = new OrderApplicationService(
+            new LegacyDailyOrderRepository(D('Order'))
+        );
         $userid = intval($order_info["pay_memberid"] - 10000); // 商户ID
         $time = time(); //当前时间
 
@@ -389,7 +389,12 @@ class PayController extends Controller
             $m_Member = M('Member');
             $member_info = $m_Member->where(['id' => $userid])->lock(true)->find();
             //更新订单状态 1 已成功未返回 2 已成功已返回
-            $res = $m_Order->table($m_Order->getRealTableName($date))->where(['pay_orderid' => $trans_id, 'pay_status' => 0])->save(['pay_status' => 1, 'pay_successdate' => $time]);
+            $res = $orderApplicationService->transitionStatus(
+                $trans_id,
+                0,
+                1,
+                ['pay_successdate' => $time]
+            );
             if (!$res) {
                 M()->rollback();
                 return false;
@@ -608,7 +613,6 @@ class PayController extends Controller
                 //         'pay_orderid' => $order_info["pay_orderid"],
                 //     ];
 
-                //     $order_result = $m_Order->table($m_Order->getRealTableName($date))->where($order_where)->setField("pay_status", 2);
                     //订单信息存入缓存
                     // $order_info['pay_status'] = 2;
                     // $redis->set($order_info['pay_orderid'],json_encode($order_info),3600 * 2);

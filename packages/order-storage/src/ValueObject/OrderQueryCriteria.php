@@ -20,7 +20,9 @@ final class OrderQueryCriteria extends AbstractQueryCriteria
             'pay_successdate', 'pay_status', 'pay_amount', 'pay_poundage',
             'pay_actualamount', 'cost', 'channel_id', 'account_id', 'pay_bankname',
             'pay_zh_tongdao', 'pay_channel_account', 'pay_productname', 'ddlx',
-            'three_orderid', 'pay_ytongdao', 'lock_status', 'paytype', 'pay_bankcode'
+            'three_orderid', 'pay_ytongdao', 'pay_tongdao', 'lock_status', 'paytype',
+            'pay_bankcode', 'memberid', 'key', 't', 'pay_notifyurl', 'pay_callbackurl',
+            'attach'
         );
     }
 
@@ -31,7 +33,9 @@ final class OrderQueryCriteria extends AbstractQueryCriteria
             'pay_successdate', 'pay_status', 'pay_amount', 'pay_poundage',
             'pay_actualamount', 'cost', 'channel_id', 'account_id', 'pay_bankname',
             'pay_zh_tongdao', 'pay_channel_account', 'pay_productname', 'pay_tjurl', 'ddlx',
-            'three_orderid', 'pay_ytongdao', 'lock_status', 'paytype', 'pay_bankcode', 'isdel'
+            'three_orderid', 'pay_ytongdao', 'pay_tongdao', 'lock_status', 'paytype',
+            'pay_bankcode', 'isdel', 'memberid', 'key', 't', 'pay_notifyurl',
+            'pay_callbackurl', 'attach'
         );
     }
 

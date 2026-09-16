@@ -382,6 +382,11 @@ checkFoundation($legacyOrderModel->findArguments[2]['pay_memberid'] === array('e
     'Legacy exact order read keeps merchant isolation');
 checkFoundation(strpos($legacyOrderModel->findArguments[1], '*') === false,
     'Legacy exact order read uses explicit fields');
+checkFoundation(strpos($legacyOrderModel->findArguments[1], 'memberid') !== false
+    && strpos($legacyOrderModel->findArguments[1], 'key') !== false
+    && strpos($legacyOrderModel->findArguments[1], 'pay_tongdao') !== false
+    && strpos($legacyOrderModel->findArguments[1], 'pay_callbackurl') !== false,
+    'Legacy exact order read includes callback verification and settlement fields');
 
 $legacyOrderModel->rows = array(
     array('id' => 5, 'pay_applydate' => 300),

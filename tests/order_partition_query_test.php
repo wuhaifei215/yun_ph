@@ -529,6 +529,22 @@ namespace {
     check(strpos($payinGetOrder, 'getRealTableName(') === false
         && strpos($payinGetOrder, '->table(') === false,
         'Shared pay-in exact lookup does not select a physical table');
+    $editMoneyStart = strpos($apiPayController, 'protected function EditMoney(');
+    $editMoneyEnd = strpos($apiPayController, '//修改渠道跟账号风控状态', $editMoneyStart);
+    $editMoney = substr($apiPayController, $editMoneyStart, $editMoneyEnd - $editMoneyStart);
+    check(strpos($editMoney, '$this->getOrder($trans_id)') !== false
+        && strpos($editMoney, "(string)\$order_info['pay_tongdao'] !== (string)\$pay_name") !== false,
+        'Pay-in settlement reads by system order id and preserves channel matching');
+    check(strpos($editMoney, 'transitionStatus(') !== false
+        && strpos($editMoney, "['pay_successdate' => \$time]") !== false,
+        'Pay-in settlement conditionally transitions status through the application service');
+    check(strpos($editMoney, 'getRealTableName(') === false
+        && strpos($editMoney, '->table(') === false,
+        'Pay-in settlement no longer selects a physical order table');
+    check(strpos($editMoney, 'M()->startTrans();') !== false
+        && strpos($editMoney, 'M()->commit();') !== false
+        && strpos($editMoney, 'M()->rollback();') !== false,
+        'Pay-in settlement keeps order, balance, and ledger changes in one transaction');
     foreach (array(
         'api/Application/Pay/Controller/HxPayGcashController.class.php',
         'api/Application/Pay/Controller/HxPayMayaController.class.php',
