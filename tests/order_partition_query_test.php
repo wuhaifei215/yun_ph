@@ -390,6 +390,18 @@ namespace {
     $userDfpayController = file_get_contents(
         __DIR__ . '/../user/Application/Payment/Controller/DfpayController.class.php'
     );
+    $apiCommonFunctions = file_get_contents(
+        __DIR__ . '/../api/Application/Common/Common/function.php'
+    );
+    $openCommonFunctions = file_get_contents(
+        __DIR__ . '/../open/Application/Common/Common/function.php'
+    );
+    $apiAutodfController = file_get_contents(
+        __DIR__ . '/../api/Application/Cli/Controller/AutodfController.class.php'
+    );
+    $openAutodfController = file_get_contents(
+        __DIR__ . '/../open/Application/Cli/Controller/AutodfController.class.php'
+    );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
     $adminIndexStart = strpos($adminController, 'public function index()');
@@ -561,6 +573,17 @@ namespace {
     check(substr_count($adminWithdrawalController, "'orderid' => \$withdraw['orderid']") >= 2
         && strpos($adminWithdrawalController, "'orderid' => \$orderid") !== false,
         'Admin single and batch refund calls pass the routable system order id');
+    foreach (array(
+        array($apiCommonFunctions, $apiAutodfController),
+        array($openCommonFunctions, $openAutodfController),
+    ) as $refundPair) {
+        check(strpos($refundPair[0], 'lockForStatusChange($systemOrderId, array(0, 1))') !== false
+            && strpos($refundPair[0], 'transitionStatusFromAllowed(') !== false,
+            'Automated payout refund uses the routed application service');
+        check(strpos($refundPair[1], "'orderid' => \$orderId") !== false
+            && substr_count($refundPair[1], ", \$v['orderid']);") >= 3,
+            'Automated payout handlers carry the system order id into refund processing');
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

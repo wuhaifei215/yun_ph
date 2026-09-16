@@ -1697,7 +1697,8 @@ function PaymentLogs ($file, $text) {
  * @return bool
  */
 function Reject($Reject,$return=array(), $tableName='',$notifyurl=1) {
-    $id = $Reject['id'];
+    $id = isset($Reject['id']) ? $Reject['id'] : 0;
+    $systemOrderId = isset($Reject['orderid']) ? trim($Reject['orderid']) : '';
     $message = $Reject['message'];
     $status = $Reject['status'];
     $contentstr = null;
@@ -1706,11 +1707,18 @@ function Reject($Reject,$return=array(), $tableName='',$notifyurl=1) {
     }else{
         $contentstr = '支付失败';
     }
-    if (intval($id)) {
+    if (intval($id) || $systemOrderId !== '') {
         //驳回操作
         //1,将金额返回给商户
         $Wttklist = D('Wttklist');
-        if($tableName == ''){
+        $payoutService = null;
+        if ($systemOrderId !== '') {
+            require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+            $payoutService = new \OrderStorage\Service\PayoutApplicationService(
+                new \OrderStorage\Repository\LegacyDailyPayoutRepository($Wttklist)
+            );
+            $withdraw = $payoutService->lockForStatusChange($systemOrderId, array(0, 1));
+        } elseif($tableName == ''){
             $tables = $Wttklist->getTables();
             foreach ($tables as $v){
                 $withdraw = $Wttklist->table($v)->where('id='.$id)->find();
@@ -1781,7 +1789,18 @@ function Reject($Reject,$return=array(), $tableName='',$notifyurl=1) {
         $data["cldatetime"] = date("Y-m-d H:i:s");
         $data['memo'] = $message;
         $data = array_merge($data, $return);
-        $res = $Wttklist->table($tableName)->where(['id' => $id])->save($data);
+        if ($payoutService !== null) {
+            $targetStatus = $data['status'];
+            unset($data['status']);
+            $res = $payoutService->transitionStatusFromAllowed(
+                $systemOrderId,
+                array(0, 1),
+                $targetStatus,
+                $data
+            );
+        } else {
+            $res = $Wttklist->table($tableName)->where(['id' => $id])->save($data);
+        }
         if($notifyurl==1){         //是否回调
             Automatic_Notify($withdraw['orderid']);
 		}
