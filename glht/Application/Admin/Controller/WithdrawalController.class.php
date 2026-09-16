@@ -1669,32 +1669,31 @@ class WithdrawalController extends BaseController
                 }
             }
             
-            $ids = I('post.id', '');
-            UserLogService::HTwrite(3, '批量驳回代付', '批量驳回：'. $ids);
-            $ids = explode(',', trim($ids, ','));
-            if(empty($ids)){
+            $orderids = I('post.id', '');
+            UserLogService::HTwrite(3, '批量驳回代付', '批量驳回：'. $orderids);
+            if (!$orderids) {
                 UserLogService::HTwrite(3, '批量驳回代付', '批量驳回代付,失败：缺少订单ID');
                 $this->ajaxReturn(['status' => 0, 'msg' => '缺少订单ID']);
             }
-            $tableName = 'Wttklist';
-            $Wttklist = D('Wttklist');
-            $tables = $Wttklist->getTables();
+            $orderids = explode(',', trim($orderids, ','));
+            require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+            $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+            $payoutQueryService = new \OrderStorage\Service\PayoutQueryService($repository);
             
             $success = $fail = 0;
-            foreach ($ids as $k => $iv) {
+            foreach ($orderids as $orderid) {
                 M()->startTrans();
                 try {
-                    if (intval($iv)) {
-                        foreach ($tables as $v){
-                            $withdraw = $Wttklist->table($v)->where('id='.$iv)->find();
-                            if(!empty($withdraw)){
-                                $tableName = $v;
-                                break;
-                            }
+                    if ($orderid !== '') {
+                        $withdraw = $payoutQueryService->findForAdmin($orderid);
+                        if (!$withdraw) {
+                            M()->rollback();
+                            $fail++;
+                            continue;
                         }
-                        $orderid = $withdraw['orderid'];
                         if($withdraw['status']!=0){
-                            UserLogService::HTwrite(3, '批量驳回代付', $iv . '-驳回代付,失败。状态:' . $withdraw['status']);
+                            M()->rollback();
+                            UserLogService::HTwrite(3, '批量驳回代付', $orderid . '-驳回代付,失败。状态:' . $withdraw['status']);
                             $fail++;
                             continue;
                         }
@@ -1702,7 +1701,8 @@ class WithdrawalController extends BaseController
                         //设置redis标签，防止重复执行
                         $redis = $this->redis_connect();
                         if($redis->get('refund_' . $orderid)){
-                            UserLogService::HTwrite(3, '批量驳回代付', $iv . '-驳回操作，重复操作');
+                            M()->rollback();
+                            UserLogService::HTwrite(3, '批量驳回代付', $orderid . '-驳回操作，重复操作');
                             $fail++;
                             continue;
                         }
@@ -1711,20 +1711,20 @@ class WithdrawalController extends BaseController
                         $memo = '驳回代付-' . date('Y-m-d H:i:s') . ';' . $withdraw['memo'];
                         
                         $Rejsct = Reject([
-                            'id' => $iv,
+                            'id' => $withdraw['id'],
                             'orderid' => $orderid,
                             'status' => '6',
                             'message'=> '驳回代付',
                         ]);
                         if($Rejsct){
                             M()->commit();
-                            UserLogService::HTwrite(3, '批量驳回代付', $iv . '-驳回代付,成功。');
+                            UserLogService::HTwrite(3, '批量驳回代付', $orderid . '-驳回代付,成功。');
                             Automatic_Notify($orderid);
                             $success++;
                             continue;
                         }else{
                             M()->rollback();
-                            UserLogService::HTwrite(3, '批量驳回代付', $iv . '-驳回代付,失败。数据回滚');
+                            UserLogService::HTwrite(3, '批量驳回代付', $orderid . '-驳回代付,失败。数据回滚');
                             $fail++;
                             continue;
                         }

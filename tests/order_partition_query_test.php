@@ -603,6 +603,25 @@ namespace {
     );
     check(strpos($editStatusView, 'name="orderid"') !== false,
         'Admin manual payout form preserves the system order id');
+    $refundAllStart = strpos($adminWithdrawalController, 'public function refundAll()');
+    $refundAllEnd = strpos($adminWithdrawalController, 'public function exportpayment()', $refundAllStart);
+    $refundAll = substr(
+        $adminWithdrawalController,
+        $refundAllStart,
+        $refundAllEnd - $refundAllStart
+    );
+    check(strpos($refundAll, 'findForAdmin($orderid)') !== false
+        && strpos($refundAll, "'orderid' => \$orderid") !== false,
+        'Admin batch rejection resolves each selected system order id exactly');
+    check(strpos($refundAll, 'getTables()') === false
+        && strpos($refundAll, '->table(') === false,
+        'Admin batch rejection does not scan or select physical tables');
+    $adminPayoutViewSource = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/View/Withdrawal/payment.html'
+    );
+    check(strpos($adminPayoutViewSource, 'data-orderid="<{$vo.orderid}>"') !== false
+        && strpos($adminPayoutViewSource, "_this.data('orderid')") !== false,
+        'Admin batch rejection sends system order ids from selected rows');
     foreach (array(
         array($apiCommonFunctions, $apiAutodfController),
         array($openCommonFunctions, $openAutodfController),

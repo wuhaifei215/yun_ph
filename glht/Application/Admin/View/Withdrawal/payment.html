@@ -187,7 +187,7 @@
                     <tbody>
                     <volist name="list" id="vo">
                         <tr>
-                            <td><input type="checkbox"  title="" value="<{$vo.id}>" class='checkIds' lay-skin="primary"></td>
+                            <td><input type="checkbox" title="" value="<{$vo.id}>" data-orderid="<{$vo.orderid}>" class='checkIds' lay-skin="primary"></td>
                             <td><{$vo.id}></td>
                             <td><{$vo["userid"]+10000}><br><{$vo.bankcode}></td>
                             <td><{$vo.orderid}><br><{$vo.out_trade_no}></td>
@@ -574,15 +574,15 @@
 
     $('#rejectAllOrder').on('click', function(){
         var loading = '';
-        var id = '';
+        var orderid = '';
         $('.checkIds').each(function(){
             var _this = $(this);
             if( _this.is(':checked')  ){
-                id = id + _this.val() + ',';
+                orderid = orderid + _this.data('orderid') + ',';
             }
         });
-        if(id){
-            df_view('批量驳回', "<{:U('Admin/Withdrawal/refundAll')}>?ids="+id, 640 , 480);
+        if(orderid){
+            df_view('批量驳回', "<{:U('Admin/Withdrawal/refundAll')}>?ids="+orderid, 640 , 480);
             
         //     layer.confirm('确认要一键驳回吗？',function(index) {
         //         $.ajax({
