@@ -389,6 +389,35 @@ namespace {
         'User list uses single-table lookup');
     check(strpos($adminWithdrawalController, 'findByOrderId($orderid') !== false,
         'Admin withdrawal list uses single-table lookup');
+    $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
+    $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
+    $adminPayment = substr(
+        $adminWithdrawalController,
+        $adminPaymentStart,
+        $adminPaymentEnd - $adminPaymentStart
+    );
+    check(strpos($adminPayment, 'PayoutQueryService') !== false,
+        'Admin payout list uses the shared query service');
+    check(strpos($adminPayment, '->getCount(') === false,
+        'Admin payout list no longer executes a total count query');
+    check(strpos($adminPayment, 'CursorCodec::DATETIME_TIME') !== false,
+        'Admin payout list accepts a validated datetime cursor');
+    check(strpos($adminPayment, "\$field = '*'") === false,
+        'Admin payout list no longer selects every column');
+    $adminPayoutView = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/View/Withdrawal/payment.html'
+    );
+    $adminPayoutUView = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/View/Withdrawal/paymentU.html'
+    );
+    check(strpos($adminPayoutView, '<{$page}>') === false
+        && strpos($adminPayoutUView, '<{$page}>') === false,
+        'Both admin payout views use cursor navigation');
+    check(strpos($adminPayoutView, '1000条') === false
+        && strpos($adminPayoutUView, '1000条') === false,
+        'Both admin payout views enforce the 100-row maximum');
+    check(strpos($adminPayoutUView, 'name="type" value="2"') !== false,
+        'U payout search keeps its route type across submissions');
     check(strpos($userWithdrawalController, "\$where['userid'] = \$this->fans['uid'];") !== false,
         'User withdrawal controller retains user isolation assignment');
     check(strpos($userWithdrawalController, 'findByOrderId($orderid') !== false,

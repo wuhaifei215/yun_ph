@@ -10,6 +10,10 @@ namespace Admin\Controller;
 use Org\Net\UserLogService;
 use Think\Page;
 use Think\Log;
+use OrderStorage\Pagination\CursorCodec;
+use OrderStorage\Repository\LegacyDailyPayoutRepository;
+use OrderStorage\Service\PayoutQueryService;
+use OrderStorage\ValueObject\PayoutQueryCriteria;
 
 /**
  * 提现控制器
@@ -456,19 +460,21 @@ class WithdrawalController extends BaseController
         if (!$rows) {
             $rows = $size;
         }
+        $rows = max(1, min(100, intval($rows)));
 
-        $field = '*';
+        $field = 'id,userid,orderid,out_trade_no,banknumber,bankfullname,tkmoney,sxfmoney,money,sqdatetime,cldatetime,status,memo,code,bankcode,df_id,df_name,type,df_type';
         $Wttklist = D('Wttklist');
-        $onlineQueryOptions = array(
-            'max_days' => 7,
-            'max_execution_time' => 30000,
-        );
+        $cursorToken = I('get.cursor', '', 'trim,string');
+        $hasMore = false;
+        $nextPageUrl = '';
+        $firstPageUrl = '';
         $adminUid = session("admin_auth.uid");
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
 
         if ($orderid) {
+            $cursorToken = '';
             // 代付系统订单号包含订单日期，直接查询对应日表。
             $withdrawal = $Wttklist->findByOrderId($orderid, $field, $where);
             if ($withdrawal === false) {
@@ -476,19 +482,68 @@ class WithdrawalController extends BaseController
                 return;
             }
             $list = $withdrawal ? array($withdrawal) : array();
-            $count = count($list);
-            $page = new Page($count, $rows);
         } else {
-            $count = $Wttklist->getCount($where, $onlineQueryOptions);
-            $page = new Page($count, $rows);
-            $list = $Wttklist->getOrderByDateRange(
-                $field,
-                $where,
-                $page->firstRow . ',' . $page->listRows,
-                'id desc',
-                '',
-                $onlineQueryOptions
+            $dateCondition = isset($where['sqdatetime'])
+                ? $where['sqdatetime']
+                : (isset($where['cldatetime']) ? $where['cldatetime'] : null);
+            if (!is_array($dateCondition) || !isset($dateCondition[1][0], $dateCondition[1][1])) {
+                $this->error('在线代付查询必须指定日期范围');
+                return;
+            }
+            $startTimestamp = strtotime($dateCondition[1][0]);
+            $endTimestamp = strtotime($dateCondition[1][1]);
+            if (!$startTimestamp || !$endTimestamp) {
+                $this->error('代付查询日期格式不正确');
+                return;
+            }
+
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            try {
+                $criteriaFilters = $where;
+                unset($criteriaFilters['userid']);
+                $criteria = new PayoutQueryCriteria(
+                    date('Y-m-d', $startTimestamp),
+                    date('Y-m-d', $endTimestamp),
+                    (intval($memberid) - 10000) > 0 ? intval($memberid) - 10000 : null,
+                    $criteriaFilters,
+                    explode(',', $field)
+                );
+                $cursor = CursorCodec::decode($cursorToken, CursorCodec::DATETIME_TIME);
+                $queryService = new PayoutQueryService(new LegacyDailyPayoutRepository($Wttklist));
+                $resultPage = $queryService->searchForAdmin($criteria, $cursor, $rows);
+            } catch (\InvalidArgumentException $error) {
+                $this->error('代付查询条件或分页游标格式不正确');
+                return;
+            }
+            $list = $resultPage['items'];
+            $hasMore = $resultPage['has_more'];
+
+            $paginationParams = array(
+                'type' => $type,
+                'money' => $money,
+                'memo' => $memo,
+                'memberid' => $memberid,
+                'outtradeno' => $out_trade_no,
+                'bankfullname' => $bankfullname,
+                'tongdao' => $tongdao,
+                'status' => $status,
+                'bankcode' => $bankcode,
+                'dfid' => $dfid,
+                'createtime' => $createtime,
+                'successtime' => $successtime,
+                'rows' => $rows,
             );
+            foreach ($paginationParams as $name => $value) {
+                if ($value === '' || $value === null || ($name === 'memberid' && !$value)) {
+                    unset($paginationParams[$name]);
+                }
+            }
+            $firstPageUrl = U('Admin/Withdrawal/payment', $paginationParams);
+            if ($hasMore && $resultPage['next_cursor']) {
+                $paginationParams['cursor'] = CursorCodec::encode($resultPage['next_cursor']);
+                $nextPageUrl = U('Admin/Withdrawal/payment', $paginationParams);
+            }
         }
         // echo $Wttklist->getLastSql();
         foreach ($list as $k => $v){
@@ -507,7 +562,10 @@ class WithdrawalController extends BaseController
         $this->assign("pfa_lists", $pfa_lists);
         $this->assign("df_list", $df_list);
         $this->assign("list", $list);
-        $this->assign("page", $page->show());
+        $this->assign('cursor_token', $cursorToken);
+        $this->assign('has_more', $hasMore);
+        $this->assign('first_page_url', $firstPageUrl);
+        $this->assign('next_page_url', $nextPageUrl);
         C('TOKEN_ON', false);
         if($type === 2){
             $this->display('paymentU');

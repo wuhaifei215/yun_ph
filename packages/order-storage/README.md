@@ -9,6 +9,7 @@
 - 已提供 Legacy 日表 Repository 与 Query Service 的第一批实现。
 - Legacy 搜索使用 `(业务时间, id)` 游标和 `limit + 1`，不执行列表总数统计或深分页 OFFSET。
 - `glht` 后台代收订单列表是首个接入入口，Legacy 阶段继续保留 7 天和 30 秒保护。
+- `glht` 后台普通代付和 U 下发列表已接入 Payout Query Service，并使用相同保护。
 - 当前不创建 v2 表、不双写、不改变生产数据位置。
 
 测试命令：

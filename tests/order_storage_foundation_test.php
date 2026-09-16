@@ -178,6 +178,26 @@ checkFoundation($capturingOrderRepository->arguments[2] === Consistency::STRONG,
     'Exact business order lookup defaults to Primary');
 
 $payoutCriteria = new PayoutQueryCriteria('2026-09-16', '2026-09-16', 88);
+$adminPayoutFields = explode(',',
+    'id,userid,orderid,out_trade_no,banknumber,bankfullname,tkmoney,sxfmoney,money,'
+    . 'sqdatetime,cldatetime,status,memo,code,bankcode,df_id,df_name,type,df_type'
+);
+$adminPayoutCriteria = new PayoutQueryCriteria(
+    '2026-09-16',
+    '2026-09-16',
+    88,
+    array(
+        'df_type' => array('neq', 2),
+        'money' => array('eq', '100.00'),
+        'memo' => array('like', '%review%'),
+        'bankfullname' => array('eq', 'masked'),
+        'payapiid' => array('eq', 3),
+        'bankcode' => array('eq', 4),
+    ),
+    $adminPayoutFields
+);
+checkFoundation($adminPayoutCriteria->fields() === $adminPayoutFields,
+    'Admin payout list uses an approved explicit field list');
 $payoutCompletionRange = array('between', array('2026-09-16 10:00:00', '2026-09-16 11:00:00'));
 $payoutCompletionCriteria = new PayoutQueryCriteria(
     '2026-09-16',
