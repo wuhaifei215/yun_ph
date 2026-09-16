@@ -116,11 +116,7 @@ class InrWake3TPayController extends PayController
         //过滤数据，防SQL注入
         // $check_data = sqlInj($res_data);
         // if ($check_data === false) return;
-        $OrderModel = D('Order');
-        $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $tablename = $OrderModel->getRealTableName($date);
-
-        $orderList = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();
+        $orderList = $this->getOrder($orderid);
         if (!$orderList) {
             log_place_order($this->code . '_notifyurl', $orderid, '未查询到订单信息');    //日志
             return;
