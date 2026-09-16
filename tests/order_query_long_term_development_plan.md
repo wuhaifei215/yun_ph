@@ -104,6 +104,12 @@
 - [x] 将 `open` 与 `glht` 四个同类代付创建入口接入 Payout Application Service。
 - [x] 将两套商户端单笔与批量代付申请接入 Payout Application Service。
 - [x] 将独立 `user` 的 `Payment/Dfpay` 创建动作接入 Payout Application Service。
+- [x] 将标准代付通道回调的精确读取和状态迁移接入共享服务。
+- [x] 将代付第三方订单号写入接入 Payout Application Service。
+- [x] 将代付凭证查询及商户日期查单接入 Payout Query Service。
+- [x] 将标准代收通道回调的精确读取接入 Order Query Service。
+- [x] 将代收入账状态迁移接入 Order Application Service，并保留余额与流水事务。
+- [x] 将代收补发、浏览器状态检查及商户日期查单接入 Order Query Service。
 - [ ] 完成全部在线入口迁移。
 - [ ] 完成写入口盘点与收口。
 - [ ] 进入 v2 DDL 设计与数据库验证。
