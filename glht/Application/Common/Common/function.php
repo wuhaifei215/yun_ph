@@ -1832,7 +1832,7 @@ function PaymentLogs ($file, $text) {
  * @param $Reject
  * @return bool
  */
-function Reject($Reject,$return=array(), $tableName='') {
+function Reject($Reject,$return=array(), $tableName='', $notifyurl=0) {
     $id = isset($Reject['id']) ? $Reject['id'] : 0;
     $systemOrderId = isset($Reject['orderid']) ? trim($Reject['orderid']) : '';
     $message = $Reject['message'];
@@ -1954,6 +1954,9 @@ function Reject($Reject,$return=array(), $tableName='') {
         if ($res === false) {
             return false;
         } else {
+            if ($notifyurl == 1) {
+                Automatic_Notify($withdraw['orderid']);
+            }
             return true;
         }
     }

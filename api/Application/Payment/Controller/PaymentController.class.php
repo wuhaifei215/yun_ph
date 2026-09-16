@@ -184,12 +184,15 @@ class PaymentController extends Controller
         $balance < $money && showError('Wrong payment amount');
     }
 
-    public function changeStatus($id, $status = 1, $return,$table='Wttklist'){
+    public function changeStatus($id, $status = 1, $return,$table='Wttklist', $orderId = ''){
         $redis = $this->redis_connect();
         if($redis->get('changestatus' . $status . $id)){
             return;
         }
         $redis->set('changestatus' . $status . $id,'1',120);
+        if ($orderId !== '') {
+            return $this->changeStatusBySystemOrderId($id, $status, $return, $orderId, $redis);
+        }
         
         $where = ['id'=>$id, 'status'=>['in', '0,1']];
 	    //处理成功返回的数据
@@ -314,6 +317,52 @@ class PaymentController extends Controller
         }
         return;
 	}
+    protected function changeStatusBySystemOrderId($id, $status, $return, $orderId, $redis)
+    {
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        $queryService = new \OrderStorage\Service\PayoutQueryService($repository);
+        $applicationService = new \OrderStorage\Service\PayoutApplicationService($repository);
+        $withdraw = $queryService->findForAdmin($orderId);
+        if (!$withdraw || (int) $withdraw['id'] !== (int) $id || (int) $withdraw['status'] > 1) {
+            return;
+        }
+        if ((int) $status === 3) {
+            M()->startTrans();
+            $updated = Reject(array(
+                'id' => $id,
+                'orderid' => $orderId,
+                'status' => 4,
+                'message' => isset($return['memo']) ? $return['memo'] : '代付失败！',
+            ), $return, '', 0);
+            $updated ? M()->commit() : M()->rollback();
+            $targetStatus = 4;
+        } else {
+            $targetStatus = in_array((int) $status, array(1, 2), true)
+                ? (int) $status
+                : (int) $withdraw['status'];
+            $changes = array_merge(array(
+                'memo' => $targetStatus === 2
+                    ? '代付成功！'
+                    : '申请成功！-' . $return['memo'] . date('Y-m-d H:i:s'),
+            ), $return);
+            if ($targetStatus === 2) {
+                $changes['cldatetime'] = date('Y-m-d H:i:s');
+            }
+            $updated = $applicationService->transitionStatusFromAllowed(
+                $orderId,
+                array(0, 1),
+                $targetStatus,
+                $changes
+            );
+        }
+        if ($updated && in_array((int) $status, array(2, 3), true)) {
+            $withdraw['status'] = $targetStatus;
+            $redis->set($orderId, json_encode($withdraw), 3600 * 2);
+            Automatic_Notify($orderId);
+        }
+        return;
+    }
     // protected function handle($id, $status = 1, $return, $tableName = ''){
     //     $redis = $redis_connect();
     //     if($redis->get('handle' . $id)){

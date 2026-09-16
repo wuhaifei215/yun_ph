@@ -695,7 +695,7 @@ namespace {
         'Standalone payout status handling uses routed exact reads and conditional writes');
     check(strpos($userDfpayHandle, 'Automatic_Notify($id, $table)') !== false,
         'Standalone payout notification keeps the legacy callback locator');
-    foreach ($paymentBaseControllers as $paymentBaseController) {
+    foreach ($paymentBaseControllers as $paymentBaseIndex => $paymentBaseController) {
         $selectOrderStart = strpos($paymentBaseController, 'protected function selectOrder(');
         $selectOrderEnd = strpos($paymentBaseController, 'protected function checkMoney(', $selectOrderStart);
         $selectOrder = substr(
@@ -707,6 +707,18 @@ namespace {
             && strpos($selectOrder, 'getTables()') === false
             && strpos($selectOrder, '->table(') === false,
             'Shared payout exact lookup helper routes by system order id');
+        if ($paymentBaseIndex < 3) {
+            check(strpos($paymentBaseController, 'changeStatusBySystemOrderId(') !== false
+                && strpos($paymentBaseController, 'transitionStatusFromAllowed(') !== false,
+                'Shared payout callback handler provides routed conditional state changes');
+        }
+    }
+    foreach (array(
+        file_get_contents(__DIR__ . '/../api/Application/Payment/Controller/IndexController.class.php'),
+        file_get_contents(__DIR__ . '/../glht/Application/Payment/Controller/IndexController.class.php'),
+    ) as $paymentIndexController) {
+        check(substr_count($paymentIndexController, ", \$tableName, \$v['orderid']);") >= 3,
+            'Payout task supplies system order ids to the routed callback state handler');
     }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);

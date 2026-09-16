@@ -102,7 +102,7 @@ class IndexController extends PaymentController{
                                 'cost' => $cost,
                                 'rate_type' => $pfa_list['rate_type'],
                             ];
-                            $this->changeStatus($v['id'], $result['status'], $data, $tableName);
+                            $this->changeStatus($v['id'], $result['status'], $data, $tableName, $v['orderid']);
                         } else {
                             Log::record("ID：".$v['id']."返回值异常：".$result, Log::INFO);
                         }
@@ -159,7 +159,7 @@ class IndexController extends PaymentController{
                         'code'      => $pfa_list['code'],
                         'df_name'   => $pfa_list['title'],
                     ];
-                    $this->changeStatus($v['id'], $result['status'], $data, $tableName);
+                    $this->changeStatus($v['id'], $result['status'], $data, $tableName, $v['orderid']);
                 }
             }
             sleep(3);
@@ -215,7 +215,7 @@ class IndexController extends PaymentController{
                             'code'      => $pfa_list['code'],
                             'df_name'   => $pfa_list['title'],
                         ];
-                        $this->changeStatus($v['id'], $result['status'], $data, $tableName);
+                        $this->changeStatus($v['id'], $result['status'], $data, $tableName, $v['orderid']);
                     }
                 }
             } else {
