@@ -744,6 +744,34 @@ namespace {
             'Payout task supplies system order ids to the routed callback state handler');
     }
     foreach (array(
+        'api/Application/Payment/Controller/IndexController.class.php',
+        'glht/Application/Payment/Controller/IndexController.class.php',
+        'open/Application/Payment/Controller/IndexController.class.php',
+    ) as $voucherPath) {
+        $voucherController = file_get_contents(__DIR__ . '/../' . $voucherPath);
+        $voucherStart = strpos($voucherController, 'public function voucher()');
+        $voucher = substr($voucherController, $voucherStart);
+        check(strpos($voucher, 'findPayoutBySystemOrderId($orderid)') !== false
+            && strpos($voucher, 'getRealTableName(') === false
+            && strpos($voucher, '->table(') === false,
+            'Payout voucher lookup routes by system order id: ' . $voucherPath);
+    }
+    foreach (array(
+        'api/Application/Payment/Controller/V8PayMayaDFController.class.php',
+        'glht/Application/Payment/Controller/V8PayMayaDFController.class.php',
+    ) as $v8CallbackPath) {
+        $v8CallbackController = file_get_contents(__DIR__ . '/../' . $v8CallbackPath);
+        $findOrderStart = strpos($v8CallbackController, 'private function findOrder(');
+        $findOrderEnd = strpos($v8CallbackController, 'private function resolveEndpoint(', $findOrderStart);
+        $findOrder = substr($v8CallbackController, $findOrderStart, $findOrderEnd - $findOrderStart);
+        check(strpos($findOrder, 'findPayoutBySystemOrderId($orderid)') !== false
+            && strpos($findOrder, 'getRealTableName(') === false
+            && strpos($findOrder, '->table(') === false,
+            'V8 payout callback uses the shared exact lookup: ' . $v8CallbackPath);
+        check(substr_count($v8CallbackController, ", '', \$orderid);") >= 2,
+            'V8 payout callback supplies the system order id to state changes: ' . $v8CallbackPath);
+    }
+    foreach (array(
         'api/Application/Payment/Controller/CBPayBDDFController.class.php',
         'glht/Application/Payment/Controller/CBPayBDDFController.class.php',
         'api/Application/Payment/Controller/G982PayDFController.class.php',

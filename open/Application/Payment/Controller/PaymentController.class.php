@@ -165,15 +165,20 @@ class PaymentController extends Controller
         if (is_array($orderId)) {
             $orderId = isset($orderId[1]) ? $orderId[1] : '';
         }
-        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
-        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
-        $lists = (new \OrderStorage\Service\PayoutQueryService($repository))
-            ->findForAdmin($orderId);
+        $lists = $this->findPayoutBySystemOrderId($orderId);
         $lists || showError('无该代付订单或订单当前状态不允许该操作！');
         if (isset($lists['additional'])) {
             $lists['additional'] = json_decode($lists['additional'], true);
         }
         return $lists;
+    }
+
+    protected function findPayoutBySystemOrderId($orderId)
+    {
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        return (new \OrderStorage\Service\PayoutQueryService($repository))
+            ->findForAdmin($orderId);
     }
 
     protected function recordThirdPartyOrderId($orderId, $thirdPartyOrderId)

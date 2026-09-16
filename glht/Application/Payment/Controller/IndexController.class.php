@@ -236,10 +236,7 @@ class IndexController extends PaymentController{
         if (!$orderid) {
             $this->showmessage("缺少参数");
         }
-        $Wttklistmodel = D('Wttklist');
-        $date = date('Ymd',strtotime(substr($orderid, 1, 8)));  //获取订单日期
-        $tableName = $Wttklistmodel->getRealTableName($date);
-        $info = $Wttklistmodel->table($tableName)->where(['orderid' => $orderid])->find();
+        $info = $this->findPayoutBySystemOrderId($orderid);
         if(!$info['three_orderid']){
             echo '请联系客服获取!';
             return;

@@ -239,10 +239,10 @@ class V8PayMayaDFController extends PaymentController
             return;
         }
         if ($state === 'done') {
-            $this->changeStatus($order['id'], 2, ['memo' => '代付成功'], $orderInfo['tableName']);
+            $this->changeStatus($order['id'], 2, ['memo' => '代付成功'], '', $orderid);
         } elseif (in_array($state, ['delete', 'rejected'], true)) {
             $reason = !empty($payload['deleteReason']) ? (string)$payload['deleteReason'] : $state;
-            $this->changeStatus($order['id'], 3, ['memo' => '代付失败-' . $reason], $orderInfo['tableName']);
+            $this->changeStatus($order['id'], 3, ['memo' => '代付失败-' . $reason], '', $orderid);
         }
         $this->writeNotifyLog($orderid, $notification, 'SUCCESS-' . $state);
         $this->respond('SUCCESS');
@@ -398,17 +398,11 @@ class V8PayMayaDFController extends PaymentController
 
     private function findOrder($orderid)
     {
-        $dateText = substr((string)$orderid, 1, 8);
-        if (!preg_match('/^\d{8}$/', $dateText)) {
-            return ['order' => [], 'tableName' => ''];
-        }
         try {
-            $model = D('Wttklist');
-            $tableName = $model->getRealTableName(date('Y-m-d', strtotime($dateText)));
-            $order = $model->table($tableName)->where(['orderid' => $orderid])->find();
-            return ['order' => (array)$order, 'tableName' => $tableName];
+            $order = $this->findPayoutBySystemOrderId($orderid);
+            return ['order' => (array)$order];
         } catch (\Exception $exception) {
-            return ['order' => [], 'tableName' => ''];
+            return ['order' => []];
         }
     }
 
