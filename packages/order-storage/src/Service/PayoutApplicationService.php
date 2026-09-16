@@ -38,4 +38,25 @@ final class PayoutApplicationService
             $changes
         );
     }
+
+    public function lockForStatusChange($orderId, array $allowedStatuses)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->findBySystemOrderIdForUpdate($orderId, $allowedStatuses);
+    }
+
+    public function transitionStatusFromAllowed(
+        $orderId,
+        array $expectedStatuses,
+        $targetStatus,
+        array $changes = array()
+    ) {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->updateStatusFromAllowed(
+            $orderId,
+            $expectedStatuses,
+            $targetStatus,
+            $changes
+        );
+    }
 }

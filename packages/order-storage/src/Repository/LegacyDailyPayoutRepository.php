@@ -73,6 +73,22 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
         return $this->findBySystemOrderId($orderId, $userId, $consistency);
     }
 
+    public function findBySystemOrderIdForUpdate($orderId, array $allowedStatuses)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        $statuses = $this->normalizeStatuses($allowedStatuses);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'status' => array('in', implode(',', $statuses)),
+            ))
+            ->lock(true)
+            ->field(implode(',', (new PayoutQueryCriteria(date('Y-m-d'), date('Y-m-d')))->fields()))
+            ->find();
+    }
+
     public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
         $this->applyConsistency(Consistency::STRONG);
@@ -83,6 +99,25 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
             ->where(array(
                 'orderid' => array('eq', trim((string) $orderId)),
                 'status' => array('eq', $expectedStatus),
+            ))
+            ->save($changes);
+    }
+
+    public function updateStatusFromAllowed(
+        $orderId,
+        array $expectedStatuses,
+        $targetStatus,
+        array $changes = array()
+    ) {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        $statuses = $this->normalizeStatuses($expectedStatuses);
+        $changes['status'] = $targetStatus;
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'status' => array('in', implode(',', $statuses)),
             ))
             ->save($changes);
     }
@@ -109,5 +144,21 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
             $queryOptions
         );
         return $this->resultPage((array) $rows, $limit, 'sqdatetime');
+    }
+
+    private function normalizeStatuses(array $statuses)
+    {
+        $result = array();
+        foreach ($statuses as $status) {
+            if (!is_numeric($status) || (int) $status < 0) {
+                throw new \InvalidArgumentException('Payout status must be a non-negative integer');
+            }
+            $result[] = (int) $status;
+        }
+        $result = array_values(array_unique($result));
+        if (!$result) {
+            throw new \InvalidArgumentException('At least one payout status is required');
+        }
+        return $result;
     }
 }

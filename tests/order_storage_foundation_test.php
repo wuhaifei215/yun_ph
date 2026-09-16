@@ -115,8 +115,24 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         return array('id' => 1);
     }
     public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong') { return null; }
+    public function findBySystemOrderIdForUpdate($orderId, array $allowedStatuses)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('id' => 1, 'status' => $allowedStatuses[0]);
+    }
     public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
+    public function updateStatusFromAllowed(
+        $orderId,
+        array $expectedStatuses,
+        $targetStatus,
+        array $changes = array()
+    ) {
         $this->method = __FUNCTION__;
         $this->arguments = func_get_args();
         return 1;
@@ -306,6 +322,19 @@ checkFoundation($payoutApplicationService->createMany(array(
     array('sqdatetime' => '2026-09-16 10:01:00'),
 )) === 13 && $capturingPayoutRepository->method === 'createMany',
     'Payout application service delegates legacy batch creation');
+$lockedPayout = $payoutApplicationService->lockForStatusChange('Q2026091612345', array(0, 1));
+checkFoundation($capturingPayoutRepository->method === 'findBySystemOrderIdForUpdate'
+    && $lockedPayout['status'] === 0,
+    'Payout application service delegates the locking status read');
+$payoutApplicationService->transitionStatusFromAllowed(
+    'Q2026091612345',
+    array(0, 1),
+    4,
+    array('memo' => 'failed')
+);
+checkFoundation($capturingPayoutRepository->method === 'updateStatusFromAllowed'
+    && $capturingPayoutRepository->arguments[2] === 4,
+    'Payout application service delegates an allowed-status transition');
 expectFoundationException(LogicException::class, function () use ($capturingPayoutRepository) {
     (new PayoutApplicationService($capturingPayoutRepository, 'v2'))
         ->transitionStatus('Q2026091612345', 0, 1);
@@ -391,6 +420,29 @@ checkFoundation($legacyPayoutModel->whereValue['status'] === array('eq', 1),
     'Payout status update includes expected status');
 checkFoundation($legacyPayoutModel->savedData['status'] === 2,
     'Payout status update writes target status');
+$legacyPayoutModel->findRow = array('id' => 9, 'orderid' => 'Q2026091612345', 'status' => 1);
+$lockedPayout = $legacyPayoutRepository->findBySystemOrderIdForUpdate(
+    'Q2026091612345',
+    array(0, 1)
+);
+checkFoundation($legacyPayoutModel->tableName === 'resolved_20260916'
+    && $legacyPayoutModel->locked === true,
+    'Locking payout read routes to one daily table on Primary');
+checkFoundation($legacyPayoutModel->whereValue['status'] === array('in', '0,1')
+    && $lockedPayout['status'] === 1,
+    'Locking payout read requires an allowed current status');
+$legacyPayoutRepository->updateStatusFromAllowed(
+    'Q2026091612345',
+    array(0, 1),
+    4,
+    array('memo' => 'failed')
+);
+checkFoundation($legacyPayoutModel->whereValue['status'] === array('in', '0,1')
+    && $legacyPayoutModel->savedData['status'] === 4,
+    'Payout allowed-status update uses compare-and-set conditions');
+expectFoundationException(InvalidArgumentException::class, function () use ($legacyPayoutRepository) {
+    $legacyPayoutRepository->findBySystemOrderIdForUpdate('Q2026091612345', array());
+}, 'Locking payout read rejects an empty status set');
 $batchRows = array(
     array('sqdatetime' => '2026-09-16 10:00:00', 'orderid' => 'Q202609160001'),
     array('sqdatetime' => '2026-09-16 11:00:00', 'orderid' => 'Q202609160002'),
