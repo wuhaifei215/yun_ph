@@ -561,6 +561,16 @@ namespace {
         'api/Application/Pay/Controller/GcashScanCBPayController.class.php',
         'api/Application/Pay/Controller/GcashScanFiliPayController.class.php',
         'api/Application/Pay/Controller/GcashScanPayController.class.php',
+        'api/Application/Pay/Controller/GcashScanWMPayController.class.php',
+        'api/Application/Pay/Controller/GcashTelepay2Controller.class.php',
+        'api/Application/Pay/Controller/GcashTelepayController.class.php',
+        'api/Application/Pay/Controller/GcashTigerPay2Controller.class.php',
+        'api/Application/Pay/Controller/GcashTigerPayController.class.php',
+        'api/Application/Pay/Controller/GcashWMPayController.class.php',
+        'api/Application/Pay/Controller/H88PayGcash222Controller.class.php',
+        'api/Application/Pay/Controller/H88PayGcashController.class.php',
+        'api/Application/Pay/Controller/H88PayMaya222Controller.class.php',
+        'api/Application/Pay/Controller/InPayPakEPController.class.php',
     ) as $payinCallbackPath) {
         $payinCallbackController = file_get_contents(__DIR__ . '/../' . $payinCallbackPath);
         $payinNotifyStart = strpos($payinCallbackController, 'public function notifyurl()');
