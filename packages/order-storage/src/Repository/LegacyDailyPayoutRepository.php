@@ -21,6 +21,37 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
         return $this->model->table($this->model->getRealTableName(date('Y-m-d', $timestamp)))->add($payoutData);
     }
 
+    public function createMany(array $payoutRows)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        if (!$payoutRows) {
+            throw new \InvalidArgumentException('At least one payout row is required');
+        }
+        $rowsByDate = array();
+        foreach ($payoutRows as $payoutData) {
+            if (!is_array($payoutData) || empty($payoutData['sqdatetime'])) {
+                throw new \InvalidArgumentException('sqdatetime is required');
+            }
+            $timestamp = strtotime($payoutData['sqdatetime']);
+            if ($timestamp === false) {
+                throw new \InvalidArgumentException('Invalid sqdatetime');
+            }
+            $rowsByDate[date('Y-m-d', $timestamp)][] = $payoutData;
+        }
+
+        $result = true;
+        foreach ($rowsByDate as $date => $rows) {
+            $writeResult = $this->model
+                ->table($this->model->getRealTableName($date))
+                ->addAll($rows);
+            if ($writeResult === false) {
+                return false;
+            }
+            $result = $writeResult;
+        }
+        return $result;
+    }
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = Consistency::STRONG)
     {
         $this->applyConsistency($consistency);

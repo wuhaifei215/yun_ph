@@ -22,6 +22,12 @@ final class PayoutApplicationService
         return $this->repository->create($payoutData);
     }
 
+    public function createMany(array $payoutRows)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->createMany($payoutRows);
+    }
+
     public function transitionStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
         WriteMode::requireLegacy($this->writeMode);

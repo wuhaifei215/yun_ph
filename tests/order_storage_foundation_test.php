@@ -102,6 +102,12 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         $this->arguments = func_get_args();
         return 12;
     }
+    public function createMany(array $payoutRows)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 13;
+    }
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong')
     {
         $this->method = __FUNCTION__;
@@ -162,6 +168,7 @@ class FakeLegacyModel
     public function find() { return $this->findRow; }
     public function save($data) { $this->savedData = $data; return 1; }
     public function add($data) { $this->savedData = $data; return 11; }
+    public function addAll($data) { $this->savedData = $data; return 12; }
 }
 
 $criteria = new OrderQueryCriteria(
@@ -294,6 +301,11 @@ $payoutApplicationService = new PayoutApplicationService($capturingPayoutReposit
 checkFoundation($payoutApplicationService->create(array('sqdatetime' => '2026-09-16 10:00:00')) === 12
     && $capturingPayoutRepository->method === 'create',
     'Payout application service delegates legacy creation');
+checkFoundation($payoutApplicationService->createMany(array(
+    array('sqdatetime' => '2026-09-16 10:00:00'),
+    array('sqdatetime' => '2026-09-16 10:01:00'),
+)) === 13 && $capturingPayoutRepository->method === 'createMany',
+    'Payout application service delegates legacy batch creation');
 expectFoundationException(LogicException::class, function () use ($capturingPayoutRepository) {
     (new PayoutApplicationService($capturingPayoutRepository, 'v2'))
         ->transitionStatus('Q2026091612345', 0, 1);
@@ -379,5 +391,18 @@ checkFoundation($legacyPayoutModel->whereValue['status'] === array('eq', 1),
     'Payout status update includes expected status');
 checkFoundation($legacyPayoutModel->savedData['status'] === 2,
     'Payout status update writes target status');
+$batchRows = array(
+    array('sqdatetime' => '2026-09-16 10:00:00', 'orderid' => 'Q202609160001'),
+    array('sqdatetime' => '2026-09-16 11:00:00', 'orderid' => 'Q202609160002'),
+);
+checkFoundation($legacyPayoutRepository->createMany($batchRows) === 12
+    && $legacyPayoutModel->masterValue === true,
+    'Legacy payout batch creation writes to Primary');
+checkFoundation($legacyPayoutModel->tableName === 'resolved_20260916'
+    && $legacyPayoutModel->savedData === $batchRows,
+    'Legacy payout batch creation groups rows by application date');
+expectFoundationException(InvalidArgumentException::class, function () use ($legacyPayoutRepository) {
+    $legacyPayoutRepository->createMany(array());
+}, 'Legacy payout batch creation rejects an empty batch');
 
 echo 'order storage foundation tests passed: ' . $checks . " checks\n";

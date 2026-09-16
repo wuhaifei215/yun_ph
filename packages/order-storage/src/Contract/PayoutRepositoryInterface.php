@@ -8,6 +8,8 @@ interface PayoutRepositoryInterface
 {
     public function create(array $payoutData);
 
+    public function createMany(array $payoutRows);
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong');
 
     public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong');

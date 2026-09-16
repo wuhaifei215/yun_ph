@@ -12,6 +12,7 @@ use Think\Upload;
 use Org\Net\UserLogService;
 use OrderStorage\Pagination\CursorCodec;
 use OrderStorage\Repository\LegacyDailyPayoutRepository;
+use OrderStorage\Service\PayoutApplicationService;
 use OrderStorage\Service\PayoutQueryService;
 use OrderStorage\ValueObject\PayoutQueryCriteria;
 
@@ -808,8 +809,7 @@ class WithdrawalController extends UserController
                 if ($res) {
                     $result1 = M('Moneychange')->addAll($mcData);
                     //获取数据表名称
-                    $table = $Wttklist->getRealTableName($time);
-                    $result2 = $Wttklist->table($table)->add($wttkData);
+                    $result2 = $this->payoutApplicationService($Wttklist)->create($wttkData);
 
 //                    $result2 = $Wttklist->addAll($wttkData);
                     if($tkConfig['tk_charge_type'] && $sxfmoney>0) {
@@ -1287,8 +1287,7 @@ class WithdrawalController extends UserController
                 }
                 if ($res1 && $res2 && $res3) {
                     //获取数据表名称
-                    $table = $Wttklist->getRealTableName($time);
-                    $result = $Wttklist->table($table)->add($wttkData);
+                    $result = $this->payoutApplicationService($Wttklist)->create($wttkData);
 //                    $result = $Wttklist->addAll($wttkData);
                     if ($result) {
                         UserLogService::write(2, '代付申请提交成功', '表单提交方式');
@@ -1908,8 +1907,7 @@ class WithdrawalController extends UserController
 
                 if ($res1 && $res2) {
                     $Wttklistmodel = D('Wttklist');
-                    $table = $Wttklistmodel->getRealTableName($time);
-                    $result = $Wttklistmodel->table($table)->addAll($wttkData);
+                    $result = $this->payoutApplicationService($Wttklistmodel)->createMany($wttkData);
                     if ($result) {
                         UserLogService::write(2, 'U代付申请提交成功', '表单提交方式');
                         M()->commit();
@@ -2120,8 +2118,7 @@ class WithdrawalController extends UserController
 
                 if ($res1 && $res2) {
                     $Wttklistmodel = D('Wttklist');
-                    $table = $Wttklistmodel->getRealTableName($time);
-                    $result = $Wttklistmodel->table($table)->addAll($wttkData);
+                    $result = $this->payoutApplicationService($Wttklistmodel)->createMany($wttkData);
                     if ($result) {
                         UserLogService::write(2, 'U代付申请(国2)提交成功', '表单提交方式');
                         M()->commit();
@@ -2546,8 +2543,7 @@ class WithdrawalController extends UserController
                 if (!isset($errorTxt)) {
                     $res1 = $Member->where(['id' => $userid])->save(['balance' => $balance]);
 
-                    $table = $Wttklist->getRealTableName($time);
-                    $res2 = $Wttklist->table($table)->add($wttkData);
+                    $res2 = $this->payoutApplicationService($Wttklist)->create($wttkData);
 //                    $res2 = $Wttklist->add($wttkData);
                     $res3 = M("df_api_order")->where(['check_status' => 0, 'userid' => $userid, 'id' => $id])->save(['df_id' => $res2, 'check_status' => 1, 'check_time' => time()]);
                     $res4 = M('Moneychange')->add($mcData);
@@ -2934,8 +2930,7 @@ class WithdrawalController extends UserController
                         ];
                     }
                     $res1 = $Member->where(['id' => $userid])->save(['balance' => $balance]);
-                    $table = $Wttklist->getRealTableName($time);
-                    $res2 = $Wttklist->table($table)->add($wttkData);
+                    $res2 = $this->payoutApplicationService($Wttklist)->create($wttkData);
 //                    $res2 = $Wttklist->add($wttkData);
                     $res3 = M("df_api_order")->where(['check_status' => 0, 'userid' => $userid, 'id' => $v])->save(['df_id' => $res2, 'check_status' => 1, 'check_time' => time()]);
                     $res4 = M('Moneychange')->add($mcData);
@@ -3335,5 +3330,12 @@ class WithdrawalController extends UserController
             $this->assign('auth_type', $verifyGoogle ? 1 : 0);
             $this->display();
         }
+    }
+
+    private function payoutApplicationService($model)
+    {
+        require_once dirname(dirname(dirname(dirname(__DIR__))))
+            . '/packages/order-storage/bootstrap.php';
+        return new PayoutApplicationService(new LegacyDailyPayoutRepository($model));
     }
 }

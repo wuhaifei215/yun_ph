@@ -567,6 +567,12 @@ namespace {
         'User withdrawal controller retains user isolation assignment');
     check(strpos($userWithdrawalController, 'findByOrderId($orderid') !== false,
         'User withdrawal list uses single-table lookup');
+    check(substr_count($userWithdrawalController, '->create($wttkData)') >= 4
+        && substr_count($userWithdrawalController, '->createMany($wttkData)') >= 2,
+        'Merchant single and batch payout creation use the shared application service');
+    check(strpos($userWithdrawalController, '$result2 = $Wttklist->table($table)->add($wttkData)') === false
+        && strpos($userWithdrawalController, '$result = $Wttklistmodel->table($table)->addAll($wttkData)') === false,
+        'Merchant payout creation no longer selects physical payout tables');
     $userPaymentStart = strpos($userWithdrawalController, 'public function payment()');
     $userPaymentEnd = strpos($userWithdrawalController, '//统计汇总信息', $userPaymentStart);
     $userPaymentQuery = substr(

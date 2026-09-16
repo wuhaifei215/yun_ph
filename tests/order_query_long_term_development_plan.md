@@ -102,6 +102,7 @@
 - [x] 将 `api` 集中代收创建入口接入 Order Application Service。
 - [x] 将 `api` 两个集中代付创建入口接入 Payout Application Service。
 - [x] 将 `open` 与 `glht` 四个同类代付创建入口接入 Payout Application Service。
+- [x] 将两套商户端单笔与批量代付申请接入 Payout Application Service。
 - [ ] 完成全部在线入口迁移。
 - [ ] 完成写入口盘点与收口。
 - [ ] 进入 v2 DDL 设计与数据库验证。
