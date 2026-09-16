@@ -411,6 +411,9 @@ namespace {
     $userPaymentController = file_get_contents(
         __DIR__ . '/../user/Application/Payment/Controller/PaymentController.class.php'
     );
+    $userPaymentIndexController = file_get_contents(
+        __DIR__ . '/../user/Application/Payment/Controller/IndexController.class.php'
+    );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
     $adminIndexStart = strpos($adminController, 'public function index()');
@@ -612,6 +615,22 @@ namespace {
     check(strpos($userDfpayController, "'orderid' => \$orderId") !== false
         && substr_count($userDfpayController, ', $table, $orderid);') >= 2,
         'Standalone payout handler carries its new system order id into refund processing');
+    $userHandleStart = strpos($userPaymentController, 'protected function handle(');
+    $userHandleEnd = strpos($userPaymentController, 'protected function redis_connect()', $userHandleStart);
+    $userHandle = substr($userPaymentController, $userHandleStart, $userHandleEnd - $userHandleStart);
+    check(strpos($userHandle, 'findForAdmin($orderId)') !== false
+        && strpos($userHandle, 'transitionStatusFromAllowed(') !== false
+        && strpos($userHandle, 'getTables()') === false,
+        'Inherited user payout handler uses routed exact reads and conditional writes');
+    check(substr_count($userPaymentIndexController, ", \$tableName, \$v['orderid']);") >= 3,
+        'User payout task carries the system order id into its inherited handler');
+    $userDfpayHandleStart = strpos($userDfpayController, 'protected function handle(');
+    $userDfpayHandle = substr($userDfpayController, $userDfpayHandleStart);
+    check(strpos($userDfpayHandle, 'findForAdmin($orderId)') !== false
+        && strpos($userDfpayHandle, 'transitionStatusFromAllowed(') !== false,
+        'Standalone payout status handling uses routed exact reads and conditional writes');
+    check(strpos($userDfpayHandle, 'Automatic_Notify($id, $table)') !== false,
+        'Standalone payout notification keeps the legacy callback locator');
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

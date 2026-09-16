@@ -189,25 +189,20 @@ class PaymentController extends Controller
         $balance < $money && showError('支付金额错误');
     }
 
-    protected function handle($id, $status = 1, $return, $tableName = ''){
+    protected function handle($id, $status = 1, $return, $tableName = '', $orderId = ''){
         $redis = $this->redis_connect();
         if($redis->get('handle' . $id)){
             return;
         }
         $redis->set('handle' . $id,'1',120);
         //处理成功返回的数据
-        $Wttklistmodel = D('Wttklist');
-        if($tableName==''){
-            $tables = $Wttklistmodel->getTables();
-            foreach ($tables as $v){
-                $Wttklist = $Wttklistmodel->table($v)->where(['id' => $id])->find();
-                if(!empty($Wttklist)){
-                    $tableName = $v;
-                    break;
-                }
-            }
-        }else{
-            $Wttklist = $Wttklistmodel->table($tableName)->where(['id' => $id])->find();
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        $payoutQueryService = new \OrderStorage\Service\PayoutQueryService($repository);
+        $payoutApplicationService = new \OrderStorage\Service\PayoutApplicationService($repository);
+        $Wttklist = $payoutQueryService->findForAdmin($orderId);
+        if (!$Wttklist) {
+            return;
         }
         if($Wttklist["status"] > 1){return;}
         $memo =$Wttklist['memo'];
@@ -237,21 +232,26 @@ class PaymentController extends Controller
                     'message'=> $message,
                 ], $return, $tableName);
                 //异步通知下游
-                Automatic_Notify($id);
                 return;
             default:
                 //订单状态不改变
-                $sta = $Wttklistmodel->table($tableName)->where(['id' => $id])->getField('status');
+                $sta = $Wttklist['status'];
                 $data['status'] = $sta;
                 $data['memo']  = '状态不改变！-'. $return['memo']. date('Y-m-d H:i:s').'<br>'.$memo;
         }
         if(in_array($status, [0,1,2])){
             $data = array_merge($data, $return);
-            $where = ['id'=>$id, 'status'=>['in', '0,1']];
-            $res = $Wttklistmodel->table($tableName)->where($where)->save($data);
+            $targetStatus = $data['status'];
+            unset($data['status']);
+            $res = $payoutApplicationService->transitionStatusFromAllowed(
+                $orderId,
+                array(0, 1),
+                $targetStatus,
+                $data
+            );
         }
         //异步通知下游
-        Automatic_Notify($id);
+        Automatic_Notify($id, $tableName);
 
     }
     
