@@ -10,6 +10,7 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
 {
     public function create(array $payoutData)
     {
+        $this->applyConsistency(Consistency::STRONG);
         if (empty($payoutData['sqdatetime'])) {
             throw new \InvalidArgumentException('sqdatetime is required');
         }
@@ -43,6 +44,7 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
 
     public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
+        $this->applyConsistency(Consistency::STRONG);
         $date = $this->requireSystemOrderDate($orderId);
         $changes['status'] = $targetStatus;
         return $this->model

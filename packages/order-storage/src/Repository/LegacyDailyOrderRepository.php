@@ -10,6 +10,7 @@ final class LegacyDailyOrderRepository extends AbstractLegacyDailyRepository imp
 {
     public function create(array $orderData)
     {
+        $this->applyConsistency(Consistency::STRONG);
         if (empty($orderData['pay_applydate'])) {
             throw new \InvalidArgumentException('pay_applydate is required');
         }
@@ -40,6 +41,7 @@ final class LegacyDailyOrderRepository extends AbstractLegacyDailyRepository imp
 
     public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
+        $this->applyConsistency(Consistency::STRONG);
         $date = $this->requireSystemOrderDate($orderId);
         $changes['pay_status'] = $targetStatus;
         return $this->model

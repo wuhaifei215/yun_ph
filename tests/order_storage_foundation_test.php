@@ -10,7 +10,9 @@ use OrderStorage\Exception\UnsupportedQueryException;
 use OrderStorage\Pagination\CursorCodec;
 use OrderStorage\Repository\LegacyDailyOrderRepository;
 use OrderStorage\Repository\LegacyDailyPayoutRepository;
+use OrderStorage\Service\OrderApplicationService;
 use OrderStorage\Service\OrderQueryService;
+use OrderStorage\Service\PayoutApplicationService;
 use OrderStorage\Service\PayoutQueryService;
 use OrderStorage\ValueObject\OrderQueryCriteria;
 use OrderStorage\ValueObject\PayoutQueryCriteria;
@@ -46,7 +48,12 @@ final class CapturingOrderRepository implements OrderRepositoryInterface
     public $method;
     public $arguments;
 
-    public function create(array $orderData) { return null; }
+    public function create(array $orderData)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 11;
+    }
     public function findBySystemOrderId($orderId, $merchantId = null, $consistency = 'strong')
     {
         $this->method = __FUNCTION__;
@@ -54,7 +61,12 @@ final class CapturingOrderRepository implements OrderRepositoryInterface
         return array('id' => 1);
     }
     public function findByMerchantOrderId($merchantId, $outTradeId, $consistency = 'strong') { return null; }
-    public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array()) { return 0; }
+    public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function search(OrderQueryCriteria $criteria, $cursor = null, $limit = 20, $consistency = 'eventual')
     {
         $this->method = __FUNCTION__;
@@ -68,7 +80,12 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
     public $method;
     public $arguments;
 
-    public function create(array $payoutData) { return null; }
+    public function create(array $payoutData)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 12;
+    }
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong')
     {
         $this->method = __FUNCTION__;
@@ -76,7 +93,12 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         return array('id' => 1);
     }
     public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong') { return null; }
-    public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array()) { return 0; }
+    public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function search(PayoutQueryCriteria $criteria, $cursor = null, $limit = 20, $consistency = 'eventual')
     {
         $this->method = __FUNCTION__;
@@ -185,6 +207,18 @@ checkFoundation($capturingOrderRepository->arguments[1] === 10023,
     'Exact order lookup includes authenticated merchant');
 checkFoundation($capturingOrderRepository->arguments[2] === Consistency::STRONG,
     'Exact business order lookup defaults to Primary');
+$orderApplicationService = new OrderApplicationService($capturingOrderRepository, 'legacy');
+checkFoundation($orderApplicationService->create(array('pay_applydate' => 123)) === 11
+    && $capturingOrderRepository->method === 'create',
+    'Order application service delegates legacy creation');
+$orderApplicationService->transitionStatus('2026091612345', 0, 1, array('pay_successdate' => 123));
+checkFoundation($capturingOrderRepository->method === 'updateStatus'
+    && $capturingOrderRepository->arguments[1] === 0
+    && $capturingOrderRepository->arguments[2] === 1,
+    'Order application service preserves compare-and-set status transition');
+expectFoundationException(LogicException::class, function () use ($capturingOrderRepository) {
+    (new OrderApplicationService($capturingOrderRepository, 'dual'))->create(array());
+}, 'Dual order writes stay disabled before migration gates pass');
 
 $payoutCriteria = new PayoutQueryCriteria('2026-09-16', '2026-09-16', 88);
 $adminPayoutFields = explode(',',
@@ -226,6 +260,14 @@ checkFoundation($capturingPayoutRepository->arguments[3] === Consistency::EVENTU
 $payoutService->findForUser('Q2026091612345', 7);
 checkFoundation($capturingPayoutRepository->arguments[2] === Consistency::STRONG,
     'Exact payout lookup defaults to Primary');
+$payoutApplicationService = new PayoutApplicationService($capturingPayoutRepository, 'legacy');
+checkFoundation($payoutApplicationService->create(array('sqdatetime' => '2026-09-16 10:00:00')) === 12
+    && $capturingPayoutRepository->method === 'create',
+    'Payout application service delegates legacy creation');
+expectFoundationException(LogicException::class, function () use ($capturingPayoutRepository) {
+    (new PayoutApplicationService($capturingPayoutRepository, 'v2'))
+        ->transitionStatus('Q2026091612345', 0, 1);
+}, 'V2 payout writes stay disabled before migration gates pass');
 
 $legacyOrderModel = new FakeLegacyModel();
 $legacyOrderRepository = new LegacyDailyOrderRepository($legacyOrderModel);
@@ -262,6 +304,7 @@ expectFoundationException(UnsupportedQueryException::class, function () use ($le
 }, 'Merchant order lookup never scans all partitions without locator');
 
 $legacyOrderRepository->updateStatus('2026091612345', 0, 1, array('pay_successdate' => 123));
+checkFoundation($legacyOrderModel->masterValue === true, 'Legacy order status writes select Primary');
 checkFoundation($legacyOrderModel->tableName === 'resolved_20260916', 'Order status update routes by order date');
 checkFoundation($legacyOrderModel->whereValue['pay_status'] === array('eq', 0),
     'Order status update includes expected status');
@@ -286,6 +329,7 @@ $legacyPayoutRepository->search($payoutCriteria, $payoutCursor, 1, Consistency::
 checkFoundation($legacyPayoutModel->rangeArguments[5]['cursor'] === $payoutCursor,
     'Legacy payout repository forwards a validated datetime cursor');
 $legacyPayoutRepository->updateStatus('Q2026091612345', 1, 2, array('cldatetime' => '2026-09-16 10:01:00'));
+checkFoundation($legacyPayoutModel->masterValue === true, 'Legacy payout status writes select Primary');
 checkFoundation($legacyPayoutModel->whereValue['status'] === array('eq', 1),
     'Payout status update includes expected status');
 checkFoundation($legacyPayoutModel->savedData['status'] === 2,
