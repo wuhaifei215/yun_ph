@@ -384,6 +384,9 @@ namespace {
     $apiPayout2Controller = file_get_contents(
         __DIR__ . '/../api/Application/Payment/Controller/CreateDF2Controller.class.php'
     );
+    $userDfpayController = file_get_contents(
+        __DIR__ . '/../user/Application/Payment/Controller/DfpayController.class.php'
+    );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
     $adminIndexStart = strpos($adminController, 'public function index()');
@@ -506,6 +509,21 @@ namespace {
             && strpos($payoutCreate, 'M()->commit();') !== false,
             'Central payout creation keeps balance, ledger, and payout in one transaction');
     }
+    $userDfpayAddStart = strpos($userDfpayController, 'public function add()');
+    $userDfpayAddEnd = strpos($userDfpayController, 'public function query()', $userDfpayAddStart);
+    $userDfpayAdd = substr(
+        $userDfpayController,
+        $userDfpayAddStart,
+        $userDfpayAddEnd - $userDfpayAddStart
+    );
+    check(strpos($userDfpayAdd, 'PayoutApplicationService') !== false
+        && strpos($userDfpayAdd, '->create($wttkData)') !== false,
+        'Standalone payout API creates orders through the shared application service');
+    check(strpos($userDfpayAdd, '$res2 = $Wttklist->table($table)->add($wttkData)') === false,
+        'Standalone payout API no longer creates orders through a physical table');
+    check(strpos($userDfpayAdd, 'M()->startTrans();') !== false
+        && strpos($userDfpayAdd, 'M()->commit();') !== false,
+        'Standalone payout API keeps its balance and order creation transaction');
     check(strpos($userController, "\$where['pay_memberid'] = 10000 + \$this->fans['uid'];") !== false,
         'User controller retains merchant isolation assignment');
     check(strpos($userController, 'findByOrderId($orderid') !== false,

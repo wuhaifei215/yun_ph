@@ -5,6 +5,8 @@
 namespace Payment\Controller;
 
 use Think\Controller;
+use OrderStorage\Repository\LegacyDailyPayoutRepository;
+use OrderStorage\Service\PayoutApplicationService;
 
 class DfpayController extends Controller
 {
@@ -301,8 +303,11 @@ class DfpayController extends Controller
             
 
             $table = $Wttklist->getRealTableName($wttkData['sqdatetime']);
-            // var_dump($table);die;
-            $res2 = $Wttklist->table($table)->add($wttkData);
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            $res2 = (new PayoutApplicationService(
+                new LegacyDailyPayoutRepository($Wttklist)
+            ))->create($wttkData);
             $res3 = M('Moneychange')->add($mcData);
 
             if ($tkConfig['tk_charge_type'] && $sxfmoney > 0) {

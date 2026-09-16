@@ -14,6 +14,7 @@
 - `api` 两个集中代付创建入口已通过 Payout Application Service 写入，并保留原余额事务。
 - `open` 与 `glht` 的四个同类代付创建入口已同步接入 Payout Application Service。
 - 两套商户端单笔与批量代付申请已接入 Payout Application Service；批量写入由 Repository 按申请日期分组。
+- 独立 `user` 的 `Payment/Dfpay` 创建动作已接入 Payout Application Service；后续上游状态处理仍列入状态链路迁移。
 - Legacy 搜索使用 `(业务时间, id)` 游标和 `limit + 1`，不执行列表总数统计或深分页 OFFSET。
 - `glht` 后台代收订单列表是首个接入入口，Legacy 阶段继续保留 7 天和 30 秒保护。
 - `glht` 后台冻结订单列表已接入同一 Order Query Service，并保留冻结状态筛选。
