@@ -130,6 +130,15 @@ $criteria = new OrderQueryCriteria(
 checkFoundation($criteria->rangeDays() === 31, '31 natural days are accepted');
 checkFoundation($criteria->tenantId() === 99999, 'Criteria stores its original tenant before service injection');
 checkFoundation($criteria->fields() === array('id', 'pay_orderid', 'pay_applydate'), 'Criteria keeps an explicit field list');
+$merchantListCriteria = new OrderQueryCriteria(
+    '2026-09-16',
+    '2026-09-16',
+    null,
+    array('isdel' => 0),
+    array('id', 'pay_tjurl', 'isdel')
+);
+checkFoundation($merchantListCriteria->fields() === array('id', 'pay_tjurl', 'isdel'),
+    'Merchant order list fields are explicitly allowed');
 
 $encodedCursor = CursorCodec::encode(array('time' => 200, 'id' => 4));
 checkFoundation(

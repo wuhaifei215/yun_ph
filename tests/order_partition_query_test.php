@@ -387,6 +387,28 @@ namespace {
         'User controller retains merchant isolation assignment');
     check(strpos($userController, 'findByOrderId($orderid') !== false,
         'User list uses single-table lookup');
+    $userListStart = strpos($userController, '$size = 15;');
+    $userListEnd = strpos($userController, '//统计今日交易数据', $userListStart);
+    $userListQuery = substr($userController, $userListStart, $userListEnd - $userListStart);
+    check(strpos($userListQuery, 'searchForMerchant(') !== false,
+        'Merchant order list injects the authenticated merchant through the query service');
+    check(strpos($userListQuery, 'searchForAdmin(') !== false,
+        'Channel-agent order list retains its authenticated channel scope');
+    check(strpos($userListQuery, 'CursorCodec::INTEGER_TIME') !== false,
+        'Merchant order list accepts a validated integer cursor');
+    check(strpos($userListQuery, '->getCount(') === false
+        && strpos($userListQuery, '$page->firstRow') === false,
+        'Merchant order list executes neither a total count nor OFFSET pagination');
+    check(strpos($userListQuery, "findByOrderId(\$orderid, '*'") === false,
+        'Merchant order list no longer selects every column');
+    $merchantOrderView = file_get_contents(
+        __DIR__ . '/../glht/Application/User/View/Order/index.html'
+    );
+    check(strpos($merchantOrderView, '<{$page}>') === false
+        && strpos($merchantOrderView, 'next_page_url') !== false,
+        'Merchant order view uses cursor navigation');
+    check(strpos($merchantOrderView, '1000条') === false,
+        'Merchant order view enforces the 100-row maximum');
     check(strpos($adminWithdrawalController, 'findByOrderId($orderid') !== false,
         'Admin withdrawal list uses single-table lookup');
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
@@ -468,6 +490,11 @@ namespace {
     )) === $normalizeLineEndings(file_get_contents(
         __DIR__ . '/../user/Application/User/Controller/OrderController.class.php'
     )), 'Standalone user order controller matches glht user controller');
+    check($normalizeLineEndings(file_get_contents(
+        __DIR__ . '/../glht/Application/User/View/Order/index.html'
+    )) === $normalizeLineEndings(file_get_contents(
+        __DIR__ . '/../user/Application/User/View/Order/index.html'
+    )), 'Standalone user order view matches glht user view');
     check($normalizeLineEndings(file_get_contents(
         __DIR__ . '/../glht/Application/User/Controller/WithdrawalController.class.php'
     )) === $normalizeLineEndings(file_get_contents(

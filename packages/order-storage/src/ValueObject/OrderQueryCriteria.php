@@ -30,7 +30,7 @@ final class OrderQueryCriteria extends AbstractQueryCriteria
             'id', 'pay_orderid', 'pay_memberid', 'out_trade_id', 'pay_applydate',
             'pay_successdate', 'pay_status', 'pay_amount', 'pay_poundage',
             'pay_actualamount', 'cost', 'channel_id', 'account_id', 'pay_bankname',
-            'pay_zh_tongdao', 'pay_channel_account', 'pay_productname', 'ddlx',
+            'pay_zh_tongdao', 'pay_channel_account', 'pay_productname', 'pay_tjurl', 'ddlx',
             'three_orderid', 'pay_ytongdao', 'lock_status', 'isdel'
         );
     }
