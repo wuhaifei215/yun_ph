@@ -369,6 +369,9 @@ namespace {
     $adminWithdrawalController = file_get_contents(
         __DIR__ . '/../glht/Application/Admin/Controller/WithdrawalController.class.php'
     );
+    $glhtCommonFunctions = file_get_contents(
+        __DIR__ . '/../glht/Application/Common/Common/function.php'
+    );
     $userWithdrawalController = file_get_contents(
         __DIR__ . '/../glht/Application/User/Controller/WithdrawalController.class.php'
     );
@@ -552,6 +555,12 @@ namespace {
         'Merchant order view enforces the 100-row maximum');
     check(strpos($adminWithdrawalController, 'findByOrderId($orderid') !== false,
         'Admin withdrawal list uses single-table lookup');
+    check(strpos($glhtCommonFunctions, 'lockForStatusChange($systemOrderId, array(0, 1))') !== false
+        && strpos($glhtCommonFunctions, 'transitionStatusFromAllowed(') !== false,
+        'Admin payout refund locks and updates the routed order through the application service');
+    check(substr_count($adminWithdrawalController, "'orderid' => \$withdraw['orderid']") >= 2
+        && strpos($adminWithdrawalController, "'orderid' => \$orderid") !== false,
+        'Admin single and batch refund calls pass the routable system order id');
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

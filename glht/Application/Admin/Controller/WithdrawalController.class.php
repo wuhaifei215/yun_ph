@@ -1135,7 +1135,12 @@ class WithdrawalController extends BaseController
                     }
                     //手动设置失败
                     $memo = I('post.memo') . ' - ' . date('Y-m-d H:i:s') . ';' . $withdraw['memo'];
-                    $Rejsct = Reject(['id' => $id, 'status' => '4','message'=> $memo]);
+                    $Rejsct = Reject([
+                        'id' => $id,
+                        'orderid' => $withdraw['orderid'],
+                        'status' => '4',
+                        'message'=> $memo,
+                    ]);
                     if($Rejsct){
                         M()->commit();
                         Automatic_Notify($withdraw['orderid']);
@@ -1149,7 +1154,12 @@ class WithdrawalController extends BaseController
                 case '6':
                     //手动设置驳回
                     $memo = I('post.memo') . ' - ' . date('Y-m-d H:i:s') . ';' . $withdraw['memo'];
-                    $Rejsct = Reject(['id' => $id, 'status' => '6','message'=> $memo]);
+                    $Rejsct = Reject([
+                        'id' => $id,
+                        'orderid' => $withdraw['orderid'],
+                        'status' => '6',
+                        'message'=> $memo,
+                    ]);
                     if($Rejsct){
                         M()->commit();
                         Automatic_Notify($withdraw['orderid']);
@@ -1698,7 +1708,12 @@ class WithdrawalController extends BaseController
                         
                         $memo = '驳回代付-' . date('Y-m-d H:i:s') . ';' . $withdraw['memo'];
                         
-                        $Rejsct = Reject(['id' => $iv, 'status' => '6','message'=> '驳回代付']);
+                        $Rejsct = Reject([
+                            'id' => $iv,
+                            'orderid' => $orderid,
+                            'status' => '6',
+                            'message'=> '驳回代付',
+                        ]);
                         if($Rejsct){
                             M()->commit();
                             UserLogService::HTwrite(3, '批量驳回代付', $iv . '-驳回代付,成功。');
