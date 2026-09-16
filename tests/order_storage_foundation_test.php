@@ -134,7 +134,7 @@ $merchantListCriteria = new OrderQueryCriteria(
     '2026-09-16',
     '2026-09-16',
     null,
-    array('isdel' => 0),
+    array('isdel' => 0, 'pay_tongdao' => array('eq', 'channel-code')),
     array('id', 'pay_tjurl', 'isdel')
 );
 checkFoundation($merchantListCriteria->fields() === array('id', 'pay_tjurl', 'isdel'),

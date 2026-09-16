@@ -14,7 +14,7 @@
       <div class="ibox-content">
         <form class="layui-form" action="" method="get" autocomplete="off" id="orderform">
           <input type="hidden" name="m" value="<{$model}>">
-          <input type="hidden" name="c" value="Order">
+          <input type="hidden" name="c" value="Statistics">
           <input type="hidden" name="a" value="index" id="action">
           <div class="layui-form-item">
             <div class="layui-inline">
@@ -120,7 +120,17 @@
             </tbody>
           </table>
           <!--交易列表-->
-          <div class="pagex"> <{$page}></div>
+          <div class="pagex">
+            <div class="layui-box layui-laypage layui-laypage-default">
+              <if condition="$cursor_token neq ''">
+                <a class="prev layui-laypage-prev" href="javascript:history.back();">上一页</a>
+                <a class="first laypage_first" href="<{$first_page_url|htmlspecialchars}>">首页</a>
+              </if>
+              <if condition="$has_more">
+                <a class="next layui-laypage-next" href="<{$next_page_url|htmlspecialchars}>">下一页</a>
+              </if>
+            </div>
+          </div>
         </div>
       </div>
       

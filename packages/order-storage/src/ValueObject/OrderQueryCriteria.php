@@ -9,7 +9,7 @@ final class OrderQueryCriteria extends AbstractQueryCriteria
         return array(
             'pay_orderid', 'out_trade_id', 'pay_status', 'channel_id', 'account_id',
             'lock_status', 'ddlx', 'pay_bankcode', 'pay_productname', 'pay_amount',
-            'pay_applydate', 'pay_successdate', 'isdel'
+            'pay_applydate', 'pay_successdate', 'pay_tongdao', 'isdel'
         );
     }
 

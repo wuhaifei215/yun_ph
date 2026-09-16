@@ -372,6 +372,9 @@ namespace {
     $userWithdrawalController = file_get_contents(
         __DIR__ . '/../glht/Application/User/Controller/WithdrawalController.class.php'
     );
+    $statisticsController = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/Controller/StatisticsController.class.php'
+    );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
     $adminIndexStart = strpos($adminController, 'public function index()');
@@ -405,6 +408,28 @@ namespace {
         'Admin frozen order view uses cursor navigation');
     check(strpos($adminFrozenView, 'name="a" value="frozenOrder"') !== false,
         'Admin frozen order filters submit back to the frozen list');
+    $statisticsListStart = strpos($statisticsController, '$queryWhere = array();');
+    $statisticsListEnd = strpos($statisticsController, '$amount = $rate = $realmoney = 0;', $statisticsListStart);
+    $statisticsList = substr(
+        $statisticsController,
+        $statisticsListStart,
+        $statisticsListEnd - $statisticsListStart
+    );
+    check(strpos($statisticsList, 'OrderQueryService') !== false,
+        'Statistics detail list uses the shared query service');
+    check(strpos($statisticsList, 'new Page(') === false
+        && strpos($statisticsList, '$page->firstRow') === false,
+        'Statistics detail list executes no count-based OFFSET pagination');
+    check(strpos($statisticsController, "strtotime('-6 days')") !== false,
+        'Statistics detail list defaults to seven natural days');
+    $statisticsView = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/View/Statistics/index.html'
+    );
+    check(strpos($statisticsView, '<{$page}>') === false
+        && strpos($statisticsView, 'next_page_url') !== false,
+        'Statistics detail view uses cursor navigation');
+    check(strpos($statisticsView, 'name="c" value="Statistics"') !== false,
+        'Statistics filters submit back to the statistics controller');
     check(strpos($userController, "\$where['pay_memberid'] = 10000 + \$this->fans['uid'];") !== false,
         'User controller retains merchant isolation assignment');
     check(strpos($userController, 'findByOrderId($orderid') !== false,

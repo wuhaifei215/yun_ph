@@ -9,6 +9,10 @@
 namespace Admin\Controller;
 
 use Think\Page;
+use OrderStorage\Pagination\CursorCodec;
+use OrderStorage\Repository\LegacyDailyOrderRepository;
+use OrderStorage\Service\OrderQueryService;
+use OrderStorage\ValueObject\OrderQueryCriteria;
 
 /**
  * 统计控制器
@@ -63,21 +67,96 @@ class StatisticsController extends BaseController
         if ($successtime) {
             list($sstime, $setime)    = explode('|', $successtime);
             $where['O.pay_successdate'] = ['between', [strtotime($sstime), strtotime($setime) ? strtotime($setime) : time()]];
-            $profitMap['datetime'] = $cjsxfMap['datetime'] = $cjlrMap['cldatetime'] = ['between', [$cstime, $cetime ? $cetime : date('Y-m-d H:i:s')]];
+            $profitMap['datetime'] = $cjsxfMap['datetime'] = $cjlrMap['cldatetime'] = ['between', [$sstime, $setime ? $setime : date('Y-m-d H:i:s')]];
         } elseif (!$successtime && !$createtime) {
-            $successtime = date('Y-m-d H:i:s', strtotime(date('Y-m', time()))) . " | " . date('Y-m-d H:i:s', time());
-            $where['O.pay_successdate'] = ['between', [strtotime(date('Y-m', time())), time()]];
-            $profitMap['datetime'] = $cjsxfMap['datetime'] = $cjlrMap['cldatetime'] = ['between', [strtotime(date('Y-m', time())), time()]];
+            $sstime = date('Y-m-d 00:00:00', strtotime('-6 days'));
+            $setime = date('Y-m-d H:i:s');
+            $successtime = $sstime . " | " . $setime;
+            $where['O.pay_successdate'] = ['between', [strtotime($sstime), strtotime($setime)]];
+            $profitMap['datetime'] = $cjsxfMap['datetime'] = $cjlrMap['cldatetime'] = ['between', [$sstime, $setime]];
         }
         $this->assign("successtime", $successtime);
-        $count = M('Order')->alias('as O')->where($where)->count();
-        $page  = new Page($count, 15);
-        $list  = M('Order')
-            ->alias('as O')
-            ->where($where)
-            ->limit($page->firstRow . ',' . $page->listRows)
-            ->order('id desc')
-            ->select();
+
+        $queryWhere = array();
+        foreach ($where as $name => $value) {
+            $queryWhere[strpos($name, 'O.') === 0 ? substr($name, 2) : $name] = $value;
+        }
+        $field = 'id,ddlx,out_trade_id,pay_orderid,pay_memberid,pay_amount,pay_poundage,pay_actualamount,pay_applydate,pay_successdate,pay_zh_tongdao,pay_bankname,pay_status';
+        $rows = 15;
+        $cursorToken = I('get.cursor', '', 'trim,string');
+        $hasMore = false;
+        $nextPageUrl = '';
+        $firstPageUrl = '';
+        $OrderModel = D('Order');
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        if ($orderid) {
+            $cursorToken = '';
+            $order = $OrderModel->findByOrderId($orderid, $field, $queryWhere);
+            if ($order === false) {
+                $this->error('订单号格式不正确');
+                return;
+            }
+            $list = $order ? array($order) : array();
+        } else {
+            $dateCondition = isset($queryWhere['pay_applydate'])
+                ? $queryWhere['pay_applydate']
+                : (isset($queryWhere['pay_successdate']) ? $queryWhere['pay_successdate'] : null);
+            if (!is_array($dateCondition) || !isset($dateCondition[1][0], $dateCondition[1][1])) {
+                $this->error('在线统计明细查询必须指定日期范围');
+                return;
+            }
+            $startTimestamp = intval($dateCondition[1][0]);
+            $endTimestamp = intval($dateCondition[1][1]);
+            if (!$startTimestamp || !$endTimestamp) {
+                $this->error('统计明细查询日期格式不正确');
+                return;
+            }
+
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            try {
+                $criteriaFilters = $queryWhere;
+                unset($criteriaFilters['pay_memberid']);
+                $criteria = new OrderQueryCriteria(
+                    date('Y-m-d', $startTimestamp),
+                    date('Y-m-d', $endTimestamp),
+                    $memberid ? $memberid : null,
+                    $criteriaFilters,
+                    explode(',', $field)
+                );
+                $cursor = CursorCodec::decode($cursorToken, CursorCodec::INTEGER_TIME);
+                $queryService = new OrderQueryService(new LegacyDailyOrderRepository($OrderModel));
+                $resultPage = $queryService->searchForAdmin($criteria, $cursor, $rows);
+            } catch (\InvalidArgumentException $error) {
+                $this->error('统计明细查询条件或分页游标格式不正确');
+                return;
+            } catch (\RuntimeException $error) {
+                $this->error('在线统计明细查询最多支持7天');
+                return;
+            }
+            $list = $resultPage['items'];
+            $hasMore = $resultPage['has_more'];
+
+            $paginationParams = array(
+                'memberid' => $memberid,
+                'tongdao' => $tongdao,
+                'createtime' => $createtime,
+                'successtime' => $successtime,
+            );
+            foreach ($paginationParams as $name => $value) {
+                if ($value === '' || $value === null || ($name === 'memberid' && !$value)) {
+                    unset($paginationParams[$name]);
+                }
+            }
+            $firstPageUrl = U('Admin/Statistics/index', $paginationParams);
+            if ($hasMore && $resultPage['next_cursor']) {
+                $paginationParams['cursor'] = CursorCodec::encode($resultPage['next_cursor']);
+                $nextPageUrl = U('Admin/Statistics/index', $paginationParams);
+            }
+        }
 
         $amount = $rate = $realmoney = 0;
         foreach ($list as $item) {
@@ -165,7 +244,10 @@ class StatisticsController extends BaseController
 
         $this->assign("list", $list);
         $this->assign("mdata", $mdata);
-        $this->assign('page', $page->show());
+        $this->assign('cursor_token', $cursorToken);
+        $this->assign('has_more', $hasMore);
+        $this->assign('first_page_url', $firstPageUrl);
+        $this->assign('next_page_url', $nextPageUrl);
         $this->assign('stamount', $sum['pay_amount']);
         $this->assign('strate', $sum['pay_poundage']);
         $this->assign('strealmoney', $sum['pay_actualamount']);

@@ -93,6 +93,7 @@
 - [x] 将 `glht` 与独立 `user` 商户代收列表迁移到共享 Order Query Service。
 - [x] 将 `glht` 与独立 `user` 商户代付列表迁移到共享 Payout Query Service。
 - [x] 将后台冻结订单列表迁移到共享 Order Query Service。
+- [x] 将后台交易统计页的明细列表迁移到共享 Order Query Service。
 - [ ] 盘点并迁移剩余在线订单与代付查询入口。
 - [ ] 完成全部在线入口迁移。
 - [ ] 完成写入口盘点与收口。
