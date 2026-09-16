@@ -1,0 +1,228 @@
+<?php
+// Run with php -n tests/order_storage_foundation_test.php. Does not access external services.
+
+require __DIR__ . '/../packages/order-storage/bootstrap.php';
+
+use OrderStorage\Consistency;
+use OrderStorage\Contract\OrderRepositoryInterface;
+use OrderStorage\Contract\PayoutRepositoryInterface;
+use OrderStorage\Exception\UnsupportedQueryException;
+use OrderStorage\Repository\LegacyDailyOrderRepository;
+use OrderStorage\Repository\LegacyDailyPayoutRepository;
+use OrderStorage\Service\OrderQueryService;
+use OrderStorage\Service\PayoutQueryService;
+use OrderStorage\ValueObject\OrderQueryCriteria;
+use OrderStorage\ValueObject\PayoutQueryCriteria;
+
+error_reporting(E_ALL);
+set_error_handler(function ($level, $message) {
+    throw new RuntimeException($message);
+});
+
+$checks = 0;
+
+function checkFoundation($condition, $message)
+{
+    $GLOBALS['checks']++;
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+function expectFoundationException($class, callable $callback, $message)
+{
+    try {
+        $callback();
+    } catch (Throwable $error) {
+        checkFoundation($error instanceof $class, $message . ': unexpected ' . get_class($error));
+        return;
+    }
+    checkFoundation(false, $message . ': exception was not thrown');
+}
+
+final class CapturingOrderRepository implements OrderRepositoryInterface
+{
+    public $method;
+    public $arguments;
+
+    public function create(array $orderData) { return null; }
+    public function findBySystemOrderId($orderId, $merchantId = null, $consistency = 'strong')
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('id' => 1);
+    }
+    public function findByMerchantOrderId($merchantId, $outTradeId, $consistency = 'strong') { return null; }
+    public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array()) { return 0; }
+    public function search(OrderQueryCriteria $criteria, $cursor = null, $limit = 20, $consistency = 'eventual')
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('items' => array(), 'has_more' => false, 'next_cursor' => null);
+    }
+}
+
+final class CapturingPayoutRepository implements PayoutRepositoryInterface
+{
+    public $method;
+    public $arguments;
+
+    public function create(array $payoutData) { return null; }
+    public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong')
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('id' => 1);
+    }
+    public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong') { return null; }
+    public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array()) { return 0; }
+    public function search(PayoutQueryCriteria $criteria, $cursor = null, $limit = 20, $consistency = 'eventual')
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('items' => array(), 'has_more' => false, 'next_cursor' => null);
+    }
+}
+
+class FakeLegacyModel
+{
+    public $masterValue;
+    public $findArguments;
+    public $rangeArguments;
+    public $tableName;
+    public $whereValue;
+    public $savedData;
+    public $rows = array();
+
+    public function master($value) { $this->masterValue = $value; return $this; }
+    public function findByOrderId($orderId, $field, $where)
+    {
+        $this->findArguments = func_get_args();
+        return array('id' => 7);
+    }
+    public function getOrderByDateRange($field, $where, $limit, $orderBy, $groupBy, $queryOptions)
+    {
+        $this->rangeArguments = func_get_args();
+        return $this->rows;
+    }
+    public function getDateFromOrderId($orderId)
+    {
+        if (preg_match('/^[A-Z]?(\d{8})/', $orderId, $matches)) {
+            return $matches[1];
+        }
+        return false;
+    }
+    public function getRealTableName($date) { return 'resolved_' . str_replace('-', '', $date); }
+    public function table($table) { $this->tableName = $table; return $this; }
+    public function where($where) { $this->whereValue = $where; return $this; }
+    public function save($data) { $this->savedData = $data; return 1; }
+    public function add($data) { $this->savedData = $data; return 11; }
+}
+
+$criteria = new OrderQueryCriteria(
+    '2026-09-01',
+    '2026-10-01',
+    99999,
+    array('pay_status' => array('eq', 1)),
+    array('id', 'pay_orderid', 'pay_applydate')
+);
+checkFoundation($criteria->rangeDays() === 31, '31 natural days are accepted');
+checkFoundation($criteria->tenantId() === 99999, 'Criteria stores its original tenant before service injection');
+checkFoundation($criteria->fields() === array('id', 'pay_orderid', 'pay_applydate'), 'Criteria keeps an explicit field list');
+
+expectFoundationException(InvalidArgumentException::class, function () {
+    new OrderQueryCriteria('2026-09-01', '2026-10-02');
+}, '32-day online range is rejected');
+expectFoundationException(InvalidArgumentException::class, function () {
+    new OrderQueryCriteria('2026-02-30', '2026-03-01');
+}, 'Invalid calendar date is rejected');
+expectFoundationException(InvalidArgumentException::class, function () {
+    new OrderQueryCriteria('2026-09-01', '2026-09-01', null, array('physical_table' => 'pay_order0916'));
+}, 'Unknown filters cannot inject a physical table');
+expectFoundationException(InvalidArgumentException::class, function () {
+    new OrderQueryCriteria('2026-09-01', '2026-09-01', null, array(), array('*'));
+}, 'SELECT star is rejected');
+
+$capturingOrderRepository = new CapturingOrderRepository();
+$orderService = new OrderQueryService($capturingOrderRepository);
+$orderService->searchForMerchant($criteria, 10023, null, 25);
+checkFoundation($capturingOrderRepository->method === 'search', 'Order service delegates search');
+checkFoundation($capturingOrderRepository->arguments[0]->tenantId() === 10023,
+    'Authenticated merchant overrides criteria tenant');
+checkFoundation($capturingOrderRepository->arguments[2] === 25, 'Order service preserves requested page size');
+checkFoundation($capturingOrderRepository->arguments[3] === Consistency::EVENTUAL,
+    'Online order list uses eventual consistency');
+$orderService->findForMerchant('2026091612345', 10023);
+checkFoundation($capturingOrderRepository->arguments[1] === 10023,
+    'Exact order lookup includes authenticated merchant');
+checkFoundation($capturingOrderRepository->arguments[2] === Consistency::STRONG,
+    'Exact business order lookup defaults to Primary');
+
+$payoutCriteria = new PayoutQueryCriteria('2026-09-16', '2026-09-16', 88);
+$capturingPayoutRepository = new CapturingPayoutRepository();
+$payoutService = new PayoutQueryService($capturingPayoutRepository);
+$payoutService->searchForUser($payoutCriteria, 7);
+checkFoundation($capturingPayoutRepository->arguments[0]->tenantId() === 7,
+    'Authenticated payout user overrides criteria tenant');
+checkFoundation($capturingPayoutRepository->arguments[3] === Consistency::EVENTUAL,
+    'Online payout list uses eventual consistency');
+$payoutService->findForUser('Q2026091612345', 7);
+checkFoundation($capturingPayoutRepository->arguments[2] === Consistency::STRONG,
+    'Exact payout lookup defaults to Primary');
+
+$legacyOrderModel = new FakeLegacyModel();
+$legacyOrderRepository = new LegacyDailyOrderRepository($legacyOrderModel);
+$legacyOrderRepository->findBySystemOrderId('2026091612345', 10023, Consistency::STRONG);
+checkFoundation($legacyOrderModel->masterValue === true, 'Strong legacy order read selects Primary');
+checkFoundation($legacyOrderModel->findArguments[2]['pay_memberid'] === array('eq', 10023),
+    'Legacy exact order read keeps merchant isolation');
+checkFoundation(strpos($legacyOrderModel->findArguments[1], '*') === false,
+    'Legacy exact order read uses explicit fields');
+
+$legacyOrderModel->rows = array(
+    array('id' => 5, 'pay_applydate' => 300),
+    array('id' => 4, 'pay_applydate' => 200),
+    array('id' => 3, 'pay_applydate' => 100),
+);
+$page = $legacyOrderRepository->search($criteria, null, 2, Consistency::EVENTUAL);
+checkFoundation($legacyOrderModel->masterValue === false, 'Legacy order list selects read replica');
+checkFoundation($legacyOrderModel->rangeArguments[2] === '0,3', 'Legacy order list reads limit plus one');
+checkFoundation($legacyOrderModel->rangeArguments[3] === 'pay_applydate desc,id desc',
+    'Legacy order list uses stable descending order');
+checkFoundation($legacyOrderModel->rangeArguments[5] === array('max_days' => 31, 'max_execution_time' => 30000),
+    'Legacy order list applies range and SQL timeout guards');
+checkFoundation(count($page['items']) === 2 && $page['has_more'] === true,
+    'Limit-plus-one result exposes has_more without COUNT');
+checkFoundation($page['next_cursor'] === array('time' => 200, 'id' => 4),
+    'Order page emits the last visible row cursor');
+expectFoundationException(UnsupportedQueryException::class, function () use ($legacyOrderRepository, $criteria) {
+    $legacyOrderRepository->search($criteria, array('time' => 200, 'id' => 4));
+}, 'Legacy repository refuses an unsafe cursor fallback');
+expectFoundationException(UnsupportedQueryException::class, function () use ($legacyOrderRepository) {
+    $legacyOrderRepository->findByMerchantOrderId(10023, 'merchant-order');
+}, 'Merchant order lookup never scans all partitions without locator');
+
+$legacyOrderRepository->updateStatus('2026091612345', 0, 1, array('pay_successdate' => 123));
+checkFoundation($legacyOrderModel->tableName === 'resolved_20260916', 'Order status update routes by order date');
+checkFoundation($legacyOrderModel->whereValue['pay_status'] === array('eq', 0),
+    'Order status update includes expected status');
+checkFoundation($legacyOrderModel->savedData['pay_status'] === 1,
+    'Order status update writes target status');
+
+$legacyPayoutModel = new FakeLegacyModel();
+$legacyPayoutModel->rows = array(
+    array('id' => 9, 'sqdatetime' => '2026-09-16 10:00:00'),
+    array('id' => 8, 'sqdatetime' => '2026-09-16 09:00:00'),
+);
+$legacyPayoutRepository = new LegacyDailyPayoutRepository($legacyPayoutModel);
+$payoutPage = $legacyPayoutRepository->search($payoutCriteria, null, 1, Consistency::EVENTUAL);
+checkFoundation($legacyPayoutModel->rangeArguments[2] === '0,2', 'Legacy payout list reads limit plus one');
+checkFoundation($payoutPage['next_cursor'] === array('time' => '2026-09-16 10:00:00', 'id' => 9),
+    'Payout page emits the last visible row cursor');
+$legacyPayoutRepository->updateStatus('Q2026091612345', 1, 2, array('cldatetime' => '2026-09-16 10:01:00'));
+checkFoundation($legacyPayoutModel->whereValue['status'] === array('eq', 1),
+    'Payout status update includes expected status');
+checkFoundation($legacyPayoutModel->savedData['status'] === 2,
+    'Payout status update writes target status');
+
+echo 'order storage foundation tests passed: ' . $checks . " checks\n";

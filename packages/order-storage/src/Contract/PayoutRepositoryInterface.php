@@ -1,0 +1,23 @@
+<?php
+
+namespace OrderStorage\Contract;
+
+use OrderStorage\ValueObject\PayoutQueryCriteria;
+
+interface PayoutRepositoryInterface
+{
+    public function create(array $payoutData);
+
+    public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong');
+
+    public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong');
+
+    public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array());
+
+    public function search(
+        PayoutQueryCriteria $criteria,
+        $cursor = null,
+        $limit = 20,
+        $consistency = 'eventual'
+    );
+}

@@ -1,0 +1,47 @@
+<?php
+
+namespace OrderStorage\ValueObject;
+
+final class PayoutQueryCriteria extends AbstractQueryCriteria
+{
+    protected function allowedFilters()
+    {
+        return array('orderid', 'out_trade_no', 'status', 'df_id', 'paytype');
+    }
+
+    protected function defaultFields()
+    {
+        return array(
+            'id', 'orderid', 'userid', 'out_trade_no', 'sqdatetime', 'cldatetime',
+            'status', 'tkmoney', 'sxfmoney', 'money', 'cost', 'df_id'
+        );
+    }
+
+    protected function allowedFields()
+    {
+        return array(
+            'id', 'orderid', 'userid', 'out_trade_no', 'sqdatetime', 'cldatetime',
+            'status', 'tkmoney', 'sxfmoney', 'money', 'cost', 'df_id', 'paytype',
+            'bankname', 'bankzhiname', 'banknumber', 'bankfullname', 'memo', 'code'
+        );
+    }
+
+    public function withTenantId($tenantId)
+    {
+        return new self(...$this->copyArguments($tenantId));
+    }
+
+    public function toLegacyWhere()
+    {
+        $where = $this->filters();
+        $where['sqdatetime'] = array('between', array(
+            $this->startDate() . ' 00:00:00',
+            $this->endDate() . ' 23:59:59',
+        ));
+        if ($this->tenantId() !== null) {
+            $where['userid'] = array('eq', $this->tenantId());
+        }
+
+        return $where;
+    }
+}

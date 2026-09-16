@@ -1,0 +1,76 @@
+<?php
+
+namespace OrderStorage\Repository;
+
+use OrderStorage\Consistency;
+use OrderStorage\Contract\PayoutRepositoryInterface;
+use OrderStorage\ValueObject\PayoutQueryCriteria;
+
+final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository implements PayoutRepositoryInterface
+{
+    public function create(array $payoutData)
+    {
+        if (empty($payoutData['sqdatetime'])) {
+            throw new \InvalidArgumentException('sqdatetime is required');
+        }
+        $timestamp = strtotime($payoutData['sqdatetime']);
+        if ($timestamp === false) {
+            throw new \InvalidArgumentException('Invalid sqdatetime');
+        }
+        return $this->model->table($this->model->getRealTableName(date('Y-m-d', $timestamp)))->add($payoutData);
+    }
+
+    public function findBySystemOrderId($orderId, $userId = null, $consistency = Consistency::STRONG)
+    {
+        $this->applyConsistency($consistency);
+        $where = array();
+        if ($userId !== null) {
+            $where['userid'] = array('eq', (int) $userId);
+        }
+        return $this->model->findByOrderId($orderId, implode(',', (new PayoutQueryCriteria(
+            date('Y-m-d'), date('Y-m-d')
+        ))->fields()), $where);
+    }
+
+    public function findByMerchantOrderId($userId, $outTradeNo, $consistency = Consistency::STRONG)
+    {
+        $orderId = $this->locateMerchantOrder((int) $userId, trim((string) $outTradeNo));
+        if (!$orderId) {
+            return null;
+        }
+        return $this->findBySystemOrderId($orderId, $userId, $consistency);
+    }
+
+    public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
+    {
+        $date = $this->requireSystemOrderDate($orderId);
+        $changes['status'] = $targetStatus;
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'status' => array('eq', $expectedStatus),
+            ))
+            ->save($changes);
+    }
+
+    public function search(
+        PayoutQueryCriteria $criteria,
+        $cursor = null,
+        $limit = 20,
+        $consistency = Consistency::EVENTUAL
+    ) {
+        $this->rejectUnsupportedCursor($cursor);
+        $this->applyConsistency($consistency);
+        $limit = $this->normalizeLimit($limit);
+        $rows = $this->model->getOrderByDateRange(
+            implode(',', $criteria->fields()),
+            $criteria->toLegacyWhere(),
+            '0,' . ($limit + 1),
+            'sqdatetime desc,id desc',
+            '',
+            array('max_days' => 31, 'max_execution_time' => 30000)
+        );
+        return $this->resultPage((array) $rows, $limit, 'sqdatetime');
+    }
+}
