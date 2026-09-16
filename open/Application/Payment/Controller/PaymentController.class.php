@@ -161,23 +161,17 @@ class PaymentController extends Controller
     }
 
     protected function selectOrder($where, $tableName=''){
-        $Wttklistmodel = D('Wttklist');
-        if($tableName == ''){
-            $tables = $Wttklistmodel->getTables();
-            foreach ($tables as $v){
-                $lists = $Wttklistmodel->table($v)->where($where)->find();
-                if(!empty($lists)){
-                    $tableName = $v;
-                    break;
-                }
-            }
-        }else{
-            $lists = $Wttklistmodel->table($tableName)->where($where)->find();
+        $orderId = isset($where['orderid']) ? $where['orderid'] : '';
+        if (is_array($orderId)) {
+            $orderId = isset($orderId[1]) ? $orderId[1] : '';
         }
-        
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        $lists = (new \OrderStorage\Service\PayoutQueryService($repository))
+            ->findForAdmin($orderId);
         $lists || showError('无该代付订单或订单当前状态不允许该操作！');
-        foreach($lists as $k => $v){
-            $lists[$k]['additional'] = json_decode($v['additional'],true);
+        if (isset($lists['additional'])) {
+            $lists['additional'] = json_decode($lists['additional'], true);
         }
         return $lists;
     }

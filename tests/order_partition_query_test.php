@@ -414,6 +414,12 @@ namespace {
     $userPaymentIndexController = file_get_contents(
         __DIR__ . '/../user/Application/Payment/Controller/IndexController.class.php'
     );
+    $paymentBaseControllers = array(
+        file_get_contents(__DIR__ . '/../api/Application/Payment/Controller/PaymentController.class.php'),
+        file_get_contents(__DIR__ . '/../open/Application/Payment/Controller/PaymentController.class.php'),
+        file_get_contents(__DIR__ . '/../glht/Application/Payment/Controller/PaymentController.class.php'),
+        $userPaymentController,
+    );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
     $adminIndexStart = strpos($adminController, 'public function index()');
@@ -689,6 +695,19 @@ namespace {
         'Standalone payout status handling uses routed exact reads and conditional writes');
     check(strpos($userDfpayHandle, 'Automatic_Notify($id, $table)') !== false,
         'Standalone payout notification keeps the legacy callback locator');
+    foreach ($paymentBaseControllers as $paymentBaseController) {
+        $selectOrderStart = strpos($paymentBaseController, 'protected function selectOrder(');
+        $selectOrderEnd = strpos($paymentBaseController, 'protected function checkMoney(', $selectOrderStart);
+        $selectOrder = substr(
+            $paymentBaseController,
+            $selectOrderStart,
+            $selectOrderEnd - $selectOrderStart
+        );
+        check(strpos($selectOrder, 'findForAdmin($orderId)') !== false
+            && strpos($selectOrder, 'getTables()') === false
+            && strpos($selectOrder, '->table(') === false,
+            'Shared payout exact lookup helper routes by system order id');
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(
