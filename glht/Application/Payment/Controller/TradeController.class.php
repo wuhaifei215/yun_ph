@@ -79,29 +79,15 @@ class TradeController extends CreateDFController
             ];
             $this->showmessage('sign error', $result);
         }
-        $where = [
-            'userid' => $user_id,
-            'out_trade_no' => $out_trade_no,
-            'sqdatetime'=>['between',[date('Y-m-d H:i:s',strtotime($datetime . ' 00:00:00')),date('Y-m-d H:i:s',strtotime($datetime . ' 23:59:59'))]],
-        ];
-        $Wttklist = D('Wttklist');
-        $order = $Wttklist->table($Wttklist->getRealTableName($datetime))->where($where)->find();
+        $order = $this->findPayoutByMerchantOrderIdOnDate($out_trade_no, $datetime, $user_id);
         if(!$order || empty($order)){
-            $where = [
-                'userid' => $user_id,
-                'out_trade_no' => $out_trade_no,
-                'sqdatetime'=>['between',[date('Y-m-d H:i:s',strtotime($datetime . ' 00:00:00')),date('Y-m-d H:i:s',strtotime($datetime . ' 23:59:59') + 86400)]],
-            ];
             $t_date = date('Y-m-d',strtotime($datetime . ' 23:59:59') + 86400);
-            $Wttklist = D('Wttklist');
             try {
-                $order = $Wttklist->table($Wttklist->getRealTableName($t_date))->where($where)->find();
+                $order = $this->findPayoutByMerchantOrderIdOnDate($out_trade_no, $t_date, $user_id);
             } catch (\Exception $e) {
 
             }
         }
-        // echo $Wttklist->table($Wttklist->getRealTableName($datetime))->getLastSql();
-        // var_dump($order);
         if (!$order) {
             $return = [
                 'status' => 'error',
@@ -732,23 +718,11 @@ class TradeController extends CreateDFController
             ];
             $this->showmessage('sign error', $result);
         }
-        $where = [
-            'userid' => $user_id,
-            'out_trade_no' => $out_trade_no,
-            'sqdatetime'=>['between',[date('Y-m-d H:i:s',strtotime($datetime . ' 00:00:00')),date('Y-m-d H:i:s',strtotime($datetime . ' 23:59:59'))]],
-        ];
-        $Wttklist = D('Wttklist');
-        $order = $Wttklist->table($Wttklist->getRealTableName($datetime))->where($where)->find();
+        $order = $this->findPayoutByMerchantOrderIdOnDate($out_trade_no, $datetime, $user_id);
         if(!$order || empty($order)){
-            $where = [
-                'userid' => $user_id,
-                'out_trade_no' => $out_trade_no,
-                'sqdatetime'=>['between',[date('Y-m-d H:i:s',strtotime($datetime . ' 00:00:00')),date('Y-m-d H:i:s',strtotime($datetime . ' 23:59:59') + 86400)]],
-            ];
             $t_date = date('Y-m-d',strtotime($datetime . ' 23:59:59') + 86400);
-            $Wttklist = D('Wttklist');
             try {
-                $order = $Wttklist->table($Wttklist->getRealTableName($t_date))->where($where)->find();
+                $order = $this->findPayoutByMerchantOrderIdOnDate($out_trade_no, $t_date, $user_id);
             } catch (\Exception $e) {
 
             }

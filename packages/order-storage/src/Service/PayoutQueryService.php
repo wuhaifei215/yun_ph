@@ -33,6 +33,20 @@ final class PayoutQueryService
         );
     }
 
+    public function findForUserByMerchantOrderIdOnDate(
+        $outTradeNo,
+        $date,
+        $authenticatedUserId,
+        $allowReplica = false
+    ) {
+        return $this->repository->findByMerchantOrderIdOnDate(
+            $this->requireTenantId($authenticatedUserId),
+            $outTradeNo,
+            $date,
+            $allowReplica ? Consistency::EVENTUAL : Consistency::STRONG
+        );
+    }
+
     public function searchForUser(
         PayoutQueryCriteria $criteria,
         $authenticatedUserId,

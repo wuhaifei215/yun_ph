@@ -83,15 +83,7 @@ class TradeController extends CreateDFController
             ];
             $this->showmessage('签名验证失败', $result);
         }
-        $where = [
-            'userid' => $user_id,
-            'out_trade_no' => $out_trade_no,
-            'sqdatetime'=>['between',[date('Y-m-d H:i:s',strtotime($datetime . ' 00:00:00')),date('Y-m-d H:i:s',strtotime($datetime . ' 23:59:59'))]],
-        ];
-        $Wttklist = D('Wttklist');
-        $order = $Wttklist->table($Wttklist->getRealTableName($datetime))->where($where)->find();
-        // echo $Wttklist->table($Wttklist->getRealTableName($datetime))->getLastSql();
-        // var_dump($order);
+        $order = $this->findPayoutByMerchantOrderIdOnDate($out_trade_no, $datetime, $user_id);
         if (!$order) {
             $return = [
                 'status' => 'error',

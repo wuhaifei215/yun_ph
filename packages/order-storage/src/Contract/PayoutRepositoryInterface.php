@@ -16,6 +16,8 @@ interface PayoutRepositoryInterface
 
     public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong');
 
+    public function findByMerchantOrderIdOnDate($userId, $outTradeNo, $date, $consistency = 'strong');
+
     public function findBySystemOrderIdForUpdate($orderId, array $allowedStatuses);
 
     public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array());

@@ -542,6 +542,27 @@ namespace {
             && strpos($payoutCreate, 'M()->commit();') !== false,
             'Central payout creation keeps balance, ledger, and payout in one transaction');
     }
+    foreach (array(
+        'api/Application/Payment/Controller/TradeController.class.php',
+        'glht/Application/Payment/Controller/TradeController.class.php',
+        'open/Application/Payment/Controller/TradeController.class.php',
+    ) as $tradePath) {
+        $tradeController = file_get_contents(__DIR__ . '/../' . $tradePath);
+        check(strpos($tradeController, 'findPayoutByMerchantOrderIdOnDate(') !== false,
+            'Merchant payout query uses the dated shared lookup: ' . $tradePath);
+        check(strpos($tradeController, 'getRealTableName(') === false
+            && strpos($tradeController, '->table(') === false,
+            'Merchant payout query does not select a physical table: ' . $tradePath);
+    }
+    foreach (array(
+        $apiPayoutController,
+        file_get_contents(__DIR__ . '/../open/Application/Payment/Controller/CreateDFController.class.php'),
+        file_get_contents(__DIR__ . '/../glht/Application/Payment/Controller/CreateDFController.class.php'),
+    ) as $payoutApiController) {
+        check(strpos($payoutApiController, 'protected function findPayoutByMerchantOrderIdOnDate(') !== false
+            && strpos($payoutApiController, 'findForUserByMerchantOrderIdOnDate(') !== false,
+            'Central payout API exposes a tenant-scoped dated lookup helper');
+    }
     $userDfpayAddStart = strpos($userDfpayController, 'public function add()');
     $userDfpayAddEnd = strpos($userDfpayController, 'public function query()', $userDfpayAddStart);
     $userDfpayAdd = substr(

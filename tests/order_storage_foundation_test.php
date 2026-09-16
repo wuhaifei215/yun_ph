@@ -121,6 +121,12 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         return array('id' => 1);
     }
     public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong') { return null; }
+    public function findByMerchantOrderIdOnDate($userId, $outTradeNo, $date, $consistency = 'strong')
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('id' => 2);
+    }
     public function findBySystemOrderIdForUpdate($orderId, array $allowedStatuses)
     {
         $this->method = __FUNCTION__;
@@ -323,6 +329,16 @@ $payoutService->findForAdmin('Q2026091612345');
 checkFoundation($capturingPayoutRepository->arguments[1] === null
     && $capturingPayoutRepository->arguments[2] === Consistency::STRONG,
     'Admin exact payout lookup uses Primary without tenant injection');
+$datedPayout = $payoutService->findForUserByMerchantOrderIdOnDate(
+    'merchant-123',
+    '2026-09-16',
+    7
+);
+checkFoundation($capturingPayoutRepository->method === 'findByMerchantOrderIdOnDate'
+    && $capturingPayoutRepository->arguments === array(
+        7, 'merchant-123', '2026-09-16', Consistency::STRONG,
+    ) && $datedPayout['id'] === 2,
+    'Dated merchant payout lookup injects the authenticated user and selects Primary');
 $payoutApplicationService = new PayoutApplicationService($capturingPayoutRepository, 'legacy');
 checkFoundation($payoutApplicationService->create(array('sqdatetime' => '2026-09-16 10:00:00')) === 12
     && $capturingPayoutRepository->method === 'create',
@@ -445,6 +461,24 @@ checkFoundation($legacyPayoutModel->whereValue === array(
 expectFoundationException(InvalidArgumentException::class, function () use ($legacyPayoutRepository) {
     $legacyPayoutRepository->updateThirdPartyOrderId('Q2026091612345', '');
 }, 'Third-party payout order id write rejects an empty provider id');
+$legacyPayoutModel->findRow = array('id' => 9, 'orderid' => 'Q2026091612345');
+$datedPayout = $legacyPayoutRepository->findByMerchantOrderIdOnDate(
+    7,
+    'merchant-123',
+    '2026-09-16'
+);
+checkFoundation($legacyPayoutModel->masterValue === true
+    && $legacyPayoutModel->tableName === 'resolved_20260916',
+    'Dated merchant payout lookup routes to one daily table on Primary');
+checkFoundation($legacyPayoutModel->whereValue['userid'] === array('eq', 7)
+    && $legacyPayoutModel->whereValue['out_trade_no'] === array('eq', 'merchant-123')
+    && $legacyPayoutModel->whereValue['sqdatetime'] === array('between', array(
+        '2026-09-16 00:00:00', '2026-09-16 23:59:59',
+    )) && $datedPayout['id'] === 9,
+    'Dated merchant payout lookup enforces tenant, merchant order id, and day bounds');
+expectFoundationException(InvalidArgumentException::class, function () use ($legacyPayoutRepository) {
+    $legacyPayoutRepository->findByMerchantOrderIdOnDate(7, 'merchant-123', '2026-02-30');
+}, 'Dated merchant payout lookup rejects an invalid calendar date');
 $legacyPayoutModel->findRow = array('id' => 9, 'orderid' => 'Q2026091612345', 'status' => 1);
 $lockedPayout = $legacyPayoutRepository->findBySystemOrderIdForUpdate(
     'Q2026091612345',

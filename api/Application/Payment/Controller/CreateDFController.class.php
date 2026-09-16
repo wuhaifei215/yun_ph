@@ -7,6 +7,7 @@ namespace Payment\Controller;
 use Think\Controller;
 use OrderStorage\Repository\LegacyDailyPayoutRepository;
 use OrderStorage\Service\PayoutApplicationService;
+use OrderStorage\Service\PayoutQueryService;
 
 class CreateDFController extends Controller
 {
@@ -851,6 +852,13 @@ class CreateDFController extends Controller
      * @param $list
      * @return string
      */
+    protected function findPayoutByMerchantOrderIdOnDate($outTradeNo, $date, $userId)
+    {
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        return (new PayoutQueryService(new LegacyDailyPayoutRepository(D('Wttklist'))))
+            ->findForUserByMerchantOrderIdOnDate($outTradeNo, $date, $userId);
+    }
+
     protected function createSign($Md5key, $list)
     {
         ksort($list);

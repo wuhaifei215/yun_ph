@@ -87,6 +87,38 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
         return $this->findBySystemOrderId($orderId, $userId, $consistency);
     }
 
+    public function findByMerchantOrderIdOnDate(
+        $userId,
+        $outTradeNo,
+        $date,
+        $consistency = Consistency::STRONG
+    ) {
+        $this->applyConsistency($consistency);
+        $date = trim((string) $date);
+        $parsedDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        $errors = \DateTimeImmutable::getLastErrors();
+        if (!$parsedDate || ($errors !== false && ($errors['warning_count'] || $errors['error_count']))
+            || $parsedDate->format('Y-m-d') !== $date) {
+            throw new \InvalidArgumentException('Invalid payout query date');
+        }
+        $outTradeNo = trim((string) $outTradeNo);
+        if ($outTradeNo === '') {
+            throw new \InvalidArgumentException('Merchant payout order id is required');
+        }
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'userid' => array('eq', (int) $userId),
+                'out_trade_no' => array('eq', $outTradeNo),
+                'sqdatetime' => array('between', array(
+                    $date . ' 00:00:00',
+                    $date . ' 23:59:59',
+                )),
+            ))
+            ->field(implode(',', (new PayoutQueryCriteria($date, $date))->fields()))
+            ->find();
+    }
+
     public function findBySystemOrderIdForUpdate($orderId, array $allowedStatuses)
     {
         $this->applyConsistency(Consistency::STRONG);
