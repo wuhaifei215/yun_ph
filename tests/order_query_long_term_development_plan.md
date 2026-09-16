@@ -96,6 +96,7 @@
 - [x] 将后台交易统计页的明细列表迁移到共享 Order Query Service。
 - [ ] 盘点并迁移剩余在线订单与代付查询入口。
 - [x] 建立订单与代付 Application Service，并将写模式锁定为 `legacy`。
+- [x] 将后台失败状态迁移接入 Order Application Service，移除全日表扫描。
 - [ ] 完成全部在线入口迁移。
 - [ ] 完成写入口盘点与收口。
 - [ ] 进入 v2 DDL 设计与数据库验证。

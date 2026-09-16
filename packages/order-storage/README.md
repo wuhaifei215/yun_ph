@@ -8,6 +8,7 @@
 - 已定义一致性选项和最长 31 天的不可变查询条件。
 - 已提供 Legacy 日表 Repository 与 Query Service 的第一批实现。
 - 已提供 Order/Payout Application Service 与写模式门禁；当前仅允许 `ORDER_STORAGE_WRITE_MODE=legacy`。
+- 后台“设置订单失败”已通过 Order Application Service 执行按系统订单号路由的条件状态迁移。
 - Legacy 搜索使用 `(业务时间, id)` 游标和 `limit + 1`，不执行列表总数统计或深分页 OFFSET。
 - `glht` 后台代收订单列表是首个接入入口，Legacy 阶段继续保留 7 天和 30 秒保护。
 - `glht` 后台冻结订单列表已接入同一 Order Query Service，并保留冻结状态筛选。

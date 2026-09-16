@@ -217,8 +217,8 @@
                 <button class="layui-btn layui-btn-small" onclick="order_view('系统订单号:<{$vo.pay_orderid}>','<{:U('Admin/Order/show',['oid'=>$vo[id]])}>',600,400)">查看</button>
                 <button class="layui-btn layui-btn-small" onclick="order_view('系统订单号:<{$vo.pay_orderid}>','<{:U('Admin/Order/showLog',['orderid'=>$vo[pay_orderid]])}>',1000,600)">日志</button>
                 <eq name="vo.pay_status" value="0">
-                  <button class="layui-btn layui-btn-small layui-btn-danger" onclick="setOrderPaid('设置订单为已支付','<{:U('Admin/Order/setOrderPaid',['orderid'=>$vo[id]])}>',600,350)">设置为成功</button>
-                  <button class="layui-btn layui-btn-small layui-btn-danger" style="margin-left: 10px" onclick="setOrderPaid('设置订单为失败','<{:U('Admin/Order/setnOrderPaid',['orderid'=>$vo[id]])}>',600,350)">设置为失败</button>
+                  <button class="layui-btn layui-btn-small layui-btn-danger" onclick="setOrderPaid('设置订单为已支付','<{:U('Admin/Order/setOrderPaid',['orderid'=>$vo[pay_orderid]])}>',600,350)">设置为成功</button>
+                  <button class="layui-btn layui-btn-small layui-btn-danger" style="margin-left: 10px" onclick="setOrderPaid('设置订单为失败','<{:U('Admin/Order/setnOrderPaid',['orderid'=>$vo[pay_orderid]])}>',600,350)">设置为失败</button>
                 </eq>
 
                 <neq name="vo.pay_status" value="0">

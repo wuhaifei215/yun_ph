@@ -13,6 +13,7 @@ use Think\Page;
 use Common\Model\OrderModel;
 use OrderStorage\Pagination\CursorCodec;
 use OrderStorage\Repository\LegacyDailyOrderRepository;
+use OrderStorage\Service\OrderApplicationService;
 use OrderStorage\Service\OrderQueryService;
 use OrderStorage\ValueObject\OrderQueryCriteria;
 
@@ -1134,16 +1135,26 @@ class OrderController extends BaseController
         //是否可以谷歌安全码验证
         $verifyGoogle = adminGoogleBind($uid);
 
-        $orderid = I('request.orderid');
+        $orderid = I('request.orderid', '', 'trim,string,strip_tags,htmlspecialchars');
         if (!$orderid) {
-            $this->ajaxReturn(['status' => 0, 'msg' => "缺少订单ID！"]);
+            $this->ajaxReturn(['status' => 0, 'msg' => "缺少系统订单号！"]);
         }
 
         $OrderModel = D('Order');
-        $tables = $OrderModel->getTables();
-        foreach ($tables as $v){
-            $order = $OrderModel->table($v)->where(['id' => $orderid])->find();
-            if(!empty($order)) break;
+        require_once dirname(dirname(dirname(dirname(__DIR__))))
+            . '/packages/order-storage/bootstrap.php';
+        try {
+            $orderRepository = new LegacyDailyOrderRepository($OrderModel);
+            $order = (new OrderQueryService($orderRepository))->findForAdmin($orderid);
+        } catch (\InvalidArgumentException $error) {
+            $this->ajaxReturn(['status' => 0, 'msg' => '系统订单号格式不正确']);
+        }
+        if (!$order) {
+            if (IS_POST) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '订单不存在']);
+            }
+            $this->error('订单不存在');
+            return;
         }
         if (IS_POST) {
             //设置redis标签，防止重复执行
@@ -1155,7 +1166,7 @@ class OrderController extends BaseController
 
             UserLogService::HTwrite(3, '设置订单为已支付', '设置订单为已支付');
 
-            if ($order['status'] != 0) {
+            if ($order['pay_status'] != 0) {
                 $this->ajaxReturn(['status' => 0, 'msg' => "该订单状态为已支付！"]);
             }
             $payModel = D('Pay');
@@ -1224,7 +1235,7 @@ class OrderController extends BaseController
             if (empty($order)) {
                 $this->error('订单不存在');
             }
-            if ($order['status'] != 0) {
+            if ($order['pay_status'] != 0) {
                 $this->error("该订单状态为已支付！");
             }
             $uid = session('admin_auth')['uid'];
@@ -1242,18 +1253,25 @@ class OrderController extends BaseController
     //设置订单为失败
     public function setnOrderPaid()
     {
-        $orderid = I('request.orderid');
+        $orderid = I('request.orderid', '', 'trim,string,strip_tags,htmlspecialchars');
         if (!$orderid) {
-            $this->ajaxReturn(['status' => 0, 'msg' => "缺少订单ID！"]);
+            $this->ajaxReturn(['status' => 0, 'msg' => "缺少系统订单号！"]);
         }
         $OrderModel = D('Order');
-        $tables = $OrderModel->getTables();
-        foreach ($tables as $v){
-            $order = $OrderModel->table($v)->where(['id' => $orderid])->find();
-            if(!empty($order)){
-                $realTableName = $v;
-                break;
+        require_once dirname(dirname(dirname(dirname(__DIR__))))
+            . '/packages/order-storage/bootstrap.php';
+        try {
+            $orderRepository = new LegacyDailyOrderRepository($OrderModel);
+            $order = (new OrderQueryService($orderRepository))->findForAdmin($orderid);
+        } catch (\InvalidArgumentException $error) {
+            $this->ajaxReturn(['status' => 0, 'msg' => '系统订单号格式不正确']);
+        }
+        if (!$order) {
+            if (IS_POST) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '订单不存在']);
             }
+            $this->error('订单不存在');
+            return;
         }
 
         $uid = session('admin_auth')['uid'];
@@ -1275,7 +1293,7 @@ class OrderController extends BaseController
             }
             $redis->set('setnOrderPaid' . $orderid,'1',120);
 
-            if ($order['status'] != 0) {
+            if ($order['pay_status'] != 0) {
                 $this->ajaxReturn(['status' => 0, 'msg' => "该订单状态为已支付！"]);
             }
             $payModel = D('Pay');
@@ -1335,10 +1353,8 @@ class OrderController extends BaseController
 
 
 
-            $order['pay_status']= 3;
-//            $this->ajaxReturn(['status' => 1, 'msg' => json_encode($order)]);
-            $res = $OrderModel->table($realTableName)->save($order);
-            // $res = M('order')->save($order);
+            $applicationService = new OrderApplicationService($orderRepository);
+            $res = $applicationService->transitionStatus($orderid, 0, 3);
 
             if ($res) {
                 UserLogService::HTwrite(3, '设置订单为已支付成功', '设置订单（' . $order['pay_orderid'] . '）为已支付成功');
@@ -1351,7 +1367,7 @@ class OrderController extends BaseController
             if (empty($order)) {
                 $this->error('订单不存在');
             }
-            if ($order['status'] != 0) {
+            if ($order['pay_status'] != 0) {
                 $this->error("该订单状态为已支付！");
             }
             $uid = session('admin_auth')['uid'];

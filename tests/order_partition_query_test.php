@@ -408,6 +408,26 @@ namespace {
         'Admin frozen order view uses cursor navigation');
     check(strpos($adminFrozenView, 'name="a" value="frozenOrder"') !== false,
         'Admin frozen order filters submit back to the frozen list');
+    $setPaidStart = strpos($adminController, 'public function setOrderPaid()');
+    $setPaidEnd = strpos($adminController, 'public function setnOrderPaid()', $setPaidStart);
+    $setPaid = substr($adminController, $setPaidStart, $setPaidEnd - $setPaidStart);
+    check(strpos($setPaid, 'findForAdmin($orderid)') !== false
+        && strpos($setPaid, 'getTables()') === false,
+        'Admin paid action locates an order by system id without scanning daily tables');
+    $setFailedStart = $setPaidEnd;
+    $setFailedEnd = strpos($adminController, 'public function setOrderPaidSend()', $setFailedStart);
+    $setFailed = substr($adminController, $setFailedStart, $setFailedEnd - $setFailedStart);
+    check(strpos($setFailed, 'OrderApplicationService') !== false
+        && strpos($setFailed, 'transitionStatus($orderid, 0, 3)') !== false,
+        'Admin failed action uses the shared compare-and-set write service');
+    check(strpos($setFailed, 'getTables()') === false
+        && strpos($setFailed, '->table($realTableName)') === false,
+        'Admin failed action no longer scans or selects a physical daily table');
+    $adminOrderView = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/View/Order/index.html'
+    );
+    check(strpos($adminOrderView, "['orderid'=>\$vo[pay_orderid]]") !== false,
+        'Admin status actions submit the routable system order id');
     $statisticsListStart = strpos($statisticsController, '$queryWhere = array();');
     $statisticsListEnd = strpos($statisticsController, '$amount = $rate = $realmoney = 0;', $statisticsListStart);
     $statisticsList = substr(
