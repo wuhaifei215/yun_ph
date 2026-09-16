@@ -43,6 +43,11 @@ final class OrderQueryService
         return $this->repository->search($criteria, $cursor, $limit, Consistency::EVENTUAL);
     }
 
+    public function findForAdmin($orderId)
+    {
+        return $this->repository->findBySystemOrderId($orderId, null, Consistency::EVENTUAL);
+    }
+
     private function requireTenantId($tenantId)
     {
         if (!is_numeric($tenantId) || (int) $tenantId <= 0) {

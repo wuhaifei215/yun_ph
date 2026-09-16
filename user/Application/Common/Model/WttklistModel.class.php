@@ -191,6 +191,31 @@ class WttklistModel extends DailyPartitionModel {
         return $sum;
     }
 
+    /**
+     * 构建固定字段的游标条件。游标值必须是严格时间和整数，禁止接收 SQL 片段。
+     */
+    protected function buildPageCursorWhere($cursor) {
+        if ($cursor === null || $cursor === '') {
+            return '';
+        }
+        if (!is_array($cursor) || !array_key_exists('time', $cursor) || !array_key_exists('id', $cursor)) {
+            E('分页游标格式不正确');
+        }
+
+        $cursorTime = trim((string) $cursor['time']);
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $cursorTime);
+        $errors = \DateTimeImmutable::getLastErrors();
+        $cursorId = filter_var($cursor['id'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+        if (!$date || ($errors !== false && ($errors['warning_count'] || $errors['error_count']))
+            || $date->format('Y-m-d H:i:s') !== $cursorTime || $cursorId === false) {
+            E('分页游标格式不正确');
+        }
+
+        $cursorTime = $this->parseValue($cursorTime);
+        return '(sqdatetime < ' . $cursorTime
+            . ' OR (sqdatetime = ' . $cursorTime . ' AND id < ' . $cursorId . '))';
+    }
+
     // 按时间范围查询数据表
     public function getOrderByDateRange($field=array(), $options=array(), $limit='', $orderby='' , $groupby='', $queryOptions=array()) {
         $this->createTable();
@@ -219,9 +244,19 @@ class WttklistModel extends DailyPartitionModel {
         }
         
         $where = '';
+        $whereParts = array();
         $optionstr = $this->new_parseOptions($options);
         if($optionstr){
-            $where .= " WHERE {$optionstr}";
+            $whereParts[] = '(' . $optionstr . ')';
+        }
+        $cursorWhere = $this->buildPageCursorWhere(
+            isset($queryOptions['cursor']) ? $queryOptions['cursor'] : null
+        );
+        if ($cursorWhere) {
+            $whereParts[] = $cursorWhere;
+        }
+        if ($whereParts) {
+            $where = ' WHERE ' . implode(' AND ', $whereParts);
         }
         $result = [];
         list($startdate, $enddate) = $this->new_parseDate($options);

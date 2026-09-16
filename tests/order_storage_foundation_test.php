@@ -7,6 +7,7 @@ use OrderStorage\Consistency;
 use OrderStorage\Contract\OrderRepositoryInterface;
 use OrderStorage\Contract\PayoutRepositoryInterface;
 use OrderStorage\Exception\UnsupportedQueryException;
+use OrderStorage\Pagination\CursorCodec;
 use OrderStorage\Repository\LegacyDailyOrderRepository;
 use OrderStorage\Repository\LegacyDailyPayoutRepository;
 use OrderStorage\Service\OrderQueryService;
@@ -130,6 +131,15 @@ checkFoundation($criteria->rangeDays() === 31, '31 natural days are accepted');
 checkFoundation($criteria->tenantId() === 99999, 'Criteria stores its original tenant before service injection');
 checkFoundation($criteria->fields() === array('id', 'pay_orderid', 'pay_applydate'), 'Criteria keeps an explicit field list');
 
+$encodedCursor = CursorCodec::encode(array('time' => 200, 'id' => 4));
+checkFoundation(
+    CursorCodec::decode($encodedCursor, CursorCodec::INTEGER_TIME) === array('time' => 200, 'id' => 4),
+    'Integer page cursor round-trips through the URL token'
+);
+expectFoundationException(InvalidArgumentException::class, function () {
+    CursorCodec::decode('not+a+cursor', CursorCodec::INTEGER_TIME);
+}, 'Malformed cursor token is rejected');
+
 expectFoundationException(InvalidArgumentException::class, function () {
     new OrderQueryCriteria('2026-09-01', '2026-10-02');
 }, '32-day online range is rejected');
@@ -142,6 +152,15 @@ expectFoundationException(InvalidArgumentException::class, function () {
 expectFoundationException(InvalidArgumentException::class, function () {
     new OrderQueryCriteria('2026-09-01', '2026-09-01', null, array(), array('*'));
 }, 'SELECT star is rejected');
+$preciseOrderRange = array('between', array(1789435800, 1789441200));
+$preciseOrderCriteria = new OrderQueryCriteria(
+    '2026-09-15',
+    '2026-09-15',
+    null,
+    array('pay_applydate' => $preciseOrderRange)
+);
+checkFoundation($preciseOrderCriteria->toLegacyWhere()['pay_applydate'] === $preciseOrderRange,
+    'Legacy order criteria preserves the requested time-of-day bounds');
 
 $capturingOrderRepository = new CapturingOrderRepository();
 $orderService = new OrderQueryService($capturingOrderRepository);
@@ -159,6 +178,15 @@ checkFoundation($capturingOrderRepository->arguments[2] === Consistency::STRONG,
     'Exact business order lookup defaults to Primary');
 
 $payoutCriteria = new PayoutQueryCriteria('2026-09-16', '2026-09-16', 88);
+$payoutCompletionRange = array('between', array('2026-09-16 10:00:00', '2026-09-16 11:00:00'));
+$payoutCompletionCriteria = new PayoutQueryCriteria(
+    '2026-09-16',
+    '2026-09-16',
+    88,
+    array('cldatetime' => $payoutCompletionRange)
+);
+checkFoundation($payoutCompletionCriteria->toLegacyWhere()['cldatetime'] === $payoutCompletionRange,
+    'Legacy payout criteria preserves completion-time routing bounds');
 $capturingPayoutRepository = new CapturingPayoutRepository();
 $payoutService = new PayoutQueryService($capturingPayoutRepository);
 $payoutService->searchForUser($payoutCriteria, 7);
@@ -189,15 +217,17 @@ checkFoundation($legacyOrderModel->masterValue === false, 'Legacy order list sel
 checkFoundation($legacyOrderModel->rangeArguments[2] === '0,3', 'Legacy order list reads limit plus one');
 checkFoundation($legacyOrderModel->rangeArguments[3] === 'pay_applydate desc,id desc',
     'Legacy order list uses stable descending order');
-checkFoundation($legacyOrderModel->rangeArguments[5] === array('max_days' => 31, 'max_execution_time' => 30000),
+checkFoundation($legacyOrderModel->rangeArguments[5] === array('max_days' => 7, 'max_execution_time' => 30000),
     'Legacy order list applies range and SQL timeout guards');
 checkFoundation(count($page['items']) === 2 && $page['has_more'] === true,
     'Limit-plus-one result exposes has_more without COUNT');
 checkFoundation($page['next_cursor'] === array('time' => 200, 'id' => 4),
     'Order page emits the last visible row cursor');
-expectFoundationException(UnsupportedQueryException::class, function () use ($legacyOrderRepository, $criteria) {
-    $legacyOrderRepository->search($criteria, array('time' => 200, 'id' => 4));
-}, 'Legacy repository refuses an unsafe cursor fallback');
+$legacyOrderRepository->search($criteria, array('time' => 200, 'id' => 4), 2);
+checkFoundation(
+    $legacyOrderModel->rangeArguments[5]['cursor'] === array('time' => 200, 'id' => 4),
+    'Legacy order repository forwards a validated cursor to the model gateway'
+);
 expectFoundationException(UnsupportedQueryException::class, function () use ($legacyOrderRepository) {
     $legacyOrderRepository->findByMerchantOrderId(10023, 'merchant-order');
 }, 'Merchant order lookup never scans all partitions without locator');
@@ -219,6 +249,13 @@ $payoutPage = $legacyPayoutRepository->search($payoutCriteria, null, 1, Consiste
 checkFoundation($legacyPayoutModel->rangeArguments[2] === '0,2', 'Legacy payout list reads limit plus one');
 checkFoundation($payoutPage['next_cursor'] === array('time' => '2026-09-16 10:00:00', 'id' => 9),
     'Payout page emits the last visible row cursor');
+$payoutCursor = CursorCodec::decode(
+    CursorCodec::encode($payoutPage['next_cursor']),
+    CursorCodec::DATETIME_TIME
+);
+$legacyPayoutRepository->search($payoutCriteria, $payoutCursor, 1, Consistency::EVENTUAL);
+checkFoundation($legacyPayoutModel->rangeArguments[5]['cursor'] === $payoutCursor,
+    'Legacy payout repository forwards a validated datetime cursor');
 $legacyPayoutRepository->updateStatus('Q2026091612345', 1, 2, array('cldatetime' => '2026-09-16 10:01:00'));
 checkFoundation($legacyPayoutModel->whereValue['status'] === array('eq', 1),
     'Payout status update includes expected status');

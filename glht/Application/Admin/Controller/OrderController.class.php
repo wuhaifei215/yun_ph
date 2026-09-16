@@ -11,6 +11,10 @@ namespace Admin\Controller;
 use Org\Net\UserLogService;
 use Think\Page;
 use Common\Model\OrderModel;
+use OrderStorage\Pagination\CursorCodec;
+use OrderStorage\Repository\LegacyDailyOrderRepository;
+use OrderStorage\Service\OrderQueryService;
+use OrderStorage\ValueObject\OrderQueryCriteria;
 
 /**
  * 订单管理控制器
@@ -148,23 +152,25 @@ class OrderController extends BaseController
 
         $where['lock_status'] = ['neq', '1'];
 
-        $field = 'id,pay_amount,pay_poundage,pay_actualamount,pay_bankname,pay_zh_tongdao,pay_channel_account,pay_memberid,pay_orderid,out_trade_id,pay_applydate,pay_successdate,pay_productname,pay_status,ddlx,three_orderid,pay_ytongdao';
+        $field = 'id,pay_amount,pay_poundage,pay_actualamount,pay_bankname,pay_zh_tongdao,pay_channel_account,pay_memberid,pay_orderid,out_trade_id,pay_applydate,pay_successdate,pay_productname,pay_status,ddlx,three_orderid,pay_ytongdao,lock_status';
         $size = 50;
         $rows = I('get.rows', $size, 'intval');
         if (!$rows) {
             $rows = $size;
         }
+        $rows = max(1, min(100, intval($rows)));
         $OrderModel = D('Order');
-        $onlineQueryOptions = array(
-            'max_days' => 7,
-            'max_execution_time' => 30000,
-        );
+        $cursorToken = I('get.cursor', '', 'trim,string');
+        $hasMore = false;
+        $nextPageUrl = '';
+        $firstPageUrl = '';
         $adminUid = session("admin_auth.uid");
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
 
         if ($orderid) {
+            $cursorToken = '';
             // 系统订单号包含订单日期，直接查询对应日表，禁止跨日表 UNION ALL。
             $order = $OrderModel->findByOrderId($orderid, $field, $where);
             if ($order === false) {
@@ -172,19 +178,71 @@ class OrderController extends BaseController
                 return;
             }
             $list = $order ? array($order) : array();
-            $count = count($list);
-            $page = new Page($count, $rows);
         } else {
-            $count = $OrderModel->getCount($where, $onlineQueryOptions);
-            $page = new Page($count, $rows);
-            $list = $OrderModel->getOrderByDateRange(
-                $field,
-                $where,
-                $page->firstRow . ',' . $page->listRows,
-                'id desc',
-                '',
-                $onlineQueryOptions
+            $dateCondition = isset($where['pay_applydate'])
+                ? $where['pay_applydate']
+                : (isset($where['pay_successdate']) ? $where['pay_successdate'] : null);
+            if (!is_array($dateCondition) || !isset($dateCondition[1][0], $dateCondition[1][1])) {
+                $this->error('在线订单查询必须指定日期范围');
+                return;
+            }
+            $startTimestamp = is_numeric($dateCondition[1][0])
+                ? intval($dateCondition[1][0])
+                : strtotime($dateCondition[1][0]);
+            $endTimestamp = is_numeric($dateCondition[1][1])
+                ? intval($dateCondition[1][1])
+                : strtotime($dateCondition[1][1]);
+            if (!$startTimestamp || !$endTimestamp) {
+                $this->error('订单查询日期格式不正确');
+                return;
+            }
+
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            try {
+                $criteriaFilters = $where;
+                unset($criteriaFilters['pay_memberid']);
+                $criteria = new OrderQueryCriteria(
+                    date('Y-m-d', $startTimestamp),
+                    date('Y-m-d', $endTimestamp),
+                    $memberid ? $memberid : null,
+                    $criteriaFilters,
+                    explode(',', $field)
+                );
+                $cursor = CursorCodec::decode($cursorToken, CursorCodec::INTEGER_TIME);
+                $queryService = new OrderQueryService(new LegacyDailyOrderRepository($OrderModel));
+                $resultPage = $queryService->searchForAdmin($criteria, $cursor, $rows);
+            } catch (\InvalidArgumentException $error) {
+                $this->error('订单查询条件或分页游标格式不正确');
+                return;
+            }
+            $list = $resultPage['items'];
+            $hasMore = $resultPage['has_more'];
+
+            $paginationParams = array(
+                'memberid' => $memberid,
+                'out_trade_id' => $out_trade_id,
+                'ddlx' => $ddlx,
+                'tongdao' => $tongdao,
+                'account' => $account,
+                'bank' => $bank,
+                'status' => $status,
+                'body' => $body,
+                'payamount' => $payamount,
+                'createtime' => $createtime,
+                'successtime' => $successtime,
+                'rows' => $rows,
             );
+            foreach ($paginationParams as $name => $value) {
+                if ($value === '' || $value === null || ($name === 'memberid' && !$value)) {
+                    unset($paginationParams[$name]);
+                }
+            }
+            $firstPageUrl = U('Admin/Order/index', $paginationParams);
+            if ($hasMore && $resultPage['next_cursor']) {
+                $paginationParams['cursor'] = CursorCodec::encode($resultPage['next_cursor']);
+                $nextPageUrl = U('Admin/Order/index', $paginationParams);
+            }
         }
         
         $redis = $this->redis_connect();
@@ -200,7 +258,10 @@ class OrderController extends BaseController
         $this->assign('uid', $adminUid);
         $this->assign('rows', $rows);
         $this->assign("list", $list);
-        $this->assign('page', $page->show());
+        $this->assign('cursor_token', $cursorToken);
+        $this->assign('has_more', $hasMore);
+        $this->assign('first_page_url', $firstPageUrl);
+        $this->assign('next_page_url', $nextPageUrl);
         $this->assign("isrootadmin", is_rootAdministrator());
         C('TOKEN_ON', false);
         $this->display();

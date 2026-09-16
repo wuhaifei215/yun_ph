@@ -40,11 +40,38 @@ abstract class AbstractLegacyDailyRepository
         return min(100, $limit);
     }
 
-    protected function rejectUnsupportedCursor($cursor)
+    protected function normalizeCursor($cursor, $timeType)
     {
-        if ($cursor !== null && $cursor !== '') {
-            throw new UnsupportedQueryException('Legacy cursor gateway is not implemented; OFFSET fallback is forbidden');
+        if ($cursor === null || $cursor === '') {
+            return null;
         }
+        if (!is_array($cursor) || !array_key_exists('time', $cursor) || !array_key_exists('id', $cursor)) {
+            throw new \InvalidArgumentException('Cursor requires time and id');
+        }
+
+        $id = filter_var($cursor['id'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+        if ($id === false) {
+            throw new \InvalidArgumentException('Invalid cursor id');
+        }
+
+        if ($timeType === 'integer') {
+            $time = filter_var($cursor['time'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+            if ($time === false) {
+                throw new \InvalidArgumentException('Invalid integer cursor time');
+            }
+        } elseif ($timeType === 'datetime') {
+            $time = trim((string) $cursor['time']);
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $time);
+            $errors = \DateTimeImmutable::getLastErrors();
+            if (!$date || ($errors !== false && ($errors['warning_count'] || $errors['error_count']))
+                || $date->format('Y-m-d H:i:s') !== $time) {
+                throw new \InvalidArgumentException('Invalid datetime cursor time');
+            }
+        } else {
+            throw new \InvalidArgumentException('Unsupported cursor time type');
+        }
+
+        return array('time' => $time, 'id' => $id);
     }
 
     protected function resultPage(array $rows, $limit, $timeField)

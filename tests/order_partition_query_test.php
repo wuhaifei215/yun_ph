@@ -157,6 +157,39 @@ namespace {
     check(strpos($model->capturedSql, 'ORDER BY id desc LIMIT 0,50') !== false,
         'Ordering and pagination are preserved');
 
+    $model->getOrderByDateRange(
+        'id,pay_orderid,pay_applydate',
+        $twoDayOptions,
+        '0,21',
+        'pay_applydate desc,id desc',
+        '',
+        array(
+            'max_days' => 7,
+            'max_execution_time' => 30000,
+            'cursor' => array('time' => 1789434000, 'id' => 123),
+        )
+    );
+    check(strpos($model->capturedSql,
+        '(pay_applydate < 1789434000 OR (pay_applydate = 1789434000 AND id < 123))') !== false,
+        'Order cursor uses the stable time and id boundary');
+    check(strpos($model->capturedSql, 'OFFSET') === false,
+        'Order cursor query never falls back to OFFSET');
+    $model->capturedSql = null;
+    try {
+        $model->getOrderByDateRange(
+            'id,pay_applydate',
+            $twoDayOptions,
+            '0,21',
+            'pay_applydate desc,id desc',
+            '',
+            array('cursor' => array('time' => '0 OR 1=1', 'id' => 123))
+        );
+        check(false, 'Unsafe order cursor was accepted');
+    } catch (\RuntimeException $error) {
+        check($model->capturedSql === null,
+            'Unsafe order cursor is rejected before SQL execution');
+    }
+
     $eightDayOptions = array(
         'pay_applydate' => array('between', array(
             strtotime('2026-09-08 00:00:00'),
@@ -273,6 +306,39 @@ namespace {
     check(substr_count($withdrawalModel->capturedSql, ' UNION ALL ') === 1,
         'Withdrawal two-day range generates exactly one UNION ALL');
 
+    $withdrawalModel->getOrderByDateRange(
+        'id,orderid,sqdatetime',
+        $withdrawalTwoDayOptions,
+        '0,16',
+        'sqdatetime desc,id desc',
+        '',
+        array(
+            'max_days' => 7,
+            'max_execution_time' => 30000,
+            'cursor' => array('time' => '2026-09-15 12:34:56', 'id' => 456),
+        )
+    );
+    check(strpos($withdrawalModel->capturedSql,
+        "(sqdatetime < '2026-09-15 12:34:56' OR (sqdatetime = '2026-09-15 12:34:56' AND id < 456))") !== false,
+        'Withdrawal cursor uses the stable time and id boundary');
+    check(strpos($withdrawalModel->capturedSql, 'OFFSET') === false,
+        'Withdrawal cursor query never falls back to OFFSET');
+    $withdrawalModel->capturedSql = null;
+    try {
+        $withdrawalModel->getOrderByDateRange(
+            'id,sqdatetime',
+            $withdrawalTwoDayOptions,
+            '0,16',
+            'sqdatetime desc,id desc',
+            '',
+            array('cursor' => array('time' => "2026-09-15 12:34:56' OR 1=1", 'id' => 456))
+        );
+        check(false, 'Unsafe withdrawal cursor was accepted');
+    } catch (\RuntimeException $error) {
+        check($withdrawalModel->capturedSql === null,
+            'Unsafe withdrawal cursor is rejected before SQL execution');
+    }
+
     $withdrawalEightDayOptions = array(
         'sqdatetime' => array('between', array(
             '2026-09-08 00:00:00',
@@ -308,6 +374,15 @@ namespace {
     );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
+    $adminIndexStart = strpos($adminController, 'public function index()');
+    $adminIndexEnd = strpos($adminController, 'public function indexCount()', $adminIndexStart);
+    $adminIndex = substr($adminController, $adminIndexStart, $adminIndexEnd - $adminIndexStart);
+    check(strpos($adminIndex, 'OrderQueryService') !== false,
+        'Admin order list uses the shared query service');
+    check(strpos($adminIndex, '->getCount(') === false,
+        'Admin order list no longer executes a total count query');
+    check(strpos($adminIndex, 'CursorCodec::decode') !== false,
+        'Admin order list accepts a validated cursor token');
     check(strpos($userController, "\$where['pay_memberid'] = 10000 + \$this->fans['uid'];") !== false,
         'User controller retains merchant isolation assignment');
     check(strpos($userController, 'findByOrderId($orderid') !== false,

@@ -192,6 +192,27 @@ class OrderModel extends DailyPartitionModel {
         return $sum;
     }
     
+    /**
+     * 构建固定字段的游标条件。游标值必须先完成整数校验，禁止接收 SQL 片段。
+     */
+    protected function buildPageCursorWhere($cursor) {
+        if ($cursor === null || $cursor === '') {
+            return '';
+        }
+        if (!is_array($cursor) || !array_key_exists('time', $cursor) || !array_key_exists('id', $cursor)) {
+            E('分页游标格式不正确');
+        }
+
+        $cursorTime = filter_var($cursor['time'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+        $cursorId = filter_var($cursor['id'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+        if ($cursorTime === false || $cursorId === false) {
+            E('分页游标格式不正确');
+        }
+
+        return '(pay_applydate < ' . $cursorTime
+            . ' OR (pay_applydate = ' . $cursorTime . ' AND id < ' . $cursorId . '))';
+    }
+
     // 按时间范围查询数据表
     public function getOrderByDateRange($field=array(), $options=array(), $limit='', $orderby='' , $groupby='', $queryOptions=array()) {
         $this->createTable();
@@ -220,9 +241,19 @@ class OrderModel extends DailyPartitionModel {
         }
         
         $where = '';
+        $whereParts = array();
         $optionstr = $this->new_parseOptions($options);
         if($optionstr){
-            $where .= " WHERE {$optionstr}";
+            $whereParts[] = '(' . $optionstr . ')';
+        }
+        $cursorWhere = $this->buildPageCursorWhere(
+            isset($queryOptions['cursor']) ? $queryOptions['cursor'] : null
+        );
+        if ($cursorWhere) {
+            $whereParts[] = $cursorWhere;
+        }
+        if ($whereParts) {
+            $where = ' WHERE ' . implode(' AND ', $whereParts);
         }
         $result = [];
         list($startdate, $enddate) = $this->new_parseDate($options);

@@ -57,16 +57,20 @@ final class LegacyDailyOrderRepository extends AbstractLegacyDailyRepository imp
         $limit = 20,
         $consistency = Consistency::EVENTUAL
     ) {
-        $this->rejectUnsupportedCursor($cursor);
         $this->applyConsistency($consistency);
         $limit = $this->normalizeLimit($limit);
+        $queryOptions = array('max_days' => 7, 'max_execution_time' => 30000);
+        $cursor = $this->normalizeCursor($cursor, 'integer');
+        if ($cursor !== null) {
+            $queryOptions['cursor'] = $cursor;
+        }
         $rows = $this->model->getOrderByDateRange(
             implode(',', $criteria->fields()),
             $criteria->toLegacyWhere(),
             '0,' . ($limit + 1),
             'pay_applydate desc,id desc',
             '',
-            array('max_days' => 31, 'max_execution_time' => 30000)
+            $queryOptions
         );
         return $this->resultPage((array) $rows, $limit, 'pay_applydate');
     }
