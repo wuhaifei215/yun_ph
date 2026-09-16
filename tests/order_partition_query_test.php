@@ -383,6 +383,28 @@ namespace {
         'Admin order list no longer executes a total count query');
     check(strpos($adminIndex, 'CursorCodec::decode') !== false,
         'Admin order list accepts a validated cursor token');
+    $adminFrozenStart = strpos($adminController, 'public function frozenOrder()');
+    $adminFrozenEnd = strpos($adminController, 'public function getAccount()', $adminFrozenStart);
+    $adminFrozen = substr(
+        $adminController,
+        $adminFrozenStart,
+        $adminFrozenEnd - $adminFrozenStart
+    );
+    check(strpos($adminFrozen, 'OrderQueryService') !== false,
+        'Admin frozen order list uses the shared query service');
+    check(strpos($adminFrozen, '->getCount(') === false
+        && strpos($adminFrozen, '$page->firstRow') === false,
+        'Admin frozen order list executes neither a total count nor OFFSET pagination');
+    check(strpos($adminFrozen, 'CursorCodec::INTEGER_TIME') !== false,
+        'Admin frozen order list accepts a validated cursor token');
+    $adminFrozenView = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/View/Order/frozenOrder.html'
+    );
+    check(strpos($adminFrozenView, '<{$page}>') === false
+        && strpos($adminFrozenView, 'next_page_url') !== false,
+        'Admin frozen order view uses cursor navigation');
+    check(strpos($adminFrozenView, 'name="a" value="frozenOrder"') !== false,
+        'Admin frozen order filters submit back to the frozen list');
     check(strpos($userController, "\$where['pay_memberid'] = 10000 + \$this->fans['uid'];") !== false,
         'User controller retains merchant isolation assignment');
     check(strpos($userController, 'findByOrderId($orderid') !== false,

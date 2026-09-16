@@ -35,7 +35,7 @@
         <form class="layui-form layui-form-pane form-search" action="" method="get" autocomplete="off" id="orderform">
           <input type="hidden" name="m" value="<{$model}>">
           <input type="hidden" name="c" value="Order">
-          <input type="hidden" name="a" value="index" id="action">
+          <input type="hidden" name="a" value="frozenOrder" id="action">
           <input type="hidden" name="p" value="1">
           <input type="hidden" name="rows" id="rows" value="<{$rows}>">
           <div class="layui-form-item layui-inline">
@@ -222,7 +222,15 @@
           <!--交易列表-->
           <div class="page">
               <form class="layui-form" action="" method="get" id="pageForm"  autocomplete="off">
-                  <{$page}>
+                  <div class="layui-box layui-laypage layui-laypage-default">
+                      <if condition="$cursor_token neq ''">
+                          <a class="prev layui-laypage-prev" href="javascript:history.back();">上一页</a>
+                          <a class="first laypage_first" href="<{$first_page_url|htmlspecialchars}>">首页</a>
+                      </if>
+                      <if condition="$has_more">
+                          <a class="next layui-laypage-next" href="<{$next_page_url|htmlspecialchars}>">下一页</a>
+                      </if>
+                  </div>
                   <select name="rows" style="height: 32px;" id="pageList" lay-ignore >
                       <option value="">显示条数</option>
                       <option <if condition="$rows neq '' && $rows eq 15">selected</if> value="15">15条</option>

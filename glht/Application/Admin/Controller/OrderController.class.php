@@ -1659,16 +1659,18 @@ class OrderController extends BaseController
         if (!$rows) {
             $rows = $size;
         }
+        $rows = max(1, min(100, intval($rows)));
         $OrderModel = D('Order');
-        $onlineQueryOptions = array(
-            'max_days' => 7,
-            'max_execution_time' => 30000,
-        );
+        $cursorToken = I('get.cursor', '', 'trim,string');
+        $hasMore = false;
+        $nextPageUrl = '';
+        $firstPageUrl = '';
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
 
         if ($orderid) {
+            $cursorToken = '';
             // 冻结订单精确查询同样只访问订单日期对应的一张表。
             $order = $OrderModel->findByOrderId($orderid, $field, $where);
             if ($order === false) {
@@ -1676,24 +1678,83 @@ class OrderController extends BaseController
                 return;
             }
             $list = $order ? array($order) : array();
-            $count = count($list);
-            $page = new Page($count, $rows);
         } else {
-            $count = $OrderModel->getCount($where, $onlineQueryOptions);
-            $page = new Page($count, $rows);
-            $list = $OrderModel->getOrderByDateRange(
-                $field,
-                $where,
-                $page->firstRow . ',' . $page->listRows,
-                'id desc',
-                '',
-                $onlineQueryOptions
+            $dateCondition = isset($where['pay_applydate'])
+                ? $where['pay_applydate']
+                : (isset($where['pay_successdate']) ? $where['pay_successdate'] : null);
+            if (!is_array($dateCondition) || !isset($dateCondition[1][0], $dateCondition[1][1])) {
+                $this->error('在线冻结订单查询必须指定日期范围');
+                return;
+            }
+            $startTimestamp = is_numeric($dateCondition[1][0])
+                ? intval($dateCondition[1][0])
+                : strtotime($dateCondition[1][0]);
+            $endTimestamp = is_numeric($dateCondition[1][1])
+                ? intval($dateCondition[1][1])
+                : strtotime($dateCondition[1][1]);
+            if (!$startTimestamp || !$endTimestamp) {
+                $this->error('冻结订单查询日期格式不正确');
+                return;
+            }
+
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            try {
+                $criteriaFilters = $where;
+                unset($criteriaFilters['pay_memberid']);
+                $criteria = new OrderQueryCriteria(
+                    date('Y-m-d', $startTimestamp),
+                    date('Y-m-d', $endTimestamp),
+                    $memberid ? $memberid : null,
+                    $criteriaFilters,
+                    explode(',', $field)
+                );
+                $cursor = CursorCodec::decode($cursorToken, CursorCodec::INTEGER_TIME);
+                $queryService = new OrderQueryService(new LegacyDailyOrderRepository($OrderModel));
+                $resultPage = $queryService->searchForAdmin($criteria, $cursor, $rows);
+            } catch (\InvalidArgumentException $error) {
+                $this->error('冻结订单查询条件或分页游标格式不正确');
+                return;
+            } catch (\RuntimeException $error) {
+                $this->error('在线冻结订单查询最多支持7天');
+                return;
+            }
+            $list = $resultPage['items'];
+            $hasMore = $resultPage['has_more'];
+
+            $paginationParams = array(
+                'memberid' => $memberid,
+                'out_trade_id' => $out_trade_id,
+                'ddlx' => $ddlx,
+                'tongdao' => $tongdao,
+                'account' => $account,
+                'bank' => $bank,
+                'body' => $body,
+                'payamount' => $payamount,
+                'createtime' => $createtime,
+                'successtime' => $successtime,
+                'lock_status' => $lock_status,
+                'rows' => $rows,
             );
+            foreach ($paginationParams as $name => $value) {
+                if ($value === '' || $value === null || ($name === 'memberid' && !$value)
+                    || ($name === 'lock_status' && !$value)) {
+                    unset($paginationParams[$name]);
+                }
+            }
+            $firstPageUrl = U('Admin/Order/frozenOrder', $paginationParams);
+            if ($hasMore && $resultPage['next_cursor']) {
+                $paginationParams['cursor'] = CursorCodec::encode($resultPage['next_cursor']);
+                $nextPageUrl = U('Admin/Order/frozenOrder', $paginationParams);
+            }
         }
 
         $this->assign('rows', $rows);
         $this->assign("list", $list);
-        $this->assign('page', $page->show());
+        $this->assign('cursor_token', $cursorToken);
+        $this->assign('has_more', $hasMore);
+        $this->assign('first_page_url', $firstPageUrl);
+        $this->assign('next_page_url', $nextPageUrl);
         $this->assign("isrootadmin", is_rootAdministrator());
         C('TOKEN_ON', false);
         $this->display();
