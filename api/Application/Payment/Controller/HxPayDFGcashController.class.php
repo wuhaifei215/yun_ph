@@ -101,10 +101,7 @@ class HxPayDFGcashController extends PaymentController
 
         log_place_order( $this->code . '_notifyurl', $orderid . '----异步回调', json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) );
 
-        $WttklistModel = D('Wttklist');
-        $date = date('Ymd', strtotime(substr($orderid, 1, 8)));
-        $tableName = $WttklistModel->getRealTableName($date);
-        $order = $WttklistModel->table($tableName)->where(['orderid' => $orderid])->find();
+        $order = $this->selectOrder(['orderid' => $orderid]);
         if (!$order) {
             log_place_order($this->code . '_notifyurl', $orderid . '----订单不存在', $orderid);
             $this->respondNotification('Order FAIL', 404);
@@ -150,13 +147,13 @@ class HxPayDFGcashController extends PaymentController
 
         $status = strtoupper((string) $result['status']);
         if ($status === 'SUCCESS') {
-            $this->changeStatus($order['id'], 2, ['memo' => '代付成功'], $tableName);
+            $this->changeStatus($order['id'], 2, ['memo' => '代付成功'], '', $orderid);
             log_place_order($this->code . '_notifyurl', $orderid . '----订单更新', '代付成功');
         } elseif (in_array($status, ['FAILED', 'REJECT', 'REFUND', 'CLOSED'], true)) {
             $error = !empty($result['errorMsg'])
                 ? (string) $result['errorMsg']
                 : (isset($response['msg']) ? (string) $response['msg'] : $status);
-            $this->changeStatus($order['id'],3,['memo' => '代付失败-' . $error],$tableName);
+            $this->changeStatus($order['id'], 3, ['memo' => '代付失败-' . $error], '', $orderid);
 
             log_place_order($this->code . '_notifyurl', $orderid . '----订单更新', '代付失败-' . $error);
         }
