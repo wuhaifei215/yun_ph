@@ -378,6 +378,12 @@ namespace {
     $apiPayController = file_get_contents(
         __DIR__ . '/../api/Application/Pay/Controller/PayController.class.php'
     );
+    $apiPayoutController = file_get_contents(
+        __DIR__ . '/../api/Application/Payment/Controller/CreateDFController.class.php'
+    );
+    $apiPayout2Controller = file_get_contents(
+        __DIR__ . '/../api/Application/Payment/Controller/CreateDF2Controller.class.php'
+    );
     check(substr_count($adminController, 'findByOrderId(') >= 2,
         'Admin normal and frozen lists use single-table lookup');
     $adminIndexStart = strpos($adminController, 'public function index()');
@@ -474,6 +480,24 @@ namespace {
     check(strpos($orderAdd, 'getRealTableName(') === false
         && strpos($orderAdd, '->table(') === false,
         'Central pay-in creation no longer selects a physical daily table');
+    foreach (array($apiPayoutController, $apiPayout2Controller) as $payoutCreationController) {
+        $payoutCreateStart = strpos($payoutCreationController, 'protected function doNext()');
+        $payoutCreateEnd = strpos($payoutCreationController, 'protected function getOrderId()', $payoutCreateStart);
+        $payoutCreate = substr(
+            $payoutCreationController,
+            $payoutCreateStart,
+            $payoutCreateEnd - $payoutCreateStart
+        );
+        check(strpos($payoutCreate, 'PayoutApplicationService') !== false
+            && strpos($payoutCreate, '->create($wttkData)') !== false,
+            'Central payout creation uses the shared application service');
+        check(strpos($payoutCreate, '$table = $Wttklist->getRealTableName') === false
+            && strpos($payoutCreate, '$res2 = $Wttklist->table(') === false,
+            'Central payout creation no longer selects a physical payout table');
+        check(strpos($payoutCreate, 'M()->startTrans();') !== false
+            && strpos($payoutCreate, 'M()->commit();') !== false,
+            'Central payout creation keeps balance, ledger, and payout in one transaction');
+    }
     check(strpos($userController, "\$where['pay_memberid'] = 10000 + \$this->fans['uid'];") !== false,
         'User controller retains merchant isolation assignment');
     check(strpos($userController, 'findByOrderId($orderid') !== false,
