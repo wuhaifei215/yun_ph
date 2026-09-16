@@ -12,6 +12,7 @@
 - 后台冻结与解冻通过 Repository 加锁读取和条件更新，订单、余额和流水继续处于原数据库事务中。
 - `api` 集中代收创建入口已通过 Order Application Service 写入 Legacy Repository。
 - `api` 两个集中代付创建入口已通过 Payout Application Service 写入，并保留原余额事务。
+- `open` 与 `glht` 的四个同类代付创建入口已同步接入 Payout Application Service。
 - Legacy 搜索使用 `(业务时间, id)` 游标和 `limit + 1`，不执行列表总数统计或深分页 OFFSET。
 - `glht` 后台代收订单列表是首个接入入口，Legacy 阶段继续保留 7 天和 30 秒保护。
 - `glht` 后台冻结订单列表已接入同一 Order Query Service，并保留冻结状态筛选。

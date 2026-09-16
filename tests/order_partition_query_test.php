@@ -480,7 +480,15 @@ namespace {
     check(strpos($orderAdd, 'getRealTableName(') === false
         && strpos($orderAdd, '->table(') === false,
         'Central pay-in creation no longer selects a physical daily table');
-    foreach (array($apiPayoutController, $apiPayout2Controller) as $payoutCreationController) {
+    $payoutCreationControllers = array(
+        $apiPayoutController,
+        $apiPayout2Controller,
+        file_get_contents(__DIR__ . '/../open/Application/Payment/Controller/CreateDFController.class.php'),
+        file_get_contents(__DIR__ . '/../open/Application/Payment/Controller/CreateDF2Controller.class.php'),
+        file_get_contents(__DIR__ . '/../glht/Application/Payment/Controller/CreateDFController.class.php'),
+        file_get_contents(__DIR__ . '/../glht/Application/Payment/Controller/CreateDF2Controller.class.php'),
+    );
+    foreach ($payoutCreationControllers as $payoutCreationController) {
         $payoutCreateStart = strpos($payoutCreationController, 'protected function doNext()');
         $payoutCreateEnd = strpos($payoutCreationController, 'protected function getOrderId()', $payoutCreateStart);
         $payoutCreate = substr(
