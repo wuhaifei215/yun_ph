@@ -23,4 +23,5 @@
 
 ```bash
 php -n tests/order_storage_foundation_test.php
+php -n tests/order_storage_architecture_guard_test.php
 ```

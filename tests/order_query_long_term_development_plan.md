@@ -98,6 +98,7 @@
 - [x] 建立订单与代付 Application Service，并将写模式锁定为 `legacy`。
 - [x] 将后台失败状态迁移接入 Order Application Service，移除全日表扫描。
 - [x] 将后台冻结/解冻的加锁读取和状态迁移接入 Order Application Service。
+- [x] 建立四套应用直接访问静态基线与只减不增的 CI 防扩散规则。
 - [ ] 完成全部在线入口迁移。
 - [ ] 完成写入口盘点与收口。
 - [ ] 进入 v2 DDL 设计与数据库验证。
