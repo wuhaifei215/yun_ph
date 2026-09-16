@@ -1010,6 +1010,7 @@ class WithdrawalController extends BaseController
     {
         $uid = session('admin_auth')['uid'];
         $id = I("request.id", 0, 'intval');
+        $orderid = I("request.orderid", '', 'trim,string,strip_tags,htmlspecialchars');
         
         $verifysms = 0;//是否可以短信验证
         $sms_is_open = smsStatus();
@@ -1085,28 +1086,23 @@ class WithdrawalController extends BaseController
             $userid = I('post.userid', 0, 'intval');
             $tkmoney = I('post.tkmoney');
 
-            if (!$id) {
+            if (!$id || !$orderid) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '操作失败']);
             }
             //开启事物
             M()->startTrans();
-            $map['id'] = $id;
-            $tableName = 'Wttklist';
-            $Wttklist = D('Wttklist');
-            $tables = $Wttklist->getTables();
-            foreach ($tables as $v){
-                $withdraw = $Wttklist->table($v)->where('id='.$id)->find();
-                if(!empty($withdraw)){
-                    $tableName = $v;
-                    break;
-                }
-            }
-            if (empty($withdraw)) {
+            require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+            $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+            $payoutQueryService = new \OrderStorage\Service\PayoutQueryService($repository);
+            $payoutApplicationService = new \OrderStorage\Service\PayoutApplicationService($repository);
+            $withdraw = $payoutQueryService->findForAdmin($orderid);
+            if (empty($withdraw) || (int) $withdraw['id'] !== $id) {
+                M()->rollback();
                 $this->ajaxReturn(['status' => 0, 'msg' => '提款申请不存在']);
             }
             $data           = [];
             $data["status"] = $status;
-            $wtStatus       = $Wttklist->table($tableName)->where(['id' => $id])->getField('status');
+            $wtStatus       = $withdraw['status'];
             if ($wtStatus > 1) {
                 M()->rollback();
                 $this->ajaxReturn(['status' => 0,'msg' => '订单当前状态不允许修改!']);
@@ -1176,7 +1172,14 @@ class WithdrawalController extends BaseController
             if(I('post.memo')) {
                 $data["memo"] = I('post.memo') . ' - ' . date('Y-m-d H:i:s') . ';' . $withdraw['memo'];
             }
-            $res = $Wttklist->table($tableName)->where($map)->save($data);
+            $targetStatus = $data['status'];
+            unset($data['status']);
+            $res = $payoutApplicationService->transitionStatusFromAllowed(
+                $orderid,
+                array(0, 1),
+                $targetStatus,
+                $data
+            );
 
             if ($res) {
                 if ($status == '2') {
@@ -1191,13 +1194,12 @@ class WithdrawalController extends BaseController
             $this->ajaxReturn(['status' => 0]);
 
         } else {
-            $Wttklist = D('Wttklist');
-            $tables = $Wttklist->getTables();
-            foreach ($tables as $v){
-                $withdraw = $Wttklist->table($v)->where(['id' => $id])->find();
-                if(!empty($withdraw)){
-                    break;
-                }
+            require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+            $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+            $withdraw = (new \OrderStorage\Service\PayoutQueryService($repository))
+                ->findForAdmin($orderid);
+            if (empty($withdraw) || (int) $withdraw['id'] !== $id) {
+                $this->error('提款申请不存在');
             }
             
             $this->assign('verifysms', $verifysms);

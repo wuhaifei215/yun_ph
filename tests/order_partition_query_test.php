@@ -585,6 +585,24 @@ namespace {
     check(substr_count($adminWithdrawalController, "'orderid' => \$withdraw['orderid']") >= 2
         && strpos($adminWithdrawalController, "'orderid' => \$orderid") !== false,
         'Admin single and batch refund calls pass the routable system order id');
+    $editStatusStart = strpos($adminWithdrawalController, 'public function editwtStatus()');
+    $editStatusEnd = strpos($adminWithdrawalController, 'public function refund()', $editStatusStart);
+    $editStatus = substr(
+        $adminWithdrawalController,
+        $editStatusStart,
+        $editStatusEnd - $editStatusStart
+    );
+    check(strpos($editStatus, 'findForAdmin($orderid)') !== false
+        && strpos($editStatus, 'transitionStatusFromAllowed(') !== false,
+        'Admin manual payout status changes use routed exact reads and conditional writes');
+    check(strpos($editStatus, 'getTables()') === false
+        && strpos($editStatus, '->table(') === false,
+        'Admin manual payout status changes do not scan or select physical tables');
+    $editStatusView = file_get_contents(
+        __DIR__ . '/../glht/Application/Admin/View/Withdrawal/editwtStatus.html'
+    );
+    check(strpos($editStatusView, 'name="orderid"') !== false,
+        'Admin manual payout form preserves the system order id');
     foreach (array(
         array($apiCommonFunctions, $apiAutodfController),
         array($openCommonFunctions, $openAutodfController),
