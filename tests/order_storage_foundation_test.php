@@ -313,6 +313,10 @@ checkFoundation($capturingPayoutRepository->arguments[3] === Consistency::EVENTU
 $payoutService->findForUser('Q2026091612345', 7);
 checkFoundation($capturingPayoutRepository->arguments[2] === Consistency::STRONG,
     'Exact payout lookup defaults to Primary');
+$payoutService->findForAdmin('Q2026091612345');
+checkFoundation($capturingPayoutRepository->arguments[1] === null
+    && $capturingPayoutRepository->arguments[2] === Consistency::STRONG,
+    'Admin exact payout lookup uses Primary without tenant injection');
 $payoutApplicationService = new PayoutApplicationService($capturingPayoutRepository, 'legacy');
 checkFoundation($payoutApplicationService->create(array('sqdatetime' => '2026-09-16 10:00:00')) === 12
     && $capturingPayoutRepository->method === 'create',

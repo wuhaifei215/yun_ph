@@ -24,6 +24,15 @@ final class PayoutQueryService
         );
     }
 
+    public function findForAdmin($orderId, $allowReplica = false)
+    {
+        return $this->repository->findBySystemOrderId(
+            $orderId,
+            null,
+            $allowReplica ? Consistency::EVENTUAL : Consistency::STRONG
+        );
+    }
+
     public function searchForUser(
         PayoutQueryCriteria $criteria,
         $authenticatedUserId,
