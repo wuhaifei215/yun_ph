@@ -720,6 +720,22 @@ namespace {
         check(substr_count($paymentIndexController, ", \$tableName, \$v['orderid']);") >= 3,
             'Payout task supplies system order ids to the routed callback state handler');
     }
+    foreach (array(
+        'api/Application/Payment/Controller/CBPayBDDFController.class.php',
+        'glht/Application/Payment/Controller/CBPayBDDFController.class.php',
+        'api/Application/Payment/Controller/G982PayDFController.class.php',
+        'glht/Application/Payment/Controller/G982PayDFController.class.php',
+    ) as $callbackPath) {
+        $callbackController = file_get_contents(__DIR__ . '/../' . $callbackPath);
+        $notifyStart = strpos($callbackController, 'public function notifyurl()');
+        $notifyEnd = strpos($callbackController, 'public function PaymentQuery(', $notifyStart);
+        $notifyMethod = substr($callbackController, $notifyStart, $notifyEnd - $notifyStart);
+        check(strpos($notifyMethod, "\$this->selectOrder(['orderid' => \$orderid])") !== false
+            && strpos($notifyMethod, ", '', \$orderid);") !== false,
+            'Payout callback uses the shared exact lookup and routed state handler: ' . $callbackPath);
+        check(strpos($notifyMethod, '$Wttklistmodel->getRealTableName($date)') === false,
+            'Payout callback no longer selects a physical daily table: ' . $callbackPath);
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(
