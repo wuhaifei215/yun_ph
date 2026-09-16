@@ -545,6 +545,17 @@ namespace {
         && strpos($editMoney, 'M()->commit();') !== false
         && strpos($editMoney, 'M()->rollback();') !== false,
         'Pay-in settlement keeps order, balance, and ledger changes in one transaction');
+    $payinRepairStart = strpos($apiPayController, 'public function bufa()');
+    $payinRepairEnd = strpos($apiPayController, 'protected function showmessage(', $payinRepairStart);
+    $payinRepair = substr(
+        $apiPayController,
+        $payinRepairStart,
+        $payinRepairEnd - $payinRepairStart
+    );
+    check(substr_count($payinRepair, '$this->getOrder(') === 2
+        && strpos($payinRepair, 'getRealTableName(') === false
+        && strpos($payinRepair, '->table(') === false,
+        'Pay-in repair and browser status checks use the shared exact lookup');
     foreach (array(
         'api/Application/Pay/Controller/HxPayGcashController.class.php',
         'api/Application/Pay/Controller/HxPayMayaController.class.php',

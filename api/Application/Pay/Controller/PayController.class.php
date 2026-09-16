@@ -919,10 +919,8 @@ class PayController extends Controller
         header('Content-type:text/html;charset=utf-8');
         $TransID = I("get.TransID", '', 'string,strip_tags,htmlspecialchars');
         $PayName = I("get.tongdao", '', 'string,strip_tags,htmlspecialchars');
-        $Order = D("Order");
-        $date = date('Ymd', strtotime(substr($TransID, 0, 8)));  //获取订单日期
-        $pay_status = $Order->table($Order->getRealTableName($date))->where(array("pay_orderid" => $TransID))->getField("pay_status");
-        if (intval($pay_status) == 1) {
+        $order = $this->getOrder($TransID);
+        if (intval(isset($order['pay_status']) ? $order['pay_status'] : 0) == 1) {
             echo("订单号：" . $TransID . "|" . $PayName . "已补发服务器点对点通知，请稍后刷新查看结果！<a href='javascript:window.close();'>关闭</a>");
             $this->EditMoney($TransID, $PayName, 0);
         } else {
@@ -938,9 +936,7 @@ class PayController extends Controller
     public function checkstatus()
     {
         $orderid = I("post.orderid", '', 'string,strip_tags,htmlspecialchars');
-        $Order = D("Order");
-        $date = date('Ymd', strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $order = $Order->table($Order->getRealTableName($date))->where(array('pay_orderid' => $orderid))->find();
+        $order = $this->getOrder($orderid);
         if ($order['pay_status'] != 0) {
             echo json_encode(array('status' => 'ok', 'callback' => $this->_site . "Pay_" . $order['pay_tongdao'] . "_callbackurl.html?orderid="
                 . $orderid . "&pay_memberid=" . $order['pay_memberid'] . '&bankcode=' . $order['pay_bankcode']));
