@@ -11,6 +11,7 @@
 - `glht` 后台代收订单列表是首个接入入口，Legacy 阶段继续保留 7 天和 30 秒保护。
 - `glht` 后台普通代付和 U 下发列表已接入 Payout Query Service，并使用相同保护。
 - `glht` 与独立 `user` 商户代收列表已接入 Order Query Service；普通商户由服务层注入认证商户号，通道代理保留原通道范围。
+- `glht` 与独立 `user` 商户代付记录已接入 Payout Query Service，由服务层注入认证用户 ID。
 - 当前不创建 v2 表、不双写、不改变生产数据位置。
 
 测试命令：

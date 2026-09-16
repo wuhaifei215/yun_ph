@@ -444,6 +444,29 @@ namespace {
         'User withdrawal controller retains user isolation assignment');
     check(strpos($userWithdrawalController, 'findByOrderId($orderid') !== false,
         'User withdrawal list uses single-table lookup');
+    $userPaymentStart = strpos($userWithdrawalController, 'public function payment()');
+    $userPaymentEnd = strpos($userWithdrawalController, '//统计汇总信息', $userPaymentStart);
+    $userPaymentQuery = substr(
+        $userWithdrawalController,
+        $userPaymentStart,
+        $userPaymentEnd - $userPaymentStart
+    );
+    check(strpos($userPaymentQuery, 'PayoutQueryService') !== false
+        && strpos($userPaymentQuery, 'searchForUser(') !== false,
+        'Merchant payout list uses the shared service with authenticated user injection');
+    check(strpos($userPaymentQuery, 'CursorCodec::DATETIME_TIME') !== false,
+        'Merchant payout list accepts a validated datetime cursor');
+    check(strpos($userPaymentQuery, '->getCount(') === false
+        && strpos($userPaymentQuery, '$page->firstRow') === false,
+        'Merchant payout list executes neither a total count nor OFFSET pagination');
+    $merchantPayoutView = file_get_contents(
+        __DIR__ . '/../glht/Application/User/View/Withdrawal/payment.html'
+    );
+    check(strpos($merchantPayoutView, '<{$page}>') === false
+        && strpos($merchantPayoutView, 'next_page_url') !== false,
+        'Merchant payout view uses cursor navigation');
+    check(strpos($merchantPayoutView, '1000条') === false,
+        'Merchant payout view enforces the 100-row maximum');
 
     $normalizeLineEndings = function ($source) {
         return rtrim(str_replace(array("\r\n", "\r"), "\n", $source), "\n");
@@ -500,6 +523,11 @@ namespace {
     )) === $normalizeLineEndings(file_get_contents(
         __DIR__ . '/../user/Application/User/Controller/WithdrawalController.class.php'
     )), 'Standalone user withdrawal controller matches glht user controller');
+    check($normalizeLineEndings(file_get_contents(
+        __DIR__ . '/../glht/Application/User/View/Withdrawal/payment.html'
+    )) === $normalizeLineEndings(file_get_contents(
+        __DIR__ . '/../user/Application/User/View/Withdrawal/payment.html'
+    )), 'Standalone user payout view matches glht user view');
 
     echo 'OK (' . $checks . " behavioral checks)\n";
 }

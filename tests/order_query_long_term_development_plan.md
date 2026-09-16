@@ -91,7 +91,8 @@
 - [x] 完成 Legacy Repository 的游标查询网关并接入首个只读控制器。
 - [x] 将后台代付列表迁移到共享 Payout Query Service。
 - [x] 将 `glht` 与独立 `user` 商户代收列表迁移到共享 Order Query Service。
-- [ ] 将 `glht` 与独立 `user` 商户代付列表迁移到共享 Payout Query Service。
+- [x] 将 `glht` 与独立 `user` 商户代付列表迁移到共享 Payout Query Service。
+- [ ] 盘点并迁移剩余在线订单与代付查询入口。
 - [ ] 完成全部在线入口迁移。
 - [ ] 完成写入口盘点与收口。
 - [ ] 进入 v2 DDL 设计与数据库验证。
