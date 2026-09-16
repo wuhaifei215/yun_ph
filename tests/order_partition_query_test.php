@@ -601,6 +601,23 @@ namespace {
         'api/Application/Pay/Controller/QQVNBankWapController.class.php',
         'api/Application/Pay/Controller/U88PayGcashController.class.php',
         'api/Application/Pay/Controller/UPISKPayController.class.php',
+        'api/Application/Pay/Controller/VN196PayController.class.php',
+        'api/Application/Pay/Controller/Vn8VNBankScanController.class.php',
+        'api/Application/Pay/Controller/Vn8VNBanktoCardController.class.php',
+        'api/Application/Pay/Controller/Vn8VNBankWapController.class.php',
+        'api/Application/Pay/Controller/Vn8VNMomoController.class.php',
+        'api/Application/Pay/Controller/VnSPayBankScanController.class.php',
+        'api/Application/Pay/Controller/WinPayCeShiController.class.php',
+        'api/Application/Pay/Controller/WinPayController.class.php',
+        'api/Application/Pay/Controller/WinPayMayaController.class.php',
+        'api/Application/Pay/Controller/WinPayMxnController.class.php',
+        'api/Application/Pay/Controller/WinPayPakController.class.php',
+        'api/Application/Pay/Controller/WinPayScanController.class.php',
+        'api/Application/Pay/Controller/World2VNBankScanController.class.php',
+        'api/Application/Pay/Controller/WorldVNBankScanController.class.php',
+        'api/Application/Pay/Controller/WorldVNMomoController.class.php',
+        'api/Application/Pay/Controller/WorldVNVtpayController.class.php',
+        'api/Application/Pay/Controller/WorldVNZaloController.class.php',
     ) as $payinCallbackPath) {
         $payinCallbackController = file_get_contents(__DIR__ . '/../' . $payinCallbackPath);
         $payinNotifyStart = strpos($payinCallbackController, 'public function notifyurl()');

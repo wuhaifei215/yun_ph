@@ -112,11 +112,7 @@ class VnSPayBankScanController extends PayController
         
         
         $result = $arrayData['data'];
-        $OrderModel = D('Order');
-        $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $tablename = $OrderModel->getRealTableName($date);
-
-        $orderList = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();
+        $orderList = $this->getOrder($orderid);
         if (!$orderList) return;
 
         //验证IP白名单
