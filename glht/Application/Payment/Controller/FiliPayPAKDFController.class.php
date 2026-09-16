@@ -94,10 +94,7 @@ class FiliPayPAKDFController extends PaymentController
         log_place_order($this->code . '_notifyurl', $orderid . "----异步回调", file_get_contents("php://input"));    //日志
         
         $tableName ='';
-        $Wttklistmodel = D('Wttklist');
-        $date = date('Ymd',strtotime(substr($orderid, 1, 8)));  //获取订单日期
-        $tableName = $Wttklistmodel->getRealTableName($date);
-        $Order = $Wttklistmodel->table($tableName)->where(['orderid' => $orderid])->find();
+        $Order = $this->selectOrder(['orderid' => $orderid]);
         
         // $Order = $this->selectOrder(['orderid' => $orderid]);
         if (!$Order) {
@@ -127,14 +124,14 @@ class FiliPayPAKDFController extends PaymentController
                 $data = [
                     'memo' => '代付成功',
                 ];
-                $this->changeStatus($Order['id'], 2, $data, $tableName);
+                $this->changeStatus($Order['id'], 2, $data, '', $orderid);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
             } elseif ($re_data['orderStatus'] === 2) {
                 //代付失败
                 $data = [
                     'memo' => '代付失败-' . $re_data['msg'],
                 ];
-                $this->changeStatus($Order['id'], 3, $data, $tableName);
+                $this->changeStatus($Order['id'], 3, $data, '', $orderid);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付失败");    //日志
             }
             $json_result = "success";
