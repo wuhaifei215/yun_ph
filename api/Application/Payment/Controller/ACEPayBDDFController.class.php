@@ -85,13 +85,7 @@ class ACEPayBDDFController extends PaymentController
         //log_place_order($this->code . '_notifyserver', $orderid . "----异步回调报文头", json_encode($_SERVER));    //日志
         log_place_order($this->code . '_notifyurl', $orderid . "----异步回调", file_get_contents("php://input"));    //日志
         
-        $tableName ='';
-        $Wttklistmodel = D('Wttklist');
-        $date = date('Ymd',strtotime(substr($orderid, 1, 8)));  //获取订单日期
-        $tableName = $Wttklistmodel->getRealTableName($date);
-        $Order = $Wttklistmodel->table($tableName)->where(['orderid' => $orderid])->find();
-        
-        // $Order = $this->selectOrder(['orderid' => $orderid]);
+        $Order = $this->selectOrder(['orderid' => $orderid]);
         if (!$Order) {
             log_place_order($this->code . '_notifyurl', $orderid . '----没有查询到Order！ ', $orderid);
             exit;
@@ -117,14 +111,14 @@ class ACEPayBDDFController extends PaymentController
                 $data = [
                     'memo' => '代付成功',
                 ];
-                $this->changeStatus($Order['id'], 2, $data, $tableName);
+                $this->changeStatus($Order['id'], 2, $data, '', $orderid);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付成功");    //日志
             } elseif ($re_data['PaymentOrderStatusId'] === 3) {
                 //代付失败
                 $data = [
                     'memo' => '代付失败-' . $re_data['FailedMessage'],
                 ];
-                $this->changeStatus($Order['id'], 3, $data, $tableName);
+                $this->changeStatus($Order['id'], 3, $data, '', $orderid);
                 log_place_order($this->code . '_notifyurl', $orderid, "----代付失败");    //日志
             }
             $json_result = "ok";
