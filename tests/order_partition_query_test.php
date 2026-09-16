@@ -581,6 +581,16 @@ namespace {
         'api/Application/Pay/Controller/InrWakeSKPayController.class.php',
         'api/Application/Pay/Controller/InrWakeTigerPayController.class.php',
         'api/Application/Pay/Controller/InrWapMasterPayController.class.php',
+        'api/Application/Pay/Controller/InrWapNinePayController.class.php',
+        'api/Application/Pay/Controller/InrWapSKPayController.class.php',
+        'api/Application/Pay/Controller/InrWapTigerPayController.class.php',
+        'api/Application/Pay/Controller/Maya196PayController.class.php',
+        'api/Application/Pay/Controller/Maya982PayController.class.php',
+        'api/Application/Pay/Controller/MayaAliPayController.class.php',
+        'api/Application/Pay/Controller/MayaFiliPayController.class.php',
+        'api/Application/Pay/Controller/MayaMyPayController.class.php',
+        'api/Application/Pay/Controller/MayaWMPayController.class.php',
+        'api/Application/Pay/Controller/Pak2TigerPayController.class.php',
     ) as $payinCallbackPath) {
         $payinCallbackController = file_get_contents(__DIR__ . '/../' . $payinCallbackPath);
         $payinNotifyStart = strpos($payinCallbackController, 'public function notifyurl()');
