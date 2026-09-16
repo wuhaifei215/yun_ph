@@ -613,6 +613,17 @@ namespace {
         && strpos($refund, '$Wttklistmodel') === false
         && strpos($refund, '$WttklistTableName') === false,
         'Admin payout reversal conditionally updates through the application service');
+    $notifyAllStart = strpos($adminWithdrawalController, 'public function notifyAllOrder()');
+    $notifyAllEnd = strpos($adminWithdrawalController, 'public function submitDf()', $notifyAllStart);
+    $notifyAll = substr(
+        $adminWithdrawalController,
+        $notifyAllStart,
+        $notifyAllEnd - $notifyAllStart
+    );
+    check(strpos($notifyAll, 'findForAdmin($orderid)') !== false
+        && strpos($notifyAll, 'getTables()') === false
+        && strpos($notifyAll, '->table(') === false,
+        'Admin batch notification resolves selected system order ids without partition scans');
     $refundAllStart = strpos($adminWithdrawalController, 'public function refundAll()');
     $refundAllEnd = strpos($adminWithdrawalController, 'public function exportpayment()', $refundAllStart);
     $refundAll = substr(

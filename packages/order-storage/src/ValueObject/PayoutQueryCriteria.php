@@ -17,7 +17,7 @@ final class PayoutQueryCriteria extends AbstractQueryCriteria
         return array(
             'id', 'orderid', 'userid', 'out_trade_no', 'sqdatetime', 'cldatetime',
             'status', 'tkmoney', 'sxfmoney', 'money', 'cost', 'df_id', 'paytype',
-            'df_charge_type', 'memo'
+            'df_charge_type', 'memo', 'notifyurl'
         );
     }
 
@@ -27,7 +27,7 @@ final class PayoutQueryCriteria extends AbstractQueryCriteria
             'id', 'orderid', 'userid', 'out_trade_no', 'sqdatetime', 'cldatetime',
             'status', 'tkmoney', 'sxfmoney', 'money', 'cost', 'df_id', 'paytype',
             'bankname', 'bankzhiname', 'banknumber', 'bankfullname', 'memo', 'code',
-            'bankcode', 'df_name', 'type', 'df_type', 'df_charge_type'
+            'bankcode', 'df_name', 'type', 'df_type', 'df_charge_type', 'notifyurl'
         );
     }
 

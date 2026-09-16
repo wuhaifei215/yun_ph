@@ -514,20 +514,20 @@
     //一键补发通知
     $('#notifyAllOrder').on('click', function(){
         var loading = '';
-        var id = '';
+        var orderid = '';
         $('.checkIds').each(function(){
             var _this = $(this);
             if( _this.is(':checked')  ){
-                id = id + _this.val() + ',';
+                orderid = orderid + _this.data('orderid') + ',';
             }
         });
 
-        if(id){
+        if(orderid){
             layer.confirm('确认要提交吗？',function(index) {
                 $.ajax({
                     url: "<{:U('Admin/Withdrawal/notifyAllOrder')}>",
                     type: 'post',
-                    data: {'ids':id},
+                    data: {'ids':orderid},
                     beforeSend:function(){
                       loading=layer.load();
     			    },

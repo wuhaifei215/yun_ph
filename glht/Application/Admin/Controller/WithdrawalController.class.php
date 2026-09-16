@@ -1427,40 +1427,30 @@ class WithdrawalController extends BaseController
     {
         UserLogService::HTwrite(3, '一键补发通知', '一键补发通知');
         if (IS_POST) {
-            $ids = I('request.ids');
-            if (!$ids) {
+            $orderids = I('request.ids');
+            if (!$orderids) {
                 $this->ajaxReturn(['status' => 0, 'msg' => "请选择订单！"]);
             }
-            $ids_array = explode(',', $ids);
-            if (empty($ids_array)) {
+            $orderidArray = array_filter(explode(',', $orderids));
+            if (empty($orderidArray)) {
                 $this->ajaxReturn(['status' => 0, 'msg' => "参数错误！"]);
-            } else {
-                if (count($ids_array) > 1) {
-                    
-                    $redis = redis_connect();
-                    
-                    $Wttklistmodel = D('Wttklist');
-                    $tables = $Wttklistmodel->getTables();
-                    $maps['notifyurl'] = ['neq', ''];
-                    $maps['status'] = ['in', ["2", "4"]];
-                    
-                    foreach ($ids_array as $idv){
-                        if($idv>0){
-                            $maps['id'] = ['eq', $idv];
-                            foreach ($tables as $v){
-                                $list = $Wttklistmodel->table($v)->field('orderid')->where($maps)->find();
-                                // echo  $Wttklistmodel->table($v)->getLastSql();
-                                if(!empty($list)){
-                                    $re = $redis->rPush('notifyList_DF_BuFa', $list['orderid']);
-                                    var_dump($re);
-                                    break;
-                                }
-                            }
-                            
-                        }
-                    }
-                    $this->ajaxReturn(['status' => 'seccess']);
+            }
+            require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+            $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+            $payoutQueryService = new \OrderStorage\Service\PayoutQueryService($repository);
+            $redis = redis_connect();
+            $queued = 0;
+            foreach ($orderidArray as $orderid) {
+                $payout = $payoutQueryService->findForAdmin($orderid);
+                if ($payout
+                    && in_array((int) $payout['status'], array(2, 4), true)
+                    && $payout['notifyurl'] !== '') {
+                    $redis->rPush('notifyList_DF_BuFa', $payout['orderid']);
+                    $queued++;
                 }
+            }
+            if ($queued > 0) {
+                $this->ajaxReturn(['status' => 'seccess', 'msg' => '已加入补发队列']);
             }
         }
         $this->ajaxReturn(['status' => 'error']);
