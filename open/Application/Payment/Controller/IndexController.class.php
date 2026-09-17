@@ -228,7 +228,7 @@ class IndexController extends PaymentController{
             showSuccess('查询成功,请在页面刷新后查看订单状态！');
         }
     }
-    
+
     //凭证查询
     public function voucher(){
         //https://popen.yunpay.me/Payment_Index_voucher.html?casOrdNo=P2025042311495780197695882
@@ -245,34 +245,32 @@ class IndexController extends PaymentController{
         //     return;
         // } 
         if($info['status'] == 2 || $info['status'] == 3){
-            if($info['df_id'] == 37){
-                if(strtotime($info['cldatetime']) > strtotime('2025-10-09 19:00:00')){
-                    $voucherrData = [
-                        'status'=>'Successful',
-                        'amount'=>sprintf('%.2f', $info['tkmoney']),
-                        'channel_name'=>$info['additional'],
-                        'accountName'=>$info['bankfullname'],
-                        'accountNumber'=>$info['banknumber'],
-                        'type'=>$info['type'],
-                        'reference_no'=>$info['billno'],
-                        'cldatetime'=>$info['cldatetime'],
-                    ];
-                }else{
-                    echo '请联系客服获取!';
-                    return;
-                }
+            if($info['billno'] && $info['additional']){
+                $voucherrData = [
+                    'status'=>'Successful',
+                    'amount'=>sprintf('%.2f', $info['tkmoney']),
+                    'channel_name'=>$info['additional'],
+                    'accountName'=>$info['bankfullname'],
+                    'accountNumber'=>$info['banknumber'],
+                    'type'=>$info['type'],
+                    'reference_no'=>$info['billno'],
+                    'cldatetime'=>$info['cldatetime'],
+                ];
             }else{
                 $where['id'] = $info['df_id'];
                 $pfa_list = M('PayForAnother')->where($where)->find();
                 
                 $voucherrData = R('Payment/'.$pfa_list['code'].'/PaymentVoucher', [$info, $pfa_list]);
             }
-            if($voucherrData === false){
+            if(empty($voucherrData)){
                 echo '请联系客服获取!';
                 return;
             } 
             $this->assign('list', $voucherrData);
-		    $this->display("Public/form");
+            $this->display("Public/form");
+        }else{
+            echo '订单状态异常，请联系客服获取!';
+            return;
         }
     }
 }

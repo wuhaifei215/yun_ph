@@ -54,9 +54,8 @@
         .trans-no {
             text-align: left;
             color: #222;
-            /* font-size: 3.6vw; */
-            font-size: 2rem;
-            font-weight: bold;
+            font-size: 4rem;
+            font-weight: 800;
             word-wrap: break-word;
             word-break: normal;
         }
@@ -69,6 +68,7 @@
         }
 
         .info-box {
+            padding-left: 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -311,80 +311,45 @@
 <div class="container" style="max-width: 41.4rem; margin: 0 auto;">
     <div class="payment-view">
         <div class="payment-main">
-            <div id="cid" class="trans-no" style="margin: 10px"></div>
-            <div class="info-wrap">
-                <div class="trans-no">Data e hora</div>
-                <div class="info-box" data-v-21d2de45="">
-                    <div class="key" data-v-21d2de45=""><{$list.date}></div>
-                    <div class="val" data-v-21d2de45=""></div>
+            <div class="trans-no">InstaPay Cash Out</div>
+            <div class="trans-no"><{$list.status}>
+                <div class="trans-no" style="padding:0 30px;"><hr /></div>
+                <div class="trans-no" style="font-size:24px;">Your cash out is completed.</div>
+                <div class="trans-no" style="font-size:24px;">Please see the details below:</div>
+                <!--<br/>-->
+                <div class="info-box" style="font-size:24px;color:#999">Order Summary</div>
+                <div class="info-box" style="font-size:20px;color:#999">Cash out amount:</div>
+                <div class="trans-no" style="padding:0 10px;">₽ <{$list.amount}></div>
+
+                <div class="info-box" >
+                    <div class="key" >Channel name: <{$list.channel_name}></div>
                 </div>
-            </div>
-            <div class="info-wrap">
-                <div style="display: flex; justify-content: space-between;">
-                    <div class="trans-no">Destino</div>
-                    <div class="trans-no">CPF / CNPJ</div>
+
+                <div class="info-box" >
+                    <div class="key" >Account name：<{$list.accountName}></div>
                 </div>
-                <div class="info-box" data-v-21d2de45="">
-                    <div class="key" data-v-21d2de45=""><{$list.name}></div>
-                    <div class="val" data-v-21d2de45=""><{$list.cpf}></div>
+                <div class="info-box" >
+                    <div class="key" >Account number：<{$list.accountNumber}></div>
                 </div>
-            </div>
-            <div class="info-wrap">
-                <div class="trans-no">Instituicao</div>
-                <div class="info-box" data-v-21d2de45="">
-                    <div class="key" data-v-21d2de45=""><{$list.bankname}></div>
-                    <div class="val" data-v-21d2de45=""></div>
+                <div class="info-box" >
+                    <div class="key" >Receiving bank：<{$list.type}></div>
                 </div>
-            </div>
-            <div class="info-wrap">
-                <div class="trans-no">Chave</div>
-                <div class="info-box" data-v-21d2de45="">
-                    <div class="key" data-v-21d2de45=""><{$list.account}></div>
-                    <div class="val" data-v-21d2de45=""></div>
+                <div class="info-box" >
+                    <div class="key" >Reference No.：<{$list.reference_no}></div>
+                    <div class="val" ></div>
                 </div>
-            </div>
-            <div class="info-wrap">
-                <div class="trans-no">Pix Key</div>
-                <div class="info-box" data-v-21d2de45="">
-                    <div class="key" data-v-21d2de45=""><{$list.pixkey}></div>
-                    <div class="val" data-v-21d2de45=""></div>
+                <div class="info-box" >
+                    <div class="key" >Completed at：UTC+8 <{$list.cldatetime}></div>
+                    <div class="val" ></div>
                 </div>
-            </div>
-            <div class="info-wrap">
-                <div class="trans-no">Status</div>
-                <div class="info-box" data-v-21d2de45="">
-                    <div class="key" data-v-21d2de45=""><{$list.status}></div>
-                    <div class="val" data-v-21d2de45=""></div>
-                </div>
-            </div>
-            <div class="info-wrap">
-                <div class="trans-no">Valor</div>
-                <div class="info-box" data-v-21d2de45="">
-                    <div class="key" data-v-21d2de45="" style="color: red;">R$ <{$list.amount}></div>
-                    <div class="val" data-v-21d2de45=""></div>
-                </div>
-            </div>
-            <div class="info-wrap">
-                <div class="trans-no">Id da transacao</div>
-                <div class="info-box" data-v-21d2de45="">
-                    <div class="key" data-v-21d2de45=""><{$list.eid}></div>
-                    <div class="val" data-v-21d2de45=""></div>
-                </div>
-            </div>
-            <div class="info-wrap">
-                <div class="trans-no">Identificador</div>
-                <div class="info-box" data-v-21d2de45="">
-                    <div class="key" data-v-21d2de45=""><{$list.order}></div>
-                    <div class="val" data-v-21d2de45=""></div>
-                </div>
+
             </div>
         </div>
     </div>
-</div>
 
 
-<script type="text/javascript">
+    <script type="text/javascript">
 
 
-</script>
+    </script>
 </body></html>
