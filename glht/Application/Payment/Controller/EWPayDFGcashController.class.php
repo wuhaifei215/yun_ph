@@ -342,29 +342,34 @@ AAA;
         return $return;
     }
 
-    // public function PaymentVoucher($data, $config){
-    //     if(isset($data['three_orderid'])){
-    //         $post_data = [
-    //             'custId' => $config['mch_id'],
-    //             'appId' => $config['appid'],
-    //             'order' => $data['orderid'],
-    //         ];
-    //         $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
-    //         log_place_order($this->code . '_PaymentVoucher', $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
-    //         $returnContent = $this->http_post_json('https://api.winpay.site/br/voucherData.json', $post_data);
-    //         log_place_order($this->code . '_PaymentVoucher', $data['orderid'] . "----返回", $returnContent);    //日志
-    //         $result = json_decode($returnContent, true);
+    public function PaymentVoucher($data, $config){
+        $post_data = [
+            'merchantNo' => $config['mch_id'],
+            'merchantOrder' => $data['orderid'],
+            'dateTime' => date('ymdHis'),
+        ];
+        $post_data["signature"] = $this->get_sign($post_data, $config['signkey']);
+        log_place_order($this->code . '_PaymentVoucher', $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
+        $returnContent = $this->http_post_json('https://{apiUrl}/withdraw/receipt/query', $post_data);
+        log_place_order($this->code . '_PaymentVoucher', $data['orderid'] . "----返回", $returnContent);    //日志
+        $result = json_decode($returnContent, true);
 
-    //         if(!empty($result)){
-    //             return  $result;
-    //         }else{
-    //             return false;
-    //         }
-    //     }else{
-    //         return false;
-    //     }
-
-    // }
+        if(!empty($result) && $result['code'] == 0){
+            $voucherrData = [
+                'status'=>'Successful',
+                'amount'=>sprintf('%.2f', $data['tkmoney']),
+                'channel_name'=> "InstaPay",
+                'accountName'=>$data['bankfullname'],
+                'accountNumber'=>$data['banknumber'],
+                'type'=>$data['type'],
+                'reference_no'=>$result['data']['providerReferenceNo'],
+                'cldatetime'=>$data['cldatetime'],
+            ];
+            return  $voucherrData;
+        }else{
+            return false;
+        }
+    }
 
     //发送post请求，提交json字符串
     private function http_post_json($url, $data)
