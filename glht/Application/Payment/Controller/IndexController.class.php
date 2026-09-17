@@ -248,13 +248,13 @@ class IndexController extends PaymentController{
             if($info['billno'] && $info['additional']){
                 $voucherrData = [
                     'status'=>'Successful',
-                    'amount'=>sprintf('%.2f', $info['tkmoney']),
-                    'channel_name'=>$info['additional'],
-                    'accountName'=>$info['bankfullname'],
-                    'accountNumber'=>$info['banknumber'],
-                    'type'=>$info['type'],
-                    'reference_no'=>$info['billno'],
-                    'cldatetime'=>$info['cldatetime'],
+                    "amount" => sprintf("%.2f", $info['tkmoney']),
+                    "channelName" => $info['additional'],
+                    "accountName" => $info['bankfullname'],
+                    "accountNumber" => $info['banknumber'],
+                    "type" => $info['type'],
+                    "referenceNo" => $info['billno'],
+                    "cldatetime" => $info['cldatetime'],
                 ];
             }else{
                 $where['id'] = $info['df_id'];
