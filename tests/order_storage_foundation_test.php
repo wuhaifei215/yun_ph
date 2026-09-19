@@ -306,6 +306,9 @@ expectFoundationException(LogicException::class, function () use ($capturingOrde
 }, 'Dual order writes stay disabled before migration gates pass');
 
 $payoutCriteria = new PayoutQueryCriteria('2026-09-16', '2026-09-16', 88);
+checkFoundation(in_array('notifycount', $payoutCriteria->fields(), true)
+    && in_array('last_notify_time', $payoutCriteria->fields(), true),
+    'Exact payout reads include downstream notification metadata');
 $adminPayoutFields = explode(',',
     'id,userid,orderid,out_trade_no,banknumber,bankfullname,tkmoney,sxfmoney,money,'
     . 'sqdatetime,cldatetime,status,memo,code,bankcode,df_id,df_name,type,df_type'

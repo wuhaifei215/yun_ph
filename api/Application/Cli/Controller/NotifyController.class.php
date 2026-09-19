@@ -4,6 +4,9 @@ namespace Cli\Controller;
 
 use \think\Controller;
 use Think\Log;
+use OrderStorage\Repository\LegacyDailyOrderRepository;
+use OrderStorage\Service\OrderApplicationService;
+use OrderStorage\Service\OrderQueryService;
 
 /**
  * @author mapeijian
@@ -43,17 +46,19 @@ class NotifyController extends Controller
         }
         echo $time . " orderId_" . $orderKey . "\n";
         $list_msg = $redis->get($orderKey);
-        
-        $m_Order = D("Order");
-        $date = date('Ymd', strtotime(substr($orderKey, 0, 8)));  //获取订单日期
-        $talbe = $m_Order->getRealTableName($date);
+
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $orderRepository = new LegacyDailyOrderRepository(D('Order'));
+        $orderQueryService = new OrderQueryService($orderRepository);
+        $orderApplicationService = new OrderApplicationService($orderRepository);
         if(!empty($list_msg)){
             $order_info =  json_decode($list_msg,true);
         }else{
-            $order_info = $m_Order->table($talbe)->where(['pay_orderid' => $orderKey])->find();
+            $order_info = $orderQueryService->findForAdmin($orderKey);
         }
         if(!$order_info || empty($order_info)){
             echo $time . " [" . date('Y-m-d H:i:s'). "] 不需要处理\n";
+            return false;
         }
         $return_array = [ // 返回字段
             "memberid" => $order_info["pay_memberid"], // 商户ID
@@ -108,18 +113,14 @@ class NotifyController extends Controller
         log_server_notify($order_info["pay_orderid"], $order_info["pay_notifyurl"], $notifystr, $httpCode, $contents);
 
         if ($contents == 'OK') {
-            //更新交易状态
-            $order_where = [
-                'id' => $order_info['id'],
-                'pay_orderid' => $order_info["pay_orderid"],
-            ];
-            $order_result = $m_Order->table($talbe)->where($order_where)->setField("pay_status", 2);
-            
-            // log_server_notify($order_info["pay_orderid"], $order_info["pay_notifyurl"], 'sql', $m_Order->getLastSql(), '');
-            
-            // 订单信息存入缓存
-            $order_info['pay_status'] = 2;
-            $redis->set($order_info['pay_orderid'],json_encode($order_info),3600 * 2);
+            $order_result = (int) $order_info['pay_status'] === 2
+                ? true
+                : $orderApplicationService->transitionStatus($orderKey, 1, 2);
+            if ($order_result) {
+                // 订单信息存入缓存
+                $order_info['pay_status'] = 2;
+                $redis->set($order_info['pay_orderid'],json_encode($order_info),3600 * 2);
+            }
         } else {
 //                    $this->jiankong($order_info['pay_orderid']);
         }

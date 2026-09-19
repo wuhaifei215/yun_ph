@@ -1065,6 +1065,43 @@ namespace {
         check(strpos($notifyMethod, '$Wttklistmodel->getRealTableName($date)') === false,
             'Payout callback no longer selects a physical daily table: ' . $callbackPath);
     }
+    foreach (array(
+        'api/Application/Cli/Controller/NotifyController.class.php',
+        'open/Application/Cli/Controller/NotifyController.class.php',
+    ) as $orderNotifyPath) {
+        $orderNotifyController = file_get_contents(__DIR__ . '/../' . $orderNotifyPath);
+        check(strpos($orderNotifyController, 'OrderQueryService') !== false
+            && strpos($orderNotifyController, 'findForAdmin($orderKey)') !== false,
+            'CLI order notification uses the shared exact lookup: ' . $orderNotifyPath);
+        check(strpos($orderNotifyController, 'OrderApplicationService') !== false
+            && strpos($orderNotifyController, 'transitionStatus($orderKey, 1, 2)') !== false,
+            'CLI order notification uses the shared conditional state transition: '
+                . $orderNotifyPath);
+        check(strpos($orderNotifyController, 'getRealTableName(') === false
+            && strpos($orderNotifyController, '->table(') === false,
+            'CLI order notification no longer selects a physical daily table: '
+                . $orderNotifyPath);
+    }
+    foreach (array(
+        'api/Application/Cli/Controller/NotifyDFController.class.php',
+        'open/Application/Cli/Controller/NotifyDFController.class.php',
+        'api/Application/Cli/Controller/NotifyDFBuFaController.class.php',
+    ) as $payoutNotifyPath) {
+        $payoutNotifyController = file_get_contents(__DIR__ . '/../' . $payoutNotifyPath);
+        check(strpos($payoutNotifyController, 'PayoutQueryService') !== false
+            && strpos($payoutNotifyController, 'findForAdmin($orderKey)') !== false,
+            'CLI payout notification uses the shared exact lookup: ' . $payoutNotifyPath);
+        check(strpos($payoutNotifyController, 'PayoutApplicationService') !== false
+            && strpos($payoutNotifyController, '->transitionStatus(') !== false
+            && strpos($payoutNotifyController, "'notifycount'") !== false
+            && strpos($payoutNotifyController, "'last_notify_time'") !== false,
+            'CLI payout notification writes status and metadata through the shared service: '
+                . $payoutNotifyPath);
+        check(strpos($payoutNotifyController, 'getRealTableName(') === false
+            && strpos($payoutNotifyController, '->table(') === false,
+            'CLI payout notification no longer selects a physical daily table: '
+                . $payoutNotifyPath);
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

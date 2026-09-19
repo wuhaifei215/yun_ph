@@ -4,6 +4,9 @@ namespace Cli\Controller;
 
 use \think\Controller;
 use Think\Log;
+use OrderStorage\Repository\LegacyDailyPayoutRepository;
+use OrderStorage\Service\PayoutApplicationService;
+use OrderStorage\Service\PayoutQueryService;
 
 /**
  * @author mapeijian
@@ -36,17 +39,19 @@ class NotifyDFController extends Controller
         }
         echo "orderId_" . $orderKey;
         $list_msg = $redis->get($orderKey);
-        
-        $WttklistModel = D('Wttklist');
-        $date = date('Ymd', strtotime(substr($orderKey, 1, 8)));  //获取订单日期
-        $talbe = $WttklistModel->getRealTableName($date);
+
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $payoutRepository = new LegacyDailyPayoutRepository(D('Wttklist'));
+        $payoutQueryService = new PayoutQueryService($payoutRepository);
+        $payoutApplicationService = new PayoutApplicationService($payoutRepository);
         if(!empty($list_msg)){
             $wttklist =  json_decode($list_msg,true);
         }else{
-            $wttklist = $WttklistModel->table($talbe)->where(['orderid' => $orderKey])->find();
+            $wttklist = $payoutQueryService->findForAdmin($orderKey);
         }
         if(!$wttklist || empty($wttklist)){
             echo "[" . date('Y-m-d H:i:s'). "] 不需要处理\n";
+            return false;
         }
         $return_array = [ // 返回字段
             "memberid" => $wttklist['userid'] + 10000, // 商户ID
@@ -81,16 +86,16 @@ class NotifyDFController extends Controller
         PaymentLogs( 'Automatic_Notify','orderid: ' . $wttklist['orderid'] . " 通知地址：". $wttklist['notifyurl']."\r\n通知参数: ". json_encode($return_array)."\r\n返回内容: ".$res);
     
         if($res == 'OK'){
-            switch ($wttklist['status']){
-                case 2:
-                    $set['status'] = 3;
-                    break;
-                case 4:
-                    $set['status'] = 5;
-                    break;
-            }
-            $re = $WttklistModel->table($talbe)->where(['orderid' => $orderKey])->setField($set);
-            // echo $WttklistModel->table($talbe)->getlastSql();
+            $expectedStatus = (int) $wttklist['status'];
+            $targetStatus = $expectedStatus === 2
+                ? 3
+                : ($expectedStatus === 4 ? 5 : $expectedStatus);
+            $payoutApplicationService->transitionStatus(
+                $orderKey,
+                $expectedStatus,
+                $targetStatus,
+                $set
+            );
             return true;
         }
         // echo "[" . date('Y-m-d H:i:s'). "] 自动代付任务结束\n\n";
