@@ -1146,6 +1146,17 @@ namespace {
     check(strpos($orderQueryTask, 'getRealTableName(') === false
         && strpos($orderQueryTask, '->table(') === false,
         'CLI order query task no longer selects a physical daily table');
+    $secondOrderQueryTaskPath = 'api/Application/Cli/Controller/QueryOrder2Controller.class.php';
+    $secondOrderQueryTask = file_get_contents(__DIR__ . '/../' . $secondOrderQueryTaskPath);
+    check(strpos($secondOrderQueryTask, "'num' => array('eq', 1)") !== false
+        && strpos($secondOrderQueryTask, "(int) \$order['num'] !== 1") !== false,
+        'Second CLI order query task accepts the intended second-pass state');
+    check(strpos($secondOrderQueryTask, 'transitionQueryLock($orderId, 1, 2)') !== false
+        && substr_count($secondOrderQueryTask, 'transitionQueryLock($orderId, 2, 0)') === 2,
+        'Second CLI order query task claims and releases its query state with CAS');
+    check(strpos($secondOrderQueryTask, 'getRealTableName(') === false
+        && strpos($secondOrderQueryTask, '->table(') === false,
+        'Second CLI order query task no longer selects a physical daily table');
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(
