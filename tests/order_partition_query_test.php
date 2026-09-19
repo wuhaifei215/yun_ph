@@ -1212,6 +1212,10 @@ namespace {
         'open/Application/Telegram/Controller/ApiNewController.class.php',
         'glht/Application/Telegram/Controller/ApiNewController.class.php',
         'user/Application/Telegram/Controller/ApiNewController.class.php',
+        'api/Application/Telegram/Controller/Api2Controller.class.php',
+        'glht/Application/Telegram/Controller/Api2Controller.class.php',
+        'user/Application/Telegram/Controller/Api2Controller.class.php',
+        'api/Application/Telegram/Controller/ApiOldController.class.php',
     ) as $telegramQueryPath) {
         $telegramQuery = file_get_contents(__DIR__ . '/../' . $telegramQueryPath);
         check(strpos($telegramQuery, 'findRecentForMerchantByReference(') !== false
