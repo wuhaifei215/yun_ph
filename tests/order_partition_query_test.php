@@ -1244,6 +1244,22 @@ namespace {
             && strpos($automaticPayoutQuery, "M('Wttklist')") === false,
             'Automatic payout query records bounded attempts through the shared service: '
                 . $automaticPayoutPath);
+        $submitStart = strpos($automaticPayout, 'private function doDf2(');
+        $submitEnd = strpos($automaticPayout, 'public function dfQuery()', $submitStart);
+        $automaticPayoutSubmit = substr(
+            $automaticPayout,
+            $submitStart,
+            $submitEnd - $submitStart
+        );
+        check(strpos($automaticPayoutSubmit, 'findPendingQueryCandidatesForAdmin(') !== false
+            && strpos($automaticPayoutSubmit, 'getAutomaticSubmissionTotalsForUser(') !== false,
+            'Automatic payout submission uses shared candidates and daily totals: '
+                . $automaticPayoutPath);
+        check(strpos($automaticPayoutSubmit, 'acquireSubmissionLock(') !== false
+            && strpos($automaticPayoutSubmit, 'finishSubmissionAttempt(') !== false
+            && strpos($automaticPayoutSubmit, "M('Wttklist')") === false,
+            'Automatic payout submission uses the shared lock lifecycle: '
+                . $automaticPayoutPath);
     }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);

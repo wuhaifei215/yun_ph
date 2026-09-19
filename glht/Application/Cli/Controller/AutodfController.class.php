@@ -165,17 +165,28 @@ class AutodfController extends Controller
     private function doDf2($config)
     {
         $success = $fail = 0;
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        $queryService = new \OrderStorage\Service\PayoutQueryService($repository);
+        $applicationService = new \OrderStorage\Service\PayoutApplicationService($repository);
         //每次执行100条，尝试提交次数超过5次的不处理，优先处理申请时间较早的，尝试提交次数少的代付申请
-        $map['status'] = '0';
-        $map['userid'] =['neq',2];
-        // $map['auto_submit_try'] = ['lt','5'];
-        $map['auto_submit_try'] = '0';
-        $map['df_lock'] = '0';
-        $map['lock_time'] = '0';
+        $filters = array(
+            'status' => array('eq', 0),
+            'userid' => array('neq', 2),
+            'auto_submit_try' => array('eq', 0),
+            'df_lock' => array('eq', 0),
+            'lock_time' => array('eq', 0),
+        );
         if($config['auto_df_maxmoney']>0) {
-            $map['money'] = ['elt', $config['auto_df_maxmoney']];//单笔最大金额限制
+            $filters['money'] = array('elt', $config['auto_df_maxmoney']);
         }
-        $lists = M('Wttklist')->where($map)->order('id ASC, auto_submit_try ASC')->limit(0,100)->select();
+        $criteria = new \OrderStorage\ValueObject\PayoutQueryCriteria(
+            date('Y-m-d'),
+            date('Y-m-d'),
+            null,
+            $filters
+        );
+        $lists = $queryService->findPendingQueryCandidatesForAdmin($criteria, 100);
         log_place_order('autoDF', "===================================================", '');    //日志
         // Log::record("本次计划任务处理".count($lists).'个订单'."\n", Log::INFO);
         log_place_order('autoDF', "本次计划任务处理", count($lists).'个订单');    //日志
@@ -183,9 +194,12 @@ class AutodfController extends Controller
         foreach($lists as $k => $v) {
             log_place_order('autoDF', "ID", $v['id'].',订单号：' . $v['orderid']);    //日志
             //确认该订单为未处理订单
-            $res = M('Wttklist')->where(['id'=>$v['id'], 'df_lock'=>'0', 'lock_time'=>'0'])->find();
-            if(!$res){
-                log_place_order('autoDF', "ID", $v['id']. ',订单号：' . $v['orderid'] . ',订单已加锁');    //日志
+            $candidateId = $v['id'];
+            $orderId = $v['orderid'];
+            $v = $queryService->findForAdmin($orderId);
+            if(!$v || (int) $v['status'] !== 0 || (int) $v['df_lock'] !== 0
+                || (int) $v['lock_time'] !== 0){
+                log_place_order('autoDF', "ID", $candidateId. ',订单号：' . $orderId . ',订单已加锁');    //日志
                 // Log::record("ID：".$v['id']."订单已加锁，已处理", Log::INFO);
                 continue;
             }
@@ -232,25 +246,20 @@ class AutodfController extends Controller
             if($v['additional']) {
                 $v['additional'] = json_decode($v['additional'],true);
             }
+            $totals = ($config['auto_df_max_count'] > 0 || $config['auto_df_max_sum'] > 0)
+                ? $queryService->getAutomaticSubmissionTotalsForUser($v['userid'], date('Y-m-d'))
+                : array('count' => 0, 'amount' => '0');
             if($config['auto_df_max_count']>0) {//商户每天自动代付笔数限制
-                $map['userid']     = $v['userid'];
-                $map['sqdatetime'] = ['between', [date('Y-m-d') . ' 00:00:00', date('Y-m-d') . ' 23:59:59']];
-                $map['is_auto'] = 1;
-                $count = M('Wttklist')->where($map)->count();
-                if($count>=$config['auto_df_max_count']) {
-                    M('Wttklist')->where(['id'=>$v['id']])->save(['last_submit_time'=>time(),'auto_submit_try'=>['exp','auto_submit_try+1'],'df_lock'=>0]);
+                if($totals['count'] >= $config['auto_df_max_count']) {
+                    $applicationService->recordSkippedSubmissionAttempt($v['orderid']);
                     $this->logAutoDf($v['id'], 1, 0, '超过商户每天自动代付笔数限制');
                     $fail++;
                     continue;
                 }
             }
             if($config['auto_df_max_sum']>0) {//自动代付商户每天最大总金额
-                $map['userid']     = $v['userid'];
-                $map['sqdatetime'] = ['between', [date('Y-m-d') . ' 00:00:00', date('Y-m-d') . ' 23:59:59']];
-                $map['is_auto'] = 1;
-                $sum = M('Wttklist')->where($map)->sum('tkmoney');
-                if($sum>=$config['auto_df_max_sum']) {
-                    M('Wttklist')->where(['id'=>$v['id']])->save(['last_submit_time'=>time(),'auto_submit_try'=>['exp','auto_submit_try+1'],'df_lock'=>0]);
+                if($totals['amount'] >= $config['auto_df_max_sum']) {
+                    $applicationService->recordSkippedSubmissionAttempt($v['orderid']);
                     $this->logAutoDf($v['id'], 1, 0, '商户每天自动代付最大总金额限制');
                     $fail++;
                     continue;
@@ -258,7 +267,7 @@ class AutodfController extends Controller
             }
             $v['money'] = round($v['money'],2);
             //加锁防止重复提交
-            $res = M('Wttklist')->where(['id'=>$v['id'], 'df_lock'=>0])->save(['df_lock' => 1, 'lock_time' => time()]);
+            $res = $applicationService->acquireSubmissionLock($v['orderid']);
             if(!$res) {
                 log_place_order('autoDF', "ID", $v['id'].',加锁失败');    //日志
                 // Log::record("ID：".$v['id']."加锁失败", Log::INFO);
@@ -268,7 +277,7 @@ class AutodfController extends Controller
                 $result = R('Payment/' . $channel['code'] . '/PaymentExec', [$v, $channel]);
                 // var_dump($result);
                 if (FALSE === $result) {
-                    M('Wttklist')->where(['id' => $v['id']])->save(['last_submit_time' => time(), 'auto_submit_try' => ['exp', 'auto_submit_try+1'], 'df_lock' => 0]);
+                    $applicationService->finishSubmissionAttempt($v['orderid'], false);
                     $this->logAutoDf($v['id'], 1, 0, '提交失败');
                     $fail++;
                     log_place_order('autoDF', "ID", $v['id'].',服务器请求失败');    //日志
@@ -290,14 +299,15 @@ class AutodfController extends Controller
                         $this->handle($v['id'], $result['status'], $data, $v['orderid']);
                         $this->logAutoDf($v['id'], 1, $result['status'], $result['msg']);
                         $success++;
-                        M('Wttklist')->where(['id' => $v['id']])->save(['is_auto' => 1, 'last_submit_time' => time(), 'auto_submit_try' => ['exp', 'auto_submit_try+1'], 'df_lock' => 0]);
+                        $applicationService->finishSubmissionAttempt($v['orderid'], true);
                     } else {
+                        $applicationService->releaseSubmissionLock($v['orderid']);
                         log_place_order('autoDF', "ID", $v['id'].",返回值异常：".$result);    //日志
                         // Log::record("ID：".$v['id']."返回值异常：".$result, Log::INFO);
                     }
                 }
             } catch (\Exception $e) {
-                M('Wttklist')->where(['id' => $v['id']])->setField('df_lock', 0);
+                $applicationService->releaseSubmissionLock($v['orderid']);
                 log_place_order('autoDF', "ID", $v['id'].",捕获异常：".$e->getMessage());    //日志
                 // Log::record("ID：".$v['id']."捕获异常：".$e->getMessage(), Log::INFO);
             }

@@ -27,7 +27,7 @@
 | 同步导出 | Admin/User 的 `export*` 动作 | 仍按日表同步扫描 | Reporting Store + Job Queue |
 | 代收创建/回调 | `api/Application/Pay/Controller`、`open` 对应入口、`Pay::completeOrder` | 集中创建、标准回调精确读取、入账状态迁移、补发、商户查单、CLI 通知及两轮自动查单已接入；其他特殊入口待收口 | Order Application Service，Primary 强一致 |
 | 代付创建/回调 | `api/Application/Payment/Controller`、`glht/Application/Payment/Controller`、商户代付申请 | 集中创建、标准回调状态、第三方订单号写入、凭证、商户查单、CLI 通知、执行队列及自动查单已接入 | Payout Application Service，Primary 强一致 |
-| 补单/通知/任务 | Repost、补发通知、Telegram、自动代付任务 | 代收通知与两轮查单、代付通知、补发通知、执行与查单、自动代付主任务查单，以及 Telegram 审核、通知和各版本查单已接入；自动代付提交与风控聚合待收口 | Application Service，幂等状态迁移 |
+| 补单/通知/任务 | Repost、补发通知、Telegram、自动代付任务 | 代收通知与两轮查单、代付通知、补发通知、执行与查单、自动代付主任务的启用提交/查单路径，以及 Telegram 审核、通知和各版本查单已接入；停用的旧提交方法待清理 | Application Service，幂等状态迁移 |
 | 后台人工状态 | 设置失败、冻结、解冻 | 已接入 Application Service；复杂成功入账仍由原 Pay 服务处理 | 保持余额与状态同事务 |
 
 ## 3. 收口顺序

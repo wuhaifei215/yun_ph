@@ -85,6 +85,14 @@ final class PayoutQueryService
         return $this->repository->findPendingQueryCandidates($criteria, $limit);
     }
 
+    public function getAutomaticSubmissionTotalsForUser($userId, $date)
+    {
+        return $this->repository->getAutomaticSubmissionTotals(
+            $this->requireTenantId($userId),
+            $date
+        );
+    }
+
     private function requireTenantId($tenantId)
     {
         if (!is_numeric($tenantId) || (int) $tenantId <= 0) {

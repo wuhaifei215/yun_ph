@@ -22,6 +22,10 @@ interface PayoutRepositoryInterface
 
     public function recordQueryAttempt($orderId, $maximumAttempts);
 
+    public function getAutomaticSubmissionTotals($userId, $date);
+
+    public function recordSkippedSubmissionAttempt($orderId, $attemptedAt);
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong');
 
     public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong');

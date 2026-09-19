@@ -173,6 +173,18 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         $this->arguments = func_get_args();
         return 1;
     }
+    public function getAutomaticSubmissionTotals($userId, $date)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('count' => 2, 'amount' => '30.00');
+    }
+    public function recordSkippedSubmissionAttempt($orderId, $attemptedAt)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong')
     {
         $this->method = __FUNCTION__;
@@ -437,6 +449,11 @@ checkFoundation($capturingPayoutRepository->method === 'findPendingQueryCandidat
     && $capturingPayoutRepository->arguments === array($payoutCriteria, 100)
     && $pendingPayouts[0]['id'] === 1,
     'Background payout query candidates delegate to the Primary repository path');
+$automaticTotals = $payoutService->getAutomaticSubmissionTotalsForUser(7, '2026-09-16');
+checkFoundation($capturingPayoutRepository->method === 'getAutomaticSubmissionTotals'
+    && $capturingPayoutRepository->arguments === array(7, '2026-09-16')
+    && $automaticTotals['amount'] === '30.00',
+    'Automatic payout totals inject the authenticated user');
 $datedPayout = $payoutService->findForUserByMerchantOrderIdOnDate(
     'merchant-123',
     '2026-09-16',
@@ -482,6 +499,10 @@ $payoutApplicationService->recordQueryAttempt('Q2026091612345', 2);
 checkFoundation($capturingPayoutRepository->method === 'recordQueryAttempt'
     && $capturingPayoutRepository->arguments === array('Q2026091612345', 2),
     'Payout application service delegates the bounded query-attempt increment');
+$payoutApplicationService->recordSkippedSubmissionAttempt('Q2026091612345', 123458);
+checkFoundation($capturingPayoutRepository->method === 'recordSkippedSubmissionAttempt'
+    && $capturingPayoutRepository->arguments === array('Q2026091612345', 123458),
+    'Payout application service records a skipped submission attempt');
 $lockedPayout = $payoutApplicationService->lockForStatusChange('Q2026091612345', array(0, 1));
 checkFoundation($capturingPayoutRepository->method === 'findBySystemOrderIdForUpdate'
     && $lockedPayout['status'] === 0,

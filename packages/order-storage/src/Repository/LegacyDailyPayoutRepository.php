@@ -145,6 +145,47 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
             ->save(array('auto_query_num' => array('exp', 'auto_query_num+1')));
     }
 
+    public function getAutomaticSubmissionTotals($userId, $date)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $criteria = new PayoutQueryCriteria(
+            $date,
+            $date,
+            (int) $userId,
+            array('is_auto' => array('eq', 1))
+        );
+        $rows = $this->model->getOrderByDateRange(
+            'COUNT(id) AS order_count,SUM(tkmoney) AS total_amount',
+            $criteria->toLegacyWhere(),
+            '',
+            '',
+            '',
+            array('max_days' => 1, 'max_execution_time' => 30000)
+        );
+        $row = $rows ? $rows[0] : array();
+        return array(
+            'count' => isset($row['order_count']) ? (int) $row['order_count'] : 0,
+            'amount' => isset($row['total_amount']) ? (string) $row['total_amount'] : '0',
+        );
+    }
+
+    public function recordSkippedSubmissionAttempt($orderId, $attemptedAt)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'status' => array('eq', 0),
+                'df_lock' => array('eq', 0),
+            ))
+            ->save(array(
+                'last_submit_time' => (int) $attemptedAt,
+                'auto_submit_try' => array('exp', 'auto_submit_try+1'),
+            ));
+    }
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = Consistency::STRONG)
     {
         $this->applyConsistency($consistency);

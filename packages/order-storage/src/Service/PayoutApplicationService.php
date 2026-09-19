@@ -65,6 +65,15 @@ final class PayoutApplicationService
         return $this->repository->recordQueryAttempt($orderId, $maximumAttempts);
     }
 
+    public function recordSkippedSubmissionAttempt($orderId, $attemptedAt = null)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->recordSkippedSubmissionAttempt(
+            $orderId,
+            $attemptedAt === null ? time() : (int) $attemptedAt
+        );
+    }
+
     public function transitionStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
         WriteMode::requireLegacy($this->writeMode);
