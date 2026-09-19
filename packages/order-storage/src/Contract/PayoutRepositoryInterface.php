@@ -18,6 +18,8 @@ interface PayoutRepositoryInterface
 
     public function releaseSubmissionLock($orderId);
 
+    public function releaseExpiredSubmissionLock($orderId, $expiredBefore);
+
     public function findPendingQueryCandidates(PayoutQueryCriteria $criteria, $limit = 100);
 
     public function recordQueryAttempt($orderId, $maximumAttempts);

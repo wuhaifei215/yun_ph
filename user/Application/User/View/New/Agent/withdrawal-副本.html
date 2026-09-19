@@ -157,11 +157,11 @@
                                             </if>
                                             <if condition="$vo['status'] eq 0">
                                                 <a class="layui-btn layui-btn-warm layui-btn-small"
-                                                   onclick="submitPayment(this, '<{$vo[id]}>','exec')">提交代付</a>
+                                                   onclick="submitPayment(this, '<{$vo[orderid]}>','exec')">提交代付</a>
                                             </if>
                                             <if condition="$vo['status'] eq 1">
                                                 <a class="layui-btn layui-btn-warm layui-btn-small"
-                                                   onclick="submitPayment(this, '<{$vo[id]}>','query')">代付查询</a>
+                                                   onclick="submitPayment(this, '<{$vo[orderid]}>','query')">代付查询</a>
                                             </if>
                                         </td>
                                     </tr>

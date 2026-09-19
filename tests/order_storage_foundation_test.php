@@ -161,6 +161,12 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         $this->arguments = func_get_args();
         return 1;
     }
+    public function releaseExpiredSubmissionLock($orderId, $expiredBefore)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function findPendingQueryCandidates(PayoutQueryCriteria $criteria, $limit = 100)
     {
         $this->method = __FUNCTION__;
@@ -495,6 +501,10 @@ checkFoundation($capturingPayoutRepository->method === 'finishSubmissionAttempt'
 $payoutApplicationService->releaseSubmissionLock('Q2026091612345');
 checkFoundation($capturingPayoutRepository->method === 'releaseSubmissionLock',
     'Payout application service delegates submission lock release');
+$payoutApplicationService->releaseExpiredSubmissionLock('Q2026091612345', 123000);
+checkFoundation($capturingPayoutRepository->method === 'releaseExpiredSubmissionLock'
+    && $capturingPayoutRepository->arguments === array('Q2026091612345', 123000),
+    'Payout application service delegates conditional expired lock release');
 $payoutApplicationService->recordQueryAttempt('Q2026091612345', 2);
 checkFoundation($capturingPayoutRepository->method === 'recordQueryAttempt'
     && $capturingPayoutRepository->arguments === array('Q2026091612345', 2),

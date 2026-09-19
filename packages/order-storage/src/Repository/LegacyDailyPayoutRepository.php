@@ -114,6 +114,21 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
             ->save(array('df_lock' => 0));
     }
 
+    public function releaseExpiredSubmissionLock($orderId, $expiredBefore)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'status' => array('eq', 0),
+                'df_lock' => array('eq', 1),
+                'lock_time' => array(array('gt', 0), array('lt', (int) $expiredBefore)),
+            ))
+            ->save(array('df_lock' => 0, 'lock_time' => 0));
+    }
+
     public function findPendingQueryCandidates(PayoutQueryCriteria $criteria, $limit = 100)
     {
         $this->applyConsistency(Consistency::STRONG);

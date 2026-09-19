@@ -59,6 +59,15 @@ final class PayoutApplicationService
         return $this->repository->releaseSubmissionLock($orderId);
     }
 
+    public function releaseExpiredSubmissionLock($orderId, $expiredBefore)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->releaseExpiredSubmissionLock(
+            $orderId,
+            (int) $expiredBefore
+        );
+    }
+
     public function recordQueryAttempt($orderId, $maximumAttempts)
     {
         WriteMode::requireLegacy($this->writeMode);

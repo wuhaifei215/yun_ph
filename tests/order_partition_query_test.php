@@ -865,7 +865,8 @@ namespace {
         && strpos($userHandle, 'transitionStatusFromAllowed(') !== false
         && strpos($userHandle, 'getTables()') === false,
         'Inherited user payout handler uses routed exact reads and conditional writes');
-    check(substr_count($userPaymentIndexController, "\$v['orderid']);") >= 3,
+    check(substr_count($userPaymentIndexController, ", '', \$orderId);") >= 2
+        && strpos($userPaymentIndexController, ", '', \$v['orderid']);") !== false,
         'User payout task carries the system order id into its inherited handler');
     $userDfpayHandleStart = strpos($userDfpayController, 'protected function handle(');
     $userDfpayHandle = substr($userDfpayController, $userDfpayHandleStart);
@@ -919,7 +920,8 @@ namespace {
         file_get_contents(__DIR__ . '/../api/Application/Payment/Controller/IndexController.class.php'),
         file_get_contents(__DIR__ . '/../glht/Application/Payment/Controller/IndexController.class.php'),
     ) as $paymentIndexController) {
-        check(substr_count($paymentIndexController, "\$v['orderid']);") >= 3,
+        check(substr_count($paymentIndexController, ", '', \$orderId);") >= 2
+            && strpos($paymentIndexController, ", '', \$v['orderid']);") !== false,
             'Payout task supplies system order ids to the routed callback state handler');
     }
     foreach (array(
@@ -1288,6 +1290,45 @@ namespace {
             && strpos($evenQuery, '->table(') === false,
             'Payment scheduled payout query records bounded attempts without table scans: '
                 . $paymentIndexPath);
+        $manualStart = strpos($paymentIndex, 'public function index()');
+        $manual = substr($paymentIndex, $manualStart, $evenQueryStart - $manualStart);
+        check(strpos($manual, 'findForAdmin($orderId)') !== false
+            && strpos($manual, 'acquireSubmissionLock($orderId)') !== false
+            && strpos($manual, 'releaseExpiredSubmissionLock(') !== false,
+            'Payment manual payout operation routes exact reads and submission locks: '
+                . $paymentIndexPath);
+        $batchStart = strpos($paymentIndex, 'public function batchQuery()');
+        $batchEnd = strpos($paymentIndex, 'public function voucher()', $batchStart);
+        if ($batchEnd === false) {
+            $batchEnd = strlen($paymentIndex);
+        }
+        $batchQuery = substr($paymentIndex, $batchStart, $batchEnd - $batchStart);
+        check(strpos($batchQuery, 'findForAdmin($orderId)') !== false
+            && strpos($batchQuery, 'getTables(') === false
+            && strpos($batchQuery, '->table(') === false,
+            'Payment manual batch query routes each system order id without table scans: '
+                . $paymentIndexPath);
+        check(strpos($paymentIndex, 'getTables(') === false
+            && strpos($paymentIndex, '->table(') === false,
+            'Payment index controller no longer accesses physical payout tables: '
+                . $paymentIndexPath);
+    }
+    foreach (array(
+        'glht/Application/Admin/View/Withdrawal/payment.html',
+        'glht/Application/Admin/View/Withdrawal/paymentU.html',
+    ) as $paymentViewPath) {
+        $paymentView = file_get_contents(__DIR__ . '/../' . $paymentViewPath);
+        check(strpos($paymentView, "submitPayment(this, '<{\$vo[orderid]}>'") !== false
+            && strpos($paymentView, "_this.attr('data-orderid')") !== false,
+            'Admin payout actions submit system order ids: ' . $paymentViewPath);
+    }
+    foreach (array(
+        'glht/Application/User/View/New/Agent/withdrawal-副本.html',
+        'user/Application/User/View/New/Agent/withdrawal-副本.html',
+    ) as $userPaymentViewPath) {
+        $userPaymentView = file_get_contents(__DIR__ . '/../' . $userPaymentViewPath);
+        check(substr_count($userPaymentView, "submitPayment(this, '<{\$vo[orderid]}>'") >= 2,
+            'User payout actions submit system order ids: ' . $userPaymentViewPath);
     }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
