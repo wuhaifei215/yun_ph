@@ -79,6 +79,18 @@ final class CapturingOrderRepository implements OrderRepositoryInterface
         $this->arguments = func_get_args();
         return 1;
     }
+    public function findPendingQueryCandidates(OrderQueryCriteria $criteria, $limit = 100)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array(array('id' => 1));
+    }
+    public function transitionQueryLock($orderId, $expectedQueryState, $targetQueryState)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function updateLockStatus(
         $orderId,
         array $allowedPaymentStatuses,
@@ -304,6 +316,11 @@ $orderService->findForAdmin('2026091612345');
 checkFoundation($capturingOrderRepository->arguments[1] === null
     && $capturingOrderRepository->arguments[2] === Consistency::STRONG,
     'Admin exact order lookup uses Primary without tenant injection');
+$pendingOrders = $orderService->findPendingQueryCandidatesForAdmin($criteria, 100);
+checkFoundation($capturingOrderRepository->method === 'findPendingQueryCandidates'
+    && $capturingOrderRepository->arguments === array($criteria, 100)
+    && $pendingOrders[0]['id'] === 1,
+    'Background order query candidates delegate to the Primary repository path');
 $datedOrder = $orderService->findForMerchantByMerchantOrderIdOnDate(
     'merchant-order',
     '2026-09-16',
@@ -323,6 +340,10 @@ checkFoundation($capturingOrderRepository->method === 'updateStatus'
     && $capturingOrderRepository->arguments[1] === 0
     && $capturingOrderRepository->arguments[2] === 1,
     'Order application service preserves compare-and-set status transition');
+$orderApplicationService->transitionQueryLock('2026091612345', 0, 1);
+checkFoundation($capturingOrderRepository->method === 'transitionQueryLock'
+    && $capturingOrderRepository->arguments === array('2026091612345', 0, 1),
+    'Order application service delegates compare-and-set query locking');
 $lockedOrder = $orderApplicationService->lockForBalanceChange('2026091612345', array(1, 2), 0);
 checkFoundation($capturingOrderRepository->method === 'findBySystemOrderIdForUpdate'
     && $lockedOrder['lock_status'] === 0,

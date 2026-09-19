@@ -33,6 +33,16 @@ final class OrderApplicationService
         );
     }
 
+    public function transitionQueryLock($orderId, $expectedQueryState, $targetQueryState)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->transitionQueryLock(
+            $orderId,
+            (int) $expectedQueryState,
+            (int) $targetQueryState
+        );
+    }
+
     public function lockForBalanceChange($orderId, array $allowedPaymentStatuses, $expectedLockStatus)
     {
         WriteMode::requireLegacy($this->writeMode);

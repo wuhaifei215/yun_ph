@@ -105,6 +105,34 @@ final class LegacyDailyOrderRepository extends AbstractLegacyDailyRepository imp
             ->save($changes);
     }
 
+    public function findPendingQueryCandidates(OrderQueryCriteria $criteria, $limit = 100)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $limit = $this->normalizeLimit($limit);
+        return (array) $this->model->getOrderByDateRange(
+            implode(',', $criteria->fields()),
+            $criteria->toLegacyWhere(),
+            '0,' . $limit,
+            'id desc',
+            '',
+            array('max_days' => 7, 'max_execution_time' => 30000)
+        );
+    }
+
+    public function transitionQueryLock($orderId, $expectedQueryState, $targetQueryState)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'pay_orderid' => array('eq', trim((string) $orderId)),
+                'pay_status' => array('eq', 0),
+                'num' => array('eq', (int) $expectedQueryState),
+            ))
+            ->save(array('num' => (int) $targetQueryState));
+    }
+
     public function updateLockStatus(
         $orderId,
         array $allowedPaymentStatuses,

@@ -1135,6 +1135,17 @@ namespace {
             'CLI payout query task no longer selects a physical daily table: '
                 . $payoutQueryTaskPath);
     }
+    $orderQueryTaskPath = 'api/Application/Cli/Controller/QueryOrderController.class.php';
+    $orderQueryTask = file_get_contents(__DIR__ . '/../' . $orderQueryTaskPath);
+    check(strpos($orderQueryTask, 'findPendingQueryCandidatesForAdmin(') !== false
+        && strpos($orderQueryTask, 'findForAdmin($orderId)') !== false,
+        'CLI order query task uses shared candidate and exact reads');
+    check(strpos($orderQueryTask, 'transitionQueryLock($orderId, 0, 1)') !== false
+        && substr_count($orderQueryTask, 'transitionQueryLock($orderId, 1, 0)') === 2,
+        'CLI order query task uses compare-and-set query lock transitions');
+    check(strpos($orderQueryTask, 'getRealTableName(') === false
+        && strpos($orderQueryTask, '->table(') === false,
+        'CLI order query task no longer selects a physical daily table');
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

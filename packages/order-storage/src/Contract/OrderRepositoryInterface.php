@@ -22,6 +22,10 @@ interface OrderRepositoryInterface
 
     public function updateStatus($orderId, $expectedStatus, $targetStatus, array $changes = array());
 
+    public function findPendingQueryCandidates(OrderQueryCriteria $criteria, $limit = 100);
+
+    public function transitionQueryLock($orderId, $expectedQueryState, $targetQueryState);
+
     public function updateLockStatus(
         $orderId,
         array $allowedPaymentStatuses,

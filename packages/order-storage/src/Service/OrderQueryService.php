@@ -52,6 +52,11 @@ final class OrderQueryService
         );
     }
 
+    public function findPendingQueryCandidatesForAdmin(OrderQueryCriteria $criteria, $limit = 100)
+    {
+        return $this->repository->findPendingQueryCandidates($criteria, $limit);
+    }
+
     public function findForMerchantByMerchantOrderIdOnDate(
         $outTradeId,
         $date,
