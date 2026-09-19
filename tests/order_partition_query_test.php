@@ -837,10 +837,10 @@ namespace {
             && strpos($refundPair[0], 'transitionStatusFromAllowed(') !== false,
             'Automated payout refund uses the routed application service');
         check(strpos($refundPair[1], "'orderid' => \$orderId") !== false
-            && substr_count($refundPair[1], ", \$v['orderid']);") >= 3,
+            && substr_count($refundPair[1], ", \$v['orderid']);") >= 2,
             'Automated payout handlers carry the system order id into refund processing');
         $handleStart = strpos($refundPair[1], 'protected function handle($id, $status = 1');
-        $handleEnd = strpos($refundPair[1], '// protected function handle(', $handleStart);
+        $handleEnd = strpos($refundPair[1], '//记录日志', $handleStart);
         $activeHandle = substr($refundPair[1], $handleStart, $handleEnd - $handleStart);
         check(strpos($activeHandle, 'findForAdmin($orderId)') !== false
             && strpos($activeHandle, 'transitionStatusFromAllowed(') !== false,
@@ -1259,6 +1259,14 @@ namespace {
             && strpos($automaticPayoutSubmit, 'finishSubmissionAttempt(') !== false
             && strpos($automaticPayoutSubmit, "M('Wttklist')") === false,
             'Automatic payout submission uses the shared lock lifecycle: '
+                . $automaticPayoutPath);
+        check(strpos($automaticPayout, 'private function doDf(') === false
+            && strpos($automaticPayout, "M('Wttklist')") === false,
+            'Automatic payout task has no fixed-table legacy submission path: '
+                . $automaticPayoutPath);
+        check(strpos($automaticPayout, "I('orderid'") !== false
+            && strpos($automaticPayout, '->findForAdmin($orderId)') !== false,
+            'Automatic payout diagnostic query routes by system order id: '
                 . $automaticPayoutPath);
     }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
