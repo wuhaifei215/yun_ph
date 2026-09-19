@@ -114,6 +114,37 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
             ->save(array('df_lock' => 0));
     }
 
+    public function findPendingQueryCandidates(PayoutQueryCriteria $criteria, $limit = 100)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $limit = $this->normalizeLimit($limit);
+        return (array) $this->model->getOrderByDateRange(
+            implode(',', $criteria->fields()),
+            $criteria->toLegacyWhere(),
+            '0,' . $limit,
+            'id asc, auto_query_num asc',
+            '',
+            array('max_days' => 7, 'max_execution_time' => 30000)
+        );
+    }
+
+    public function recordQueryAttempt($orderId, $maximumAttempts)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $maximumAttempts = (int) $maximumAttempts;
+        if ($maximumAttempts <= 0) {
+            throw new \InvalidArgumentException('Maximum query attempts must be positive');
+        }
+        $date = $this->requireSystemOrderDate($orderId);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'auto_query_num' => array('lt', $maximumAttempts),
+            ))
+            ->save(array('auto_query_num' => array('exp', 'auto_query_num+1')));
+    }
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = Consistency::STRONG)
     {
         $this->applyConsistency($consistency);

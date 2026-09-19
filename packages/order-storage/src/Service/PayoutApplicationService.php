@@ -59,6 +59,12 @@ final class PayoutApplicationService
         return $this->repository->releaseSubmissionLock($orderId);
     }
 
+    public function recordQueryAttempt($orderId, $maximumAttempts)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->recordQueryAttempt($orderId, $maximumAttempts);
+    }
+
     public function transitionStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
         WriteMode::requireLegacy($this->writeMode);

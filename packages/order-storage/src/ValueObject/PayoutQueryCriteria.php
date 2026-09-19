@@ -8,7 +8,8 @@ final class PayoutQueryCriteria extends AbstractQueryCriteria
     {
         return array(
             'orderid', 'out_trade_no', 'status', 'df_id', 'paytype', 'sqdatetime',
-            'cldatetime', 'df_type', 'money', 'memo', 'bankfullname', 'payapiid', 'bankcode'
+            'cldatetime', 'df_type', 'money', 'memo', 'bankfullname', 'payapiid',
+            'bankcode', 'auto_query_num'
         );
     }
 

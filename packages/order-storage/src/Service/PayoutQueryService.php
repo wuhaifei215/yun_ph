@@ -66,6 +66,11 @@ final class PayoutQueryService
         return $this->repository->search($criteria, $cursor, $limit, Consistency::EVENTUAL);
     }
 
+    public function findPendingQueryCandidatesForAdmin(PayoutQueryCriteria $criteria, $limit = 100)
+    {
+        return $this->repository->findPendingQueryCandidates($criteria, $limit);
+    }
+
     private function requireTenantId($tenantId)
     {
         if (!is_numeric($tenantId) || (int) $tenantId <= 0) {

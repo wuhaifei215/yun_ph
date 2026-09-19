@@ -18,6 +18,10 @@ interface PayoutRepositoryInterface
 
     public function releaseSubmissionLock($orderId);
 
+    public function findPendingQueryCandidates(PayoutQueryCriteria $criteria, $limit = 100);
+
+    public function recordQueryAttempt($orderId, $maximumAttempts);
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong');
 
     public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong');

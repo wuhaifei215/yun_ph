@@ -1117,6 +1117,24 @@ namespace {
     check(strpos($paymentExecController, 'getRealTableName(') === false
         && strpos($paymentExecController, '->table(') === false,
         'CLI payout execution no longer selects a physical daily table');
+    foreach (array(
+        'api/Application/Cli/Controller/QueryDfOrderController.class.php',
+        'api/Application/Cli/Controller/QueryDfOrder2Controller.class.php',
+    ) as $payoutQueryTaskPath) {
+        $payoutQueryTask = file_get_contents(__DIR__ . '/../' . $payoutQueryTaskPath);
+        check(strpos($payoutQueryTask, 'findPendingQueryCandidatesForAdmin(') !== false
+            && strpos($payoutQueryTask, 'findForAdmin($candidate[') !== false,
+            'CLI payout query task uses shared candidate and exact reads: '
+                . $payoutQueryTaskPath);
+        check(strpos($payoutQueryTask, 'recordQueryAttempt(') !== false
+            && strpos($payoutQueryTask, "'', \$order['orderid']") !== false,
+            'CLI payout query task routes status and query metadata through shared services: '
+                . $payoutQueryTaskPath);
+        check(strpos($payoutQueryTask, 'getRealTableName(') === false
+            && strpos($payoutQueryTask, '->table(') === false,
+            'CLI payout query task no longer selects a physical daily table: '
+                . $payoutQueryTaskPath);
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

@@ -138,6 +138,18 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         $this->arguments = func_get_args();
         return 1;
     }
+    public function findPendingQueryCandidates(PayoutQueryCriteria $criteria, $limit = 100)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array(array('id' => 1));
+    }
+    public function recordQueryAttempt($orderId, $maximumAttempts)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong')
     {
         $this->method = __FUNCTION__;
@@ -370,6 +382,11 @@ $payoutService->findForAdmin('Q2026091612345');
 checkFoundation($capturingPayoutRepository->arguments[1] === null
     && $capturingPayoutRepository->arguments[2] === Consistency::STRONG,
     'Admin exact payout lookup uses Primary without tenant injection');
+$pendingPayouts = $payoutService->findPendingQueryCandidatesForAdmin($payoutCriteria, 100);
+checkFoundation($capturingPayoutRepository->method === 'findPendingQueryCandidates'
+    && $capturingPayoutRepository->arguments === array($payoutCriteria, 100)
+    && $pendingPayouts[0]['id'] === 1,
+    'Background payout query candidates delegate to the Primary repository path');
 $datedPayout = $payoutService->findForUserByMerchantOrderIdOnDate(
     'merchant-123',
     '2026-09-16',
@@ -404,6 +421,10 @@ checkFoundation($capturingPayoutRepository->method === 'finishSubmissionAttempt'
 $payoutApplicationService->releaseSubmissionLock('Q2026091612345');
 checkFoundation($capturingPayoutRepository->method === 'releaseSubmissionLock',
     'Payout application service delegates submission lock release');
+$payoutApplicationService->recordQueryAttempt('Q2026091612345', 2);
+checkFoundation($capturingPayoutRepository->method === 'recordQueryAttempt'
+    && $capturingPayoutRepository->arguments === array('Q2026091612345', 2),
+    'Payout application service delegates the bounded query-attempt increment');
 $lockedPayout = $payoutApplicationService->lockForStatusChange('Q2026091612345', array(0, 1));
 checkFoundation($capturingPayoutRepository->method === 'findBySystemOrderIdForUpdate'
     && $lockedPayout['status'] === 0,
