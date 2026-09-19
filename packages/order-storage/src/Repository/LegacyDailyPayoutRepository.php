@@ -198,6 +198,35 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
             ->find();
     }
 
+    public function findRecentByMerchantReference(
+        $userId,
+        $reference,
+        $startDate,
+        $endDate,
+        $consistency = Consistency::STRONG
+    ) {
+        $reference = trim((string) $reference);
+        if ($this->model->getDateFromOrderId($reference) !== false) {
+            return $this->findBySystemOrderId($reference, $userId, $consistency);
+        }
+        $this->applyConsistency($consistency);
+        $criteria = new PayoutQueryCriteria(
+            $startDate,
+            $endDate,
+            (int) $userId,
+            array('out_trade_no' => array('eq', $reference))
+        );
+        $rows = $this->model->getOrderByDateRange(
+            implode(',', $criteria->fields()),
+            $criteria->toLegacyWhere(),
+            '0,1',
+            'sqdatetime desc,id desc',
+            '',
+            array('max_days' => 7, 'max_execution_time' => 30000)
+        );
+        return $rows ? $rows[0] : null;
+    }
+
     public function findBySystemOrderIdForUpdate($orderId, array $allowedStatuses)
     {
         $this->applyConsistency(Consistency::STRONG);

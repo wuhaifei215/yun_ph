@@ -118,6 +118,7 @@
 - [x] 将 `api/open` Telegram 审核代付任务的读取、提交锁、尝试记录和状态处理接入共享服务。
 - [x] 将 `api/open` Telegram 代收通知任务的订单精确读取接入 Order Query Service。
 - [x] 将五份 Telegram 审核按钮回调的待处理代付检查接入 Payout Query Service。
+- [x] 将四份 Telegram 新版代收/代付查单改为租户隔离的最近 7 天共享查询。
 - [ ] 完成全部在线入口迁移。
 - [ ] 完成写入口盘点与收口。
 - [ ] 进入 v2 DDL 设计与数据库验证。

@@ -1060,27 +1060,12 @@ class ApiNewController extends Controller
     {
         $info = [];
         if ($orderid && $uid) {
-            $where=[];
-            $map['pay_orderid']  = ['eq',$orderid];
-            $map['out_trade_id']  = ['eq',$orderid];
-            $map['_logic'] = 'or';
-            $where['_complex'] = $map;
-            $where['pay_memberid'] = ['eq', $uid + 10000];
-
-            $field = 'id,pay_memberid, pay_orderid, pay_amount, pay_poundage, pay_actualamount, pay_applydate ,pay_successdate, pay_bankname, pay_status, out_trade_id';
-            $OrderModel = D('Order');
-            $tables = $OrderModel->getTables();
-            // log_place_order($this->code . '_get_order', "表", json_encode($tables, JSON_UNESCAPED_UNICODE));    //日志
-            foreach ($tables as $v){
-                $order = $OrderModel->table($v)
-                    ->field($field)
-                    ->where($where)
-                    ->select();
-                // log_place_order($this->code . '_get_order', "sql:".$v, $OrderModel->table($v)->getLastSql());    //日志
-                if(!empty($order)) break;
-            }
-            $info = $order[0];
-            // log_place_order($this->code . '_get_order', "sql", M('Order')->getLastSql());    //日志
+            require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+            $repository = new \OrderStorage\Repository\LegacyDailyOrderRepository(
+                D('Order')
+            );
+            $info = (new \OrderStorage\Service\OrderQueryService($repository))
+                ->findRecentForMerchantByReference($orderid, $uid + 10000);
             if ($info) {
                 $status = 1;
             } else {
@@ -1102,24 +1087,12 @@ class ApiNewController extends Controller
     {
         $info = [];
         if ($orderid && $uid) {
-            $where=[];
-            $map['orderid']  = ['eq', $orderid];
-            $map['out_trade_no']  = ['eq', $orderid];
-            $map['_logic'] = 'or';
-            $where['_complex'] = $map;
-            $where['userid'] =['eq', $uid];
-            $field = 'id, userid, orderid, out_trade_no, tkmoney, sxfmoney, money, status, bankname, bankzhiname, banknumber, bankfullname, sqdatetime, cldatetime, memo, notifyurl, notifycount, last_notify_time,df_id, df_name, three_orderid';
-            $Wttklist = D('Wttklist');
-            $tables = $Wttklist->getTables();
-            foreach ($tables as $v){
-                $order = $Wttklist->table($v)
-                    ->field($field)
-                    ->where($where)
-                    ->select();
-                // log_place_order($this->code . '_get_dforder', "sql", $Wttklist->table($v)->getLastSql());    //日志
-                if(!empty($order)) break;
-            }
-            $info = $order[0];
+            require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+            $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(
+                D('Wttklist')
+            );
+            $info = (new \OrderStorage\Service\PayoutQueryService($repository))
+                ->findRecentForUserByReference($orderid, $uid);
             if ($info) {
                 $status = 1;
             } else {

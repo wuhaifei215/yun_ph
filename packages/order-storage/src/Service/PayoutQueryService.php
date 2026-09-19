@@ -33,6 +33,20 @@ final class PayoutQueryService
         );
     }
 
+    public function findRecentForUserByReference($reference, $authenticatedUserId, $days = 7)
+    {
+        $days = $this->normalizeRecentDays($days);
+        $endDate = date('Y-m-d');
+        $startDate = date('Y-m-d', strtotime('-' . ($days - 1) . ' days'));
+        return $this->repository->findRecentByMerchantReference(
+            $this->requireTenantId($authenticatedUserId),
+            $this->requireReference($reference),
+            $startDate,
+            $endDate,
+            Consistency::STRONG
+        );
+    }
+
     public function findForUserByMerchantOrderIdOnDate(
         $outTradeNo,
         $date,
@@ -77,5 +91,23 @@ final class PayoutQueryService
             throw new \InvalidArgumentException('Authenticated user id is required');
         }
         return (int) $tenantId;
+    }
+
+    private function requireReference($reference)
+    {
+        $reference = trim((string) $reference);
+        if ($reference === '') {
+            throw new \InvalidArgumentException('Payout reference is required');
+        }
+        return $reference;
+    }
+
+    private function normalizeRecentDays($days)
+    {
+        $days = (int) $days;
+        if ($days < 1 || $days > 7) {
+            throw new \InvalidArgumentException('Recent payout lookup supports 1 to 7 days');
+        }
+        return $days;
     }
 }

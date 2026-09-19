@@ -1207,6 +1207,22 @@ namespace {
             'Telegram approval callback no longer selects its payout table directly: '
                 . $telegramApprovalPath);
     }
+    foreach (array(
+        'api/Application/Telegram/Controller/ApiNewController.class.php',
+        'open/Application/Telegram/Controller/ApiNewController.class.php',
+        'glht/Application/Telegram/Controller/ApiNewController.class.php',
+        'user/Application/Telegram/Controller/ApiNewController.class.php',
+    ) as $telegramQueryPath) {
+        $telegramQuery = file_get_contents(__DIR__ . '/../' . $telegramQueryPath);
+        check(strpos($telegramQuery, 'findRecentForMerchantByReference(') !== false
+            && strpos($telegramQuery, 'findRecentForUserByReference(') !== false,
+            'Telegram query commands use tenant-scoped recent reference lookups: '
+                . $telegramQueryPath);
+        check(strpos($telegramQuery, 'getTables(') === false
+            && strpos($telegramQuery, '->table(') === false,
+            'Telegram query commands no longer scan physical daily tables: '
+                . $telegramQueryPath);
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

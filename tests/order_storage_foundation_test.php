@@ -67,6 +67,17 @@ final class CapturingOrderRepository implements OrderRepositoryInterface
         $this->arguments = func_get_args();
         return array('id' => 3);
     }
+    public function findRecentByMerchantReference(
+        $merchantId,
+        $reference,
+        $startDate,
+        $endDate,
+        $consistency = 'strong'
+    ) {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('id' => 4);
+    }
     public function findBySystemOrderIdForUpdate($orderId, array $allowedPaymentStatuses, $expectedLockStatus)
     {
         $this->method = __FUNCTION__;
@@ -174,6 +185,17 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         $this->method = __FUNCTION__;
         $this->arguments = func_get_args();
         return array('id' => 2);
+    }
+    public function findRecentByMerchantReference(
+        $userId,
+        $reference,
+        $startDate,
+        $endDate,
+        $consistency = 'strong'
+    ) {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('id' => 5);
     }
     public function findBySystemOrderIdForUpdate($orderId, array $allowedStatuses)
     {
@@ -331,6 +353,13 @@ checkFoundation($capturingOrderRepository->method === 'findByMerchantOrderIdOnDa
         10023, 'merchant-order', '2026-09-16', Consistency::STRONG,
     ) && $datedOrder['id'] === 3,
     'Dated merchant order lookup injects the authenticated merchant and selects Primary');
+$recentOrder = $orderService->findRecentForMerchantByReference('merchant-order', 10023);
+checkFoundation($capturingOrderRepository->method === 'findRecentByMerchantReference'
+    && $capturingOrderRepository->arguments[0] === 10023
+    && $capturingOrderRepository->arguments[1] === 'merchant-order'
+    && $capturingOrderRepository->arguments[4] === Consistency::STRONG
+    && $recentOrder['id'] === 4,
+    'Recent merchant order reference lookup is tenant-scoped and selects Primary');
 $orderApplicationService = new OrderApplicationService($capturingOrderRepository, 'legacy');
 checkFoundation($orderApplicationService->create(array('pay_applydate' => 123)) === 11
     && $capturingOrderRepository->method === 'create',
@@ -418,6 +447,13 @@ checkFoundation($capturingPayoutRepository->method === 'findByMerchantOrderIdOnD
         7, 'merchant-123', '2026-09-16', Consistency::STRONG,
     ) && $datedPayout['id'] === 2,
     'Dated merchant payout lookup injects the authenticated user and selects Primary');
+$recentPayout = $payoutService->findRecentForUserByReference('merchant-payout', 7);
+checkFoundation($capturingPayoutRepository->method === 'findRecentByMerchantReference'
+    && $capturingPayoutRepository->arguments[0] === 7
+    && $capturingPayoutRepository->arguments[1] === 'merchant-payout'
+    && $capturingPayoutRepository->arguments[4] === Consistency::STRONG
+    && $recentPayout['id'] === 5,
+    'Recent merchant payout reference lookup is tenant-scoped and selects Primary');
 $payoutApplicationService = new PayoutApplicationService($capturingPayoutRepository, 'legacy');
 checkFoundation($payoutApplicationService->create(array('sqdatetime' => '2026-09-16 10:00:00')) === 12
     && $capturingPayoutRepository->method === 'create',

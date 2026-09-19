@@ -14,6 +14,14 @@ interface OrderRepositoryInterface
 
     public function findByMerchantOrderIdOnDate($merchantId, $outTradeId, $date, $consistency = 'strong');
 
+    public function findRecentByMerchantReference(
+        $merchantId,
+        $reference,
+        $startDate,
+        $endDate,
+        $consistency = 'strong'
+    );
+
     public function findBySystemOrderIdForUpdate(
         $orderId,
         array $allowedPaymentStatuses,
