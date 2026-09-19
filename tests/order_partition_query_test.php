@@ -1190,6 +1190,23 @@ namespace {
             'Telegram order notification no longer selects a physical daily table: '
                 . $telegramOrderTaskPath);
     }
+    foreach (array(
+        'api/Application/Telegram/Controller/ApiNewController.class.php',
+        'open/Application/Telegram/Controller/ApiNewController.class.php',
+        'glht/Application/Telegram/Controller/ApiNewController.class.php',
+        'user/Application/Telegram/Controller/ApiNewController.class.php',
+        'api/Application/Telegram/Controller/ApiOldController.class.php',
+    ) as $telegramApprovalPath) {
+        $telegramApproval = file_get_contents(__DIR__ . '/../' . $telegramApprovalPath);
+        check(strpos($telegramApproval, 'PayoutQueryService($repository)') !== false
+            && strpos($telegramApproval, '->findForAdmin($str[1])') !== false,
+            'Telegram approval callback uses the shared exact payout lookup: '
+                . $telegramApprovalPath);
+        check(strpos($telegramApproval,
+            "where(['orderid'=>\$str[1], 'status'=>'0'])") === false,
+            'Telegram approval callback no longer selects its payout table directly: '
+                . $telegramApprovalPath);
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

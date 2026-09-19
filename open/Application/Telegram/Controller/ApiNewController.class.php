@@ -294,14 +294,14 @@ class ApiNewController extends Controller
             }
 
             if($str[1]){
-                $Wttklist = D('Wttklist');
-                $date = date('Ymd', strtotime(substr($str[1], 1, 8)));  //获取订单日期
-                $table = $Wttklist->getRealTableName($date);
-                //确认该订单为未处理订单
-                $wttkData = $Wttklist->table($table)->where(['orderid'=>$str[1], 'status'=>'0'])->find();
-                if(empty($wttkData) || !$wttkData){
+                require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+                $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(
+                    D('Wttklist')
+                );
+                $wttkData = (new \OrderStorage\Service\PayoutQueryService($repository))
+                    ->findForAdmin($str[1]);
+                if(empty($wttkData) || (int) $wttkData['status'] !== 0){
                     log_place_order($this->code . '_callback_query', "订单状态异常", $str[1]);    //日志
-                    log_place_order($this->code . '_callback_query', "sql", $Wttklist->table($table)->getLastSql());    //日志
                     $message = '订单状态异常！请联系值班客服';
                     $this->sendMessage($chat_id, $message, $message_id);
                     return;
