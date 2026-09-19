@@ -1157,6 +1157,25 @@ namespace {
     check(strpos($secondOrderQueryTask, 'getRealTableName(') === false
         && strpos($secondOrderQueryTask, '->table(') === false,
         'Second CLI order query task no longer selects a physical daily table');
+    foreach (array(
+        'api/Application/Cli/Controller/AutodfTelController.class.php',
+        'open/Application/Cli/Controller/AutodfTelController.class.php',
+    ) as $telegramPayoutTaskPath) {
+        $telegramPayoutTask = file_get_contents(__DIR__ . '/../' . $telegramPayoutTaskPath);
+        check(strpos($telegramPayoutTask, 'PayoutQueryService') !== false
+            && strpos($telegramPayoutTask, 'findForAdmin($orderId)') !== false,
+            'Telegram payout task uses the shared exact lookup: ' . $telegramPayoutTaskPath);
+        check(strpos($telegramPayoutTask, 'acquireSubmissionLock($orderId)') !== false
+            && strpos($telegramPayoutTask, 'finishSubmissionAttempt($orderId, false)') !== false
+            && strpos($telegramPayoutTask, 'finishSubmissionAttempt($orderId, true)') !== false,
+            'Telegram payout task uses the shared submission lock lifecycle: '
+                . $telegramPayoutTaskPath);
+        check(strpos($telegramPayoutTask, "'', \$orderId") !== false
+            && strpos($telegramPayoutTask, 'getRealTableName(') === false
+            && strpos($telegramPayoutTask, '->table(') === false,
+            'Telegram payout task routes status by order id without a physical table: '
+                . $telegramPayoutTaskPath);
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(
