@@ -120,6 +120,24 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         $this->arguments = func_get_args();
         return 1;
     }
+    public function acquireSubmissionLock($orderId, $lockTime)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
+    public function finishSubmissionAttempt($orderId, $submitted, $attemptedAt)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
+    public function releaseSubmissionLock($orderId)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong')
     {
         $this->method = __FUNCTION__;
@@ -375,6 +393,17 @@ $payoutApplicationService->recordThirdPartyOrderId('Q2026091612345', 'provider-1
 checkFoundation($capturingPayoutRepository->method === 'updateThirdPartyOrderId'
     && $capturingPayoutRepository->arguments === array('Q2026091612345', 'provider-123'),
     'Payout application service delegates third-party order id recording');
+$payoutApplicationService->acquireSubmissionLock('Q2026091612345', 123456);
+checkFoundation($capturingPayoutRepository->method === 'acquireSubmissionLock'
+    && $capturingPayoutRepository->arguments === array('Q2026091612345', 123456),
+    'Payout application service delegates the submission lock CAS');
+$payoutApplicationService->finishSubmissionAttempt('Q2026091612345', true, 123457);
+checkFoundation($capturingPayoutRepository->method === 'finishSubmissionAttempt'
+    && $capturingPayoutRepository->arguments === array('Q2026091612345', true, 123457),
+    'Payout application service records a completed submission attempt');
+$payoutApplicationService->releaseSubmissionLock('Q2026091612345');
+checkFoundation($capturingPayoutRepository->method === 'releaseSubmissionLock',
+    'Payout application service delegates submission lock release');
 $lockedPayout = $payoutApplicationService->lockForStatusChange('Q2026091612345', array(0, 1));
 checkFoundation($capturingPayoutRepository->method === 'findBySystemOrderIdForUpdate'
     && $lockedPayout['status'] === 0,

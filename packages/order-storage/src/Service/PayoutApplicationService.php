@@ -34,6 +34,31 @@ final class PayoutApplicationService
         return $this->repository->updateThirdPartyOrderId($orderId, $thirdPartyOrderId);
     }
 
+    public function acquireSubmissionLock($orderId, $lockTime = null)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->acquireSubmissionLock(
+            $orderId,
+            $lockTime === null ? time() : (int) $lockTime
+        );
+    }
+
+    public function finishSubmissionAttempt($orderId, $submitted, $attemptedAt = null)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->finishSubmissionAttempt(
+            $orderId,
+            (bool) $submitted,
+            $attemptedAt === null ? time() : (int) $attemptedAt
+        );
+    }
+
+    public function releaseSubmissionLock($orderId)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->releaseSubmissionLock($orderId);
+    }
+
     public function transitionStatus($orderId, $expectedStatus, $targetStatus, array $changes = array())
     {
         WriteMode::requireLegacy($this->writeMode);

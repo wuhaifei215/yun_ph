@@ -18,7 +18,11 @@ final class PayoutQueryCriteria extends AbstractQueryCriteria
             'id', 'orderid', 'userid', 'out_trade_no', 'sqdatetime', 'cldatetime',
             'status', 'tkmoney', 'sxfmoney', 'money', 'cost', 'df_id', 'paytype',
             'df_charge_type', 'memo', 'notifyurl', 'notifycount', 'last_notify_time',
-            'additional'
+            'additional', 'bankname', 'bankzhiname', 'banknumber', 'bankfullname',
+            'code', 'bankcode', 'df_name', 'channel_mch_id', 'cost_rate', 'rate_type',
+            'extends', 'auto_submit_try', 'last_submit_time', 'df_lock', 'lock_time',
+            'auto_query_num', 'transaction_id', 'billno', 'fail_re', 'last_reissue_time',
+            'num', 'is_auto', 'type', 'df_type', 'three_orderid'
         );
     }
 
@@ -29,7 +33,10 @@ final class PayoutQueryCriteria extends AbstractQueryCriteria
             'status', 'tkmoney', 'sxfmoney', 'money', 'cost', 'df_id', 'paytype',
             'bankname', 'bankzhiname', 'banknumber', 'bankfullname', 'memo', 'code',
             'bankcode', 'df_name', 'type', 'df_type', 'df_charge_type', 'notifyurl',
-            'notifycount', 'last_notify_time', 'additional'
+            'notifycount', 'last_notify_time', 'additional', 'channel_mch_id',
+            'cost_rate', 'rate_type', 'extends', 'auto_submit_try', 'last_submit_time',
+            'df_lock', 'lock_time', 'auto_query_num', 'transaction_id', 'billno',
+            'fail_re', 'last_reissue_time', 'num', 'is_auto', 'three_orderid'
         );
     }
 

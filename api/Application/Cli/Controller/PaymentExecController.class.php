@@ -4,6 +4,9 @@ namespace Cli\Controller;
 
 use \think\Controller;
 use Think\Log;
+use OrderStorage\Repository\LegacyDailyPayoutRepository;
+use OrderStorage\Service\PayoutApplicationService;
+use OrderStorage\Service\PayoutQueryService;
 
 /**
  * @author mapeijian
@@ -41,27 +44,24 @@ class PaymentExecController extends Controller
         echo $time . "orderId_" . $orderKey . "\n";
         log_place_order($this->code, '开始处理', $orderKey);    //日志
         
-        $WttklistModel = D('Wttklist');
-        $date = date('Ymd', strtotime(substr($orderKey, 1, 8)));  //获取订单日期
-        $talbe = $WttklistModel->getRealTableName($date);
-        
-        $wttklist = $WttklistModel->table($talbe)->where(['orderid' => $orderKey,'status'=>'0'])->find();
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $payoutRepository = new LegacyDailyPayoutRepository(D('Wttklist'));
+        $payoutQueryService = new PayoutQueryService($payoutRepository);
+        $payoutApplicationService = new PayoutApplicationService($payoutRepository);
+
+        $wttklist = $payoutQueryService->findForAdmin($orderKey);
         if(!$wttklist || $wttklist == '' || empty($wttklist)){
             log_place_order($this->code, $orderKey, '不需要处理1' . json_encode($wttklist));    //日志
-            log_place_order($this->code, $orderKey, 'sql1:' . $WttklistModel->table($talbe)->getLastSql());    //日志
-            
-            sleep(1);
-            $wttklist = $WttklistModel->table($talbe)->where(['orderid' => $orderKey,'status'=>'0'])->find();
-            if(!$wttklist || $wttklist == '' || empty($wttklist)){
-                log_place_order($this->code, $orderKey, '不需要处理2' . json_encode($wttklist));    //日志
-                log_place_order($this->code, $orderKey, 'sql2:' . $WttklistModel->table($talbe)->getLastSql());    //日志
-                echo "[" . date('Y-m-d H:i:s'). "] 不需要处理\n";
-                return false;
-            }
+            echo "[" . date('Y-m-d H:i:s'). "] 不需要处理\n";
+            return false;
+        }
+        if ((int) $wttklist['status'] !== 0) {
+            log_place_order($this->code, $orderKey, '订单状态不允许自动提交');
+            return false;
         }
         try {
             //加锁防止重复提交
-            $res = $WttklistModel->table($talbe)->where(['id' => $wttklist['id'], 'df_lock'=>0])->save(['df_lock' => 1, 'lock_time' => time()]);
+            $res = $payoutApplicationService->acquireSubmissionLock($orderKey);
             if(!$res) {
                 //加锁失败
                 log_place_order($this->code, $orderKey, '加锁失败');    //日志
@@ -73,6 +73,7 @@ class PaymentExecController extends Controller
             
             $channel = M('PayForAnother')->where($channel_where)->find();
             if(empty($channel) || $channel == '') {
+                $payoutApplicationService->releaseSubmissionLock($orderKey);
                 log_place_order($this->code, $orderKey, '绑定的代付通道不存在');    //日志
                 return false;
             }
@@ -80,7 +81,7 @@ class PaymentExecController extends Controller
             $wttklist['money'] = round($wttklist['money'],2);
             $result = R('Payment/' . $channel['code'] . '/PaymentExec', [$wttklist, $channel]);
             if (FALSE === $result) {
-                $WttklistModel->table($talbe)->where(['id' => $wttklist['id']])->save(['last_submit_time' => time(), 'auto_submit_try' => ['exp', 'auto_submit_try+1'], 'df_lock' => 0]);
+                $payoutApplicationService->finishSubmissionAttempt($orderKey, false);
                 log_place_order($this->code, $orderKey, '提交失败');    //日志
                 return false;
             } else {
@@ -96,18 +97,21 @@ class PaymentExecController extends Controller
                         'cost' => $cost,
                         'rate_type' => $channel['rate_type'],
                     ];
-                    $re = R('Payment/Payment/changeStatus', [$wttklist['id'], $result['status'], $data, $talbe]);
+                    $re = R('Payment/Payment/changeStatus', [
+                        $wttklist['id'], $result['status'], $data, '', $orderKey
+                    ]);
                     // var_dump($re);
                     // echo "<br>";
 
-                    $WttklistModel->table($talbe)->where(['id' => $wttklist['id']])->save(['is_auto' => 1, 'last_submit_time' => time(), 'auto_submit_try' => ['exp', 'auto_submit_try+1'], 'df_lock' => 0]);
+                    $payoutApplicationService->finishSubmissionAttempt($orderKey, true);
                 } else {
+                    $payoutApplicationService->releaseSubmissionLock($orderKey);
                     log_place_order($this->code, $orderKey, '返回值异常' . json_encode($result));    //日志
                     return false;
                 }
             }
         } catch (\Exception $e) {
-            $WttklistModel->table($talbe)->where(['id' => $wttklist['id']])->setField('df_lock', 0);
+            $payoutApplicationService->releaseSubmissionLock($orderKey);
             log_place_order($this->code, $orderKey, '捕获异常' . $e->getMessage());    //日志
             return false;
         }

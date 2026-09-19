@@ -12,6 +12,12 @@ interface PayoutRepositoryInterface
 
     public function updateThirdPartyOrderId($orderId, $thirdPartyOrderId);
 
+    public function acquireSubmissionLock($orderId, $lockTime);
+
+    public function finishSubmissionAttempt($orderId, $submitted, $attemptedAt);
+
+    public function releaseSubmissionLock($orderId);
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong');
 
     public function findByMerchantOrderId($userId, $outTradeNo, $consistency = 'strong');

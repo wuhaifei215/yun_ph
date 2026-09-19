@@ -66,6 +66,54 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
             ->save(array('three_orderid' => $thirdPartyOrderId));
     }
 
+    public function acquireSubmissionLock($orderId, $lockTime)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'status' => array('eq', 0),
+                'df_lock' => array('eq', 0),
+            ))
+            ->save(array('df_lock' => 1, 'lock_time' => (int) $lockTime));
+    }
+
+    public function finishSubmissionAttempt($orderId, $submitted, $attemptedAt)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        $changes = array(
+            'last_submit_time' => (int) $attemptedAt,
+            'auto_submit_try' => array('exp', 'auto_submit_try+1'),
+            'df_lock' => 0,
+        );
+        if ($submitted) {
+            $changes['is_auto'] = 1;
+        }
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'df_lock' => array('eq', 1),
+            ))
+            ->save($changes);
+    }
+
+    public function releaseSubmissionLock($orderId)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $date = $this->requireSystemOrderDate($orderId);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'df_lock' => array('eq', 1),
+            ))
+            ->save(array('df_lock' => 0));
+    }
+
     public function findBySystemOrderId($orderId, $userId = null, $consistency = Consistency::STRONG)
     {
         $this->applyConsistency($consistency);

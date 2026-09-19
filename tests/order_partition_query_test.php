@@ -1102,6 +1102,21 @@ namespace {
             'CLI payout notification no longer selects a physical daily table: '
                 . $payoutNotifyPath);
     }
+    $paymentExecPath = 'api/Application/Cli/Controller/PaymentExecController.class.php';
+    $paymentExecController = file_get_contents(__DIR__ . '/../' . $paymentExecPath);
+    check(strpos($paymentExecController, 'PayoutQueryService') !== false
+        && strpos($paymentExecController, 'findForAdmin($orderKey)') !== false,
+        'CLI payout execution uses the shared exact lookup');
+    check(strpos($paymentExecController, 'acquireSubmissionLock($orderKey)') !== false
+        && strpos($paymentExecController, 'finishSubmissionAttempt($orderKey, false)') !== false
+        && strpos($paymentExecController, 'finishSubmissionAttempt($orderKey, true)') !== false
+        && substr_count($paymentExecController, 'releaseSubmissionLock($orderKey)') >= 3,
+        'CLI payout execution owns the shared submission lock lifecycle');
+    check(strpos($paymentExecController, "'', \$orderKey") !== false,
+        'CLI payout execution routes status changes by system order id');
+    check(strpos($paymentExecController, 'getRealTableName(') === false
+        && strpos($paymentExecController, '->table(') === false,
+        'CLI payout execution no longer selects a physical daily table');
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

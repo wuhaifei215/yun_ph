@@ -111,6 +111,7 @@
 - [x] 将代收入账状态迁移接入 Order Application Service，并保留余额与流水事务。
 - [x] 将代收补发、浏览器状态检查及商户日期查单接入 Order Query Service。
 - [x] 将 `api/open` 代收通知及代付通知、补发通知任务接入共享查询与条件状态迁移服务。
+- [x] 将 `api` 代付执行队列的精确读取、提交锁与尝试元数据接入 Payout Application Service。
 - [ ] 完成全部在线入口迁移。
 - [ ] 完成写入口盘点与收口。
 - [ ] 进入 v2 DDL 设计与数据库验证。
