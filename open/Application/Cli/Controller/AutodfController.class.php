@@ -321,12 +321,28 @@ class AutodfController extends Controller
 
     //查询
     private function doQuery() {
-
-        $lists = M('Wttklist')->where(['status' => 1])->order('id asc, auto_query_num asc')->limit(0,10)->select();
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        $queryService = new \OrderStorage\Service\PayoutQueryService($repository);
+        $applicationService = new \OrderStorage\Service\PayoutApplicationService($repository);
+        $criteria = new \OrderStorage\ValueObject\PayoutQueryCriteria(
+            date('Y-m-d', strtotime('-6 days')),
+            date('Y-m-d'),
+            null,
+            array(
+                'status' => array('eq', 1),
+                'auto_query_num' => array('lt', 100),
+            )
+        );
+        $lists = $queryService->findPendingQueryCandidatesForAdmin($criteria, 10);
         Log::record("本次计划任务查询\n".count($lists).'个订单', Log::INFO);
         echo "本次计划任务查询".count($lists).'个订单';
         $success = 0;
-        foreach($lists as $k => $v){
+        foreach($lists as $candidate){
+            $v = $queryService->findForAdmin($candidate['orderid']);
+            if (!$v || (int) $v['status'] !== 1 || (int) $v['auto_query_num'] >= 100) {
+                continue;
+            }
             $file = APP_PATH . 'Payment/Controller/' . $v['code'] . 'Controller.class.php';
             if( file_exists($file) ) {
                 $pfa_list = M('PayForAnother')->where(['id'=>$v['df_id']])->find();
@@ -349,7 +365,7 @@ class AutodfController extends Controller
                         $this->logAutoDf($v['id'], 2, $result['status'], $result['msg']);
                     }
                 }
-                M('Wttklist')->where(['id'=>$v['id']])->setInc('auto_query_num');
+                $applicationService->recordQueryAttempt($v['orderid'], 100);
             } else {
                 $this->logAutoDf($v['id'], 2, 0, '代付通道文件不存在');
             }

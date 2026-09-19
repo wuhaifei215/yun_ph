@@ -1227,6 +1227,24 @@ namespace {
             'Telegram query commands no longer scan physical daily tables: '
                 . $telegramQueryPath);
     }
+    foreach (array(
+        'api/Application/Cli/Controller/AutodfController.class.php',
+        'open/Application/Cli/Controller/AutodfController.class.php',
+        'glht/Application/Cli/Controller/AutodfController.class.php',
+    ) as $automaticPayoutPath) {
+        $automaticPayout = file_get_contents(__DIR__ . '/../' . $automaticPayoutPath);
+        $queryStart = strpos($automaticPayout, 'private function doQuery()');
+        $queryEnd = strpos($automaticPayout, 'protected function handle(', $queryStart);
+        $automaticPayoutQuery = substr($automaticPayout, $queryStart, $queryEnd - $queryStart);
+        check(strpos($automaticPayoutQuery, 'findPendingQueryCandidatesForAdmin(') !== false
+            && strpos($automaticPayoutQuery, 'findForAdmin($candidate[') !== false,
+            'Automatic payout query uses shared candidate and exact reads: '
+                . $automaticPayoutPath);
+        check(strpos($automaticPayoutQuery, 'recordQueryAttempt(') !== false
+            && strpos($automaticPayoutQuery, "M('Wttklist')") === false,
+            'Automatic payout query records bounded attempts through the shared service: '
+                . $automaticPayoutPath);
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(
