@@ -1176,6 +1176,20 @@ namespace {
             'Telegram payout task routes status by order id without a physical table: '
                 . $telegramPayoutTaskPath);
     }
+    foreach (array(
+        'api/Application/Cli/Controller/SendTelegramController.class.php',
+        'open/Application/Cli/Controller/SendTelegramController.class.php',
+    ) as $telegramOrderTaskPath) {
+        $telegramOrderTask = file_get_contents(__DIR__ . '/../' . $telegramOrderTaskPath);
+        check(strpos($telegramOrderTask, 'OrderQueryService') !== false
+            && strpos($telegramOrderTask, 'findForAdmin($orderid)') !== false,
+            'Telegram order notification uses the shared exact lookup: '
+                . $telegramOrderTaskPath);
+        check(strpos($telegramOrderTask, 'getRealTableName(') === false
+            && strpos($telegramOrderTask, '->table(') === false,
+            'Telegram order notification no longer selects a physical daily table: '
+                . $telegramOrderTaskPath);
+    }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
     $adminPayment = substr(

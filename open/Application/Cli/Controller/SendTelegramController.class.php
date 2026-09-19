@@ -4,6 +4,8 @@ namespace Cli\Controller;
 
 use \think\Controller;
 use Think\Log;
+use OrderStorage\Repository\LegacyDailyOrderRepository;
+use OrderStorage\Service\OrderQueryService;
 
 /**
  * @author mapeijian
@@ -32,10 +34,10 @@ class SendTelegramController extends Controller
         // $orderKey = '2024100417030650501012819';
         $orderid = $redis->get($orderKey);
         if(!empty($orderid)){
-            $OrderModel = D('Order');
-            $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-            $tablename = $OrderModel->getRealTableName($date);
-            $orderList = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();
+            require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+            $orderList = (new OrderQueryService(
+                new LegacyDailyOrderRepository(D('Order'))
+            ))->findForAdmin($orderid);
             
             if(!$orderList['pay_memberid'] || !$orderList['pay_orderid'])return;
             $TelegramApi_where = [
