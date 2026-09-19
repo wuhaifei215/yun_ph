@@ -134,35 +134,37 @@ class IndexController extends PaymentController{
 
     //定时任务-查询上游代付订单
     public function evenQuery(){
-        $where = ['status'=>1];
-        $tableName ='';
-        $Wttklistmodel = D('Wttklist');
-        $tables = $Wttklistmodel->getTables();
-        foreach ($tables as $v){
-            $wttk_lists = $Wttklistmodel->table($v)->where($where)->select();
-            if(!empty($wttk_lists)){
-                $tableName = $v;
-                break;
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        $queryService = new \OrderStorage\Service\PayoutQueryService($repository);
+        $applicationService = new \OrderStorage\Service\PayoutApplicationService($repository);
+        $criteria = new \OrderStorage\ValueObject\PayoutQueryCriteria(
+            date('Y-m-d', strtotime('-6 days')),
+            date('Y-m-d'),
+            null,
+            array('status' => array('eq', 1), 'auto_query_num' => array('lt', 100))
+        );
+        $candidates = $queryService->findPendingQueryCandidatesForAdmin($criteria, 100);
+        foreach($candidates as $candidate){
+            $v = $queryService->findForAdmin($candidate['orderid']);
+            if (!$v || (int) $v['status'] !== 1 || (int) $v['auto_query_num'] >= 100) {
+                continue;
             }
-        }
-        // $wttk_lists = $this->selectOrder($where);
-        foreach($wttk_lists as $k => $v){
             $file = APP_PATH . 'Payment/Controller/' . $v['code'] . 'Controller.class.php';
             if( is_file($file) ){
                 $pfa_list = $this->findPaymentType($v['df_id']);
                 $result = R('Payment/'.$v['code'].'/PaymentQuery', [$v, $pfa_list]);
-                $result!==FALSE || showError('服务器请求失败！');
                 if(is_array($result)){
                     $data = [
-                        'msg'       => $result['msg'],
+                        'memo'      => $result['msg'],
                         'df_id'     => $pfa_list['id'],
                         'code'      => $pfa_list['code'],
                         'df_name'   => $pfa_list['title'],
                     ];
-                    $this->handle($v['id'], $result['status'], $data, $tableName, $v['orderid']);
+                    $this->handle($v['id'], $result['status'], $data, '', $v['orderid']);
                 }
+                $applicationService->recordQueryAttempt($v['orderid'], 100);
             }
-            sleep(3);
         }
     }
 

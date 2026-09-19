@@ -865,7 +865,7 @@ namespace {
         && strpos($userHandle, 'transitionStatusFromAllowed(') !== false
         && strpos($userHandle, 'getTables()') === false,
         'Inherited user payout handler uses routed exact reads and conditional writes');
-    check(substr_count($userPaymentIndexController, ", \$tableName, \$v['orderid']);") >= 3,
+    check(substr_count($userPaymentIndexController, "\$v['orderid']);") >= 3,
         'User payout task carries the system order id into its inherited handler');
     $userDfpayHandleStart = strpos($userDfpayController, 'protected function handle(');
     $userDfpayHandle = substr($userDfpayController, $userDfpayHandleStart);
@@ -919,7 +919,7 @@ namespace {
         file_get_contents(__DIR__ . '/../api/Application/Payment/Controller/IndexController.class.php'),
         file_get_contents(__DIR__ . '/../glht/Application/Payment/Controller/IndexController.class.php'),
     ) as $paymentIndexController) {
-        check(substr_count($paymentIndexController, ", \$tableName, \$v['orderid']);") >= 3,
+        check(substr_count($paymentIndexController, "\$v['orderid']);") >= 3,
             'Payout task supplies system order ids to the routed callback state handler');
     }
     foreach (array(
@@ -1268,6 +1268,26 @@ namespace {
             && strpos($automaticPayout, '->findForAdmin($orderId)') !== false,
             'Automatic payout diagnostic query routes by system order id: '
                 . $automaticPayoutPath);
+    }
+    foreach (array(
+        'api/Application/Payment/Controller/IndexController.class.php',
+        'open/Application/Payment/Controller/IndexController.class.php',
+        'glht/Application/Payment/Controller/IndexController.class.php',
+        'user/Application/Payment/Controller/IndexController.class.php',
+    ) as $paymentIndexPath) {
+        $paymentIndex = file_get_contents(__DIR__ . '/../' . $paymentIndexPath);
+        $evenQueryStart = strpos($paymentIndex, 'public function evenQuery()');
+        $evenQueryEnd = strpos($paymentIndex, 'public function batchQuery()', $evenQueryStart);
+        $evenQuery = substr($paymentIndex, $evenQueryStart, $evenQueryEnd - $evenQueryStart);
+        check(strpos($evenQuery, 'findPendingQueryCandidatesForAdmin(') !== false
+            && strpos($evenQuery, 'findForAdmin($candidate[') !== false,
+            'Payment scheduled payout query uses shared candidate and exact reads: '
+                . $paymentIndexPath);
+        check(strpos($evenQuery, 'recordQueryAttempt(') !== false
+            && strpos($evenQuery, 'getTables(') === false
+            && strpos($evenQuery, '->table(') === false,
+            'Payment scheduled payout query records bounded attempts without table scans: '
+                . $paymentIndexPath);
     }
     $adminPaymentStart = strpos($adminWithdrawalController, 'public function payment()');
     $adminPaymentEnd = strpos($adminWithdrawalController, 'public function payment1()', $adminPaymentStart);
