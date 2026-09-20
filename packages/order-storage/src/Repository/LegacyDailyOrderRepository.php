@@ -162,6 +162,28 @@ final class LegacyDailyOrderRepository extends AbstractLegacyDailyRepository imp
             ->save(array('num' => (int) $targetQueryState));
     }
 
+    public function recordReissueAttempt($orderId, $maximumAttempts, $minimumLastAttempt)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $maximumAttempts = (int) $maximumAttempts;
+        if ($maximumAttempts <= 0) {
+            throw new \InvalidArgumentException('Maximum reissue attempts must be positive');
+        }
+        $date = $this->requireSystemOrderDate($orderId);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'pay_orderid' => array('eq', trim((string) $orderId)),
+                'pay_status' => array('eq', 1),
+                'num' => array('lt', $maximumAttempts),
+                'last_reissue_time' => array('lt', (int) $minimumLastAttempt),
+            ))
+            ->save(array(
+                'num' => array('exp', 'num+1'),
+                'last_reissue_time' => time(),
+            ));
+    }
+
     public function updateLockStatus(
         $orderId,
         array $allowedPaymentStatuses,

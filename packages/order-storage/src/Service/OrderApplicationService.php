@@ -43,6 +43,16 @@ final class OrderApplicationService
         );
     }
 
+    public function recordReissueAttempt($orderId, $maximumAttempts, $minimumLastAttempt)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->recordReissueAttempt(
+            $orderId,
+            (int) $maximumAttempts,
+            (int) $minimumLastAttempt
+        );
+    }
+
     public function lockForBalanceChange($orderId, array $allowedPaymentStatuses, $expectedLockStatus)
     {
         WriteMode::requireLegacy($this->writeMode);

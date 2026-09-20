@@ -34,6 +34,8 @@ interface OrderRepositoryInterface
 
     public function transitionQueryLock($orderId, $expectedQueryState, $targetQueryState);
 
+    public function recordReissueAttempt($orderId, $maximumAttempts, $minimumLastAttempt);
+
     public function updateLockStatus(
         $orderId,
         array $allowedPaymentStatuses,

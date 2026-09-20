@@ -27,28 +27,36 @@ class RepostController extends PayController
     {
         Log::record("自动补发任务触发", Log::INFO);
         log_place_order('sh', "自动补发任务触发", '开始');    //日志
-        //缓存
         $configs = C('PLANNING');
-        $nums = $configs['postnum'] ? $configs['postnum'] : 5;
-        $maps['pay_status'] = array('eq',1);
-        $maps['num'] = array('lt',$nums);
-        $maps['last_reissue_time'] = array('lt', time()-10);//距离上次补发至少10秒
-        $OrderModel = D('Order');   
-        $tables = $OrderModel->getTables();
-        foreach ($tables as $v){
-            $list = $OrderModel->table($v)->where($maps)->field('id,pay_orderid,pay_ytongdao')->order('id asc')->limit(50)->select();
-            if(!empty($list)) break;
-        }
-
-        if($list){
-            log_place_order('sh', "自动补发任务触发", json_encode($list));    //日志
-            foreach ($list as $item){
-                $OrderModel = D('Order');  
-                $date = date('Ymd',strtotime(substr($item['pay_orderid'], 0, 8)));  //获取订单日期
-                $tablename = $OrderModel->getRealTableName($date);
-                $OrderModel->table($tablename)->where(['id'=>$item['id']])->save(['num' => array('exp','num+1'), 'last_reissue_time' => time()]);
-                
-                $this->EditMoney($item['pay_orderid'],$item['pay_ytongdao'],0);
+        $nums = !empty($configs['postnum']) ? (int) $configs['postnum'] : 5;
+        $minimumLastAttempt = time() - 10;
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyOrderRepository(D('Order'));
+        $queryService = new \OrderStorage\Service\OrderQueryService($repository);
+        $applicationService = new \OrderStorage\Service\OrderApplicationService($repository);
+        $criteria = new \OrderStorage\ValueObject\OrderQueryCriteria(
+            date('Y-m-d', strtotime('-6 days')),
+            date('Y-m-d'),
+            null,
+            array(
+                'pay_status' => array('eq', 1),
+                'num' => array('lt', $nums),
+                'last_reissue_time' => array('lt', $minimumLastAttempt),
+            )
+        );
+        $candidates = $queryService->findPendingQueryCandidatesForAdmin($criteria, 50);
+        foreach ($candidates as $candidate) {
+            $orderId = $candidate['pay_orderid'];
+            $order = $queryService->findForAdmin($orderId);
+            if (!$order || (int) $order['pay_status'] !== 1) {
+                continue;
+            }
+            if ($applicationService->recordReissueAttempt(
+                $orderId,
+                $nums,
+                $minimumLastAttempt
+            )) {
+                $this->EditMoney($orderId, $order['pay_ytongdao'], 0);
             }
         }
     }

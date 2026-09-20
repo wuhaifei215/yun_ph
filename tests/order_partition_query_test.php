@@ -1332,6 +1332,18 @@ namespace {
             'Payout reissue task no longer scans physical daily tables: '
                 . $payoutRepostPath);
     }
+    $orderRepostPath = 'api/Application/Pay/Controller/RepostController.class.php';
+    $orderRepost = file_get_contents(__DIR__ . '/../' . $orderRepostPath);
+    check(strpos($orderRepost, 'findPendingQueryCandidatesForAdmin(') !== false
+        && strpos($orderRepost, 'findForAdmin($orderId)') !== false,
+        'Order reissue task uses shared candidate and exact reads');
+    check(strpos($orderRepost, 'recordReissueAttempt(') !== false
+        && strpos($orderRepost, 'EditMoney($orderId') !== false,
+        'Order reissue task conditionally claims attempts before notifying');
+    check(strpos($orderRepost, 'getTables(') === false
+        && strpos($orderRepost, 'getRealTableName(') === false
+        && strpos($orderRepost, '->table(') === false,
+        'Order reissue task no longer scans or routes physical daily tables');
     foreach (array(
         'glht/Application/Admin/View/Withdrawal/payment.html',
         'glht/Application/Admin/View/Withdrawal/paymentU.html',

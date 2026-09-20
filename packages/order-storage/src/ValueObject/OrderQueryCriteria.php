@@ -9,7 +9,8 @@ final class OrderQueryCriteria extends AbstractQueryCriteria
         return array(
             'pay_orderid', 'out_trade_id', 'pay_status', 'channel_id', 'account_id',
             'lock_status', 'ddlx', 'pay_bankcode', 'pay_productname', 'pay_amount',
-            'pay_applydate', 'pay_successdate', 'pay_tongdao', 'isdel', 'num'
+            'pay_applydate', 'pay_successdate', 'pay_tongdao', 'isdel', 'num',
+            'last_reissue_time'
         );
     }
 
@@ -22,7 +23,7 @@ final class OrderQueryCriteria extends AbstractQueryCriteria
             'pay_zh_tongdao', 'pay_channel_account', 'pay_productname', 'ddlx',
             'three_orderid', 'pay_ytongdao', 'pay_tongdao', 'lock_status', 'paytype',
             'pay_bankcode', 'memberid', 'key', 't', 'pay_notifyurl', 'pay_callbackurl',
-            'attach', 'num'
+            'attach', 'num', 'last_reissue_time'
         );
     }
 
@@ -35,7 +36,7 @@ final class OrderQueryCriteria extends AbstractQueryCriteria
             'pay_zh_tongdao', 'pay_channel_account', 'pay_productname', 'pay_tjurl', 'ddlx',
             'three_orderid', 'pay_ytongdao', 'pay_tongdao', 'lock_status', 'paytype',
             'pay_bankcode', 'isdel', 'memberid', 'key', 't', 'pay_notifyurl',
-            'pay_callbackurl', 'attach', 'num'
+            'pay_callbackurl', 'attach', 'num', 'last_reissue_time'
         );
     }
 

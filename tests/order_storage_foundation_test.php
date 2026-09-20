@@ -102,6 +102,12 @@ final class CapturingOrderRepository implements OrderRepositoryInterface
         $this->arguments = func_get_args();
         return 1;
     }
+    public function recordReissueAttempt($orderId, $maximumAttempts, $minimumLastAttempt)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function updateLockStatus(
         $orderId,
         array $allowedPaymentStatuses,
@@ -397,6 +403,10 @@ $orderApplicationService->transitionQueryLock('2026091612345', 0, 1);
 checkFoundation($capturingOrderRepository->method === 'transitionQueryLock'
     && $capturingOrderRepository->arguments === array('2026091612345', 0, 1),
     'Order application service delegates compare-and-set query locking');
+$orderApplicationService->recordReissueAttempt('2026091612345', 5, 123400);
+checkFoundation($capturingOrderRepository->method === 'recordReissueAttempt'
+    && $capturingOrderRepository->arguments === array('2026091612345', 5, 123400),
+    'Order application service delegates the conditional reissue attempt');
 $lockedOrder = $orderApplicationService->lockForBalanceChange('2026091612345', array(1, 2), 0);
 checkFoundation($capturingOrderRepository->method === 'findBySystemOrderIdForUpdate'
     && $lockedOrder['lock_status'] === 0,
