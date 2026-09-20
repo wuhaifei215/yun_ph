@@ -179,6 +179,12 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         $this->arguments = func_get_args();
         return 1;
     }
+    public function recordReissueAttempt($orderId, $maximumAttempts, $minimumLastAttempt)
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return 1;
+    }
     public function getAutomaticSubmissionTotals($userId, $date)
     {
         $this->method = __FUNCTION__;
@@ -509,6 +515,10 @@ $payoutApplicationService->recordQueryAttempt('Q2026091612345', 2);
 checkFoundation($capturingPayoutRepository->method === 'recordQueryAttempt'
     && $capturingPayoutRepository->arguments === array('Q2026091612345', 2),
     'Payout application service delegates the bounded query-attempt increment');
+$payoutApplicationService->recordReissueAttempt('Q2026091612345', 3, 123400);
+checkFoundation($capturingPayoutRepository->method === 'recordReissueAttempt'
+    && $capturingPayoutRepository->arguments === array('Q2026091612345', 3, 123400),
+    'Payout application service delegates the conditional reissue attempt');
 $payoutApplicationService->recordSkippedSubmissionAttempt('Q2026091612345', 123458);
 checkFoundation($capturingPayoutRepository->method === 'recordSkippedSubmissionAttempt'
     && $capturingPayoutRepository->arguments === array('Q2026091612345', 123458),

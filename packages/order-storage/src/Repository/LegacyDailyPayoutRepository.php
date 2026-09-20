@@ -160,6 +160,29 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
             ->save(array('auto_query_num' => array('exp', 'auto_query_num+1')));
     }
 
+    public function recordReissueAttempt($orderId, $maximumAttempts, $minimumLastAttempt)
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        $maximumAttempts = (int) $maximumAttempts;
+        if ($maximumAttempts <= 0) {
+            throw new \InvalidArgumentException('Maximum reissue attempts must be positive');
+        }
+        $date = $this->requireSystemOrderDate($orderId);
+        return $this->model
+            ->table($this->model->getRealTableName($date))
+            ->where(array(
+                'orderid' => array('eq', trim((string) $orderId)),
+                'status' => array('in', array(2, 4)),
+                'notifyurl' => array('neq', ''),
+                'num' => array('lt', $maximumAttempts),
+                'last_reissue_time' => array('lt', (int) $minimumLastAttempt),
+            ))
+            ->save(array(
+                'num' => array('exp', 'num+1'),
+                'last_reissue_time' => time(),
+            ));
+    }
+
     public function getAutomaticSubmissionTotals($userId, $date)
     {
         $this->applyConsistency(Consistency::STRONG);

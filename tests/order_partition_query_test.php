@@ -1314,6 +1314,25 @@ namespace {
                 . $paymentIndexPath);
     }
     foreach (array(
+        'api/Application/Payment/Controller/RepostController.class.php',
+        'open/Application/Payment/Controller/RepostController.class.php',
+        'glht/Application/Payment/Controller/RepostController.class.php',
+    ) as $payoutRepostPath) {
+        $payoutRepost = file_get_contents(__DIR__ . '/../' . $payoutRepostPath);
+        check(strpos($payoutRepost, 'findPendingQueryCandidatesForAdmin(') !== false
+            && strpos($payoutRepost, 'findForAdmin($orderId)') !== false,
+            'Payout reissue task uses shared candidate and exact reads: '
+                . $payoutRepostPath);
+        check(strpos($payoutRepost, 'recordReissueAttempt(') !== false
+            && strpos($payoutRepost, "rPush('notifyList_DF_BuFa', \$orderId)") !== false,
+            'Payout reissue task conditionally claims attempts before queueing: '
+                . $payoutRepostPath);
+        check(strpos($payoutRepost, 'getTables(') === false
+            && strpos($payoutRepost, '->table(') === false,
+            'Payout reissue task no longer scans physical daily tables: '
+                . $payoutRepostPath);
+    }
+    foreach (array(
         'glht/Application/Admin/View/Withdrawal/payment.html',
         'glht/Application/Admin/View/Withdrawal/paymentU.html',
     ) as $paymentViewPath) {

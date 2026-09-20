@@ -24,6 +24,8 @@ interface PayoutRepositoryInterface
 
     public function recordQueryAttempt($orderId, $maximumAttempts);
 
+    public function recordReissueAttempt($orderId, $maximumAttempts, $minimumLastAttempt);
+
     public function getAutomaticSubmissionTotals($userId, $date);
 
     public function recordSkippedSubmissionAttempt($orderId, $attemptedAt);

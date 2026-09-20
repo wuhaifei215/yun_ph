@@ -74,6 +74,16 @@ final class PayoutApplicationService
         return $this->repository->recordQueryAttempt($orderId, $maximumAttempts);
     }
 
+    public function recordReissueAttempt($orderId, $maximumAttempts, $minimumLastAttempt)
+    {
+        WriteMode::requireLegacy($this->writeMode);
+        return $this->repository->recordReissueAttempt(
+            $orderId,
+            (int) $maximumAttempts,
+            (int) $minimumLastAttempt
+        );
+    }
+
     public function recordSkippedSubmissionAttempt($orderId, $attemptedAt = null)
     {
         WriteMode::requireLegacy($this->writeMode);

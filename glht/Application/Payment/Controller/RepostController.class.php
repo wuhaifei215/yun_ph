@@ -29,39 +29,43 @@ class RepostController extends PaymentController
         Log::record("自动补发任务触发", Log::INFO);
         echo "自动补发任务触发:" . date('Y-m-d H:i:s', time()) ."\n";
         log_place_order('dfsh', "自动补发任务触发", date('Y-m-d H:i:s', time()));    //日志
-        //缓存
-        $configs = C('PLANNING');
-        // $nums = $configs['postnum'] ? $configs['postnum'] : 3;
         $nums = 3;
-        $maps['userid'] = ['neq', 2];
-        $maps['notifyurl'] = ['neq', ''];
-        $maps['status'] = ['in', ["2", "4"]];
-        // $maps['fail_re'] = ['neq', 1];
-        $maps['num'] = array('lt', $nums);
-        $maps['last_reissue_time'] = array('lt', time() - 10);//距离上次补发至少10秒
-        // $maps['cldatetime'] = ['between', [date('Y-m-d H:i:s', time() - 180), date('Y-m-d H:i:s', time())]];
-        $Wttklistmodel = D('Wttklist');
-        $tables = $Wttklistmodel->getTables();
-        foreach ($tables as $v){
-            $list = $Wttklistmodel->table($v)->field('id,orderid')->where($maps)->order('id asc')->limit(100)->select();
-            // echo  $Wttklistmodel->table($v)->getLastSql();
-            if(!empty($list)){
-                $tableName = $v;
-                break;
-            }
-        }
-        // $list = M('Wttklist')->field('id')->where($maps)->order('id asc')->limit(100)->select();
-        log_place_order('dfsh', "处理条数", count($list));    //日志
-        if ($list) {
-            log_place_order('dfsh', "自动补发任务触发", json_encode($list));    //日志
-            foreach ($list as $item) {
-                
-                $redis = redis_connect();
-                $redis->rPush('notifyList_DF_BuFa', $item['orderid']);
-                
-                // Automatic_Notify($item['id'],$tableName);
-                // $this->paymentbufa($item['id']);
-                $Wttklistmodel->table($tableName)->where(['id' => $item['id']])->save(['num' => array('exp', 'num+1'), 'last_reissue_time' => time()]);
+        $minimumLastAttempt = time() - 10;
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new \OrderStorage\Repository\LegacyDailyPayoutRepository(D('Wttklist'));
+        $queryService = new \OrderStorage\Service\PayoutQueryService($repository);
+        $applicationService = new \OrderStorage\Service\PayoutApplicationService($repository);
+        $criteria = new \OrderStorage\ValueObject\PayoutQueryCriteria(
+            date('Y-m-d', strtotime('-6 days')),
+            date('Y-m-d'),
+            null,
+            array(
+                'userid' => array('neq', 2),
+                'notifyurl' => array('neq', ''),
+                'status' => array('in', array(2, 4)),
+                'num' => array('lt', $nums),
+                'last_reissue_time' => array('lt', $minimumLastAttempt),
+            )
+        );
+        $candidates = $queryService->findPendingQueryCandidatesForAdmin($criteria, 100);
+        log_place_order('dfsh', "处理条数", count($candidates));
+        if ($candidates) {
+            $redis = redis_connect();
+            foreach ($candidates as $candidate) {
+                $orderId = $candidate['orderid'];
+                $payout = $queryService->findForAdmin($orderId);
+                if (!$payout
+                    || !in_array((int) $payout['status'], array(2, 4), true)
+                    || $payout['notifyurl'] === '') {
+                    continue;
+                }
+                if ($applicationService->recordReissueAttempt(
+                    $orderId,
+                    $nums,
+                    $minimumLastAttempt
+                )) {
+                    $redis->rPush('notifyList_DF_BuFa', $orderId);
+                }
             }
         }
         echo "自动补发任务结束:" . date('Y-m-d H:i:s', time())."\n";
