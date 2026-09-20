@@ -3,6 +3,9 @@
 namespace Pay\Controller;
 
 use Think\Controller;
+use OrderStorage\Repository\LegacyDailyOrderRepository;
+use OrderStorage\Service\OrderApplicationService;
+use OrderStorage\Service\OrderQueryService;
 
 class PayController extends Controller
 {
@@ -304,7 +307,11 @@ class PayController extends Controller
             $data['t'] = $tikuanconfig['t1zt'];
             //添加订单
             try {
-                $or_add = $Order->table($Order->getRealTableName(date('Y-m-d', $data['pay_applydate'])))->add($data);
+                require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+                $orderApplicationService = new OrderApplicationService(
+                    new LegacyDailyOrderRepository($Order)
+                );
+                $or_add = $orderApplicationService->create($data);
                 
                 //下游单号存入缓存，防止重复提交
                 $redis = $this->redis_connect();
@@ -361,14 +368,14 @@ class PayController extends Controller
         }
         $redis->set('EditMoney' . $trans_id,'1',120);
         
-        $m_Order = D("Order");
-        $date = date('Ymd', strtotime(substr($trans_id, 0, 8)));  //获取订单日期
-
-        $order_info = $m_Order->table($m_Order->getRealTableName($date))->where(['pay_orderid' => $trans_id, 'pay_tongdao' => $pay_name])->find(); //获取订单信息
-        if (!$order_info) {
+        $order_info = $this->getOrder($trans_id);
+        if (!$order_info || (string)$order_info['pay_tongdao'] !== (string)$pay_name) {
             log_place_order('EditMoney', "处理订单异常", "查询(" . $trans_id . ")----通道：" . $pay_name);    //日志
             return false;
         }
+        $orderApplicationService = new OrderApplicationService(
+            new LegacyDailyOrderRepository(D('Order'))
+        );
         $userid = intval($order_info["pay_memberid"] - 10000); // 商户ID
         $time = time(); //当前时间
 
@@ -381,7 +388,12 @@ class PayController extends Controller
             $m_Member = M('Member');
             $member_info = $m_Member->where(['id' => $userid])->lock(true)->find();
             //更新订单状态 1 已成功未返回 2 已成功已返回
-            $res = $m_Order->table($m_Order->getRealTableName($date))->where(['pay_orderid' => $trans_id, 'pay_status' => 0])->save(['pay_status' => 1, 'pay_successdate' => $time]);
+            $res = $orderApplicationService->transitionStatus(
+                $trans_id,
+                0,
+                1,
+                ['pay_successdate' => $time]
+            );
             if (!$res) {
                 M()->rollback();
                 return false;
@@ -600,7 +612,6 @@ class PayController extends Controller
                 //         'pay_orderid' => $order_info["pay_orderid"],
                 //     ];
 
-                //     $order_result = $m_Order->table($m_Order->getRealTableName($date))->where($order_where)->setField("pay_status", 2);
                     //订单信息存入缓存
                     // $order_info['pay_status'] = 2;
                     // $redis->set($order_info['pay_orderid'],json_encode($order_info),3600 * 2);
@@ -677,27 +688,23 @@ class PayController extends Controller
     //订单每10秒补发
     public function jiankong($orderid)
     {
-        ignore_user_abort(true);
-        set_time_limit(3600);
-        $Order = D("Order");
-        $date = date('Ymd', strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $interval = 10;
-        do {
-            if ($orderid) {
-                $_where['pay_status'] = 1;
-                $_where['num'] = array('lt', 3);
-                $_where['pay_orderid'] = $orderid;
-                $find = $Order->table($Order->getRealTableName($date))->where($_where)->find();
-            } else {
-                $find = $Order->table($Order->getRealTableName($date))->where("pay_status = 1 and num < 3")->order("id desc")->find();
-            }
-            if ($find) {
-                $this->EditMoney($find["pay_orderid"], $find["pay_tongdao"], 0);
-                $Order->table($Order->getRealTableName($date))->where(["id" => $find["id"]])->save(['num' => ['exp', 'num+1']]);
-            }
-
-            sleep($interval);
-        } while (true);
+        $orderid = trim((string) $orderid);
+        if ($orderid === '') {
+            return false;
+        }
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new LegacyDailyOrderRepository(D('Order'));
+        $queryService = new OrderQueryService($repository);
+        $applicationService = new OrderApplicationService($repository);
+        $order = $queryService->findForAdmin($orderid);
+        if (!$order || (int) $order['pay_status'] !== 1) {
+            return false;
+        }
+        if (!$applicationService->recordReissueAttempt($orderid, 3, time() - 10)) {
+            return false;
+        }
+        $this->EditMoney($orderid, $order['pay_tongdao'], 0);
+        return true;
     }
 
     /**
@@ -907,10 +914,8 @@ class PayController extends Controller
         header('Content-type:text/html;charset=utf-8');
         $TransID = I("get.TransID", '', 'string,strip_tags,htmlspecialchars');
         $PayName = I("get.tongdao", '', 'string,strip_tags,htmlspecialchars');
-        $Order = D("Order");
-        $date = date('Ymd', strtotime(substr($TransID, 0, 8)));  //获取订单日期
-        $pay_status = $Order->table($Order->getRealTableName($date))->where(array("pay_orderid" => $TransID))->getField("pay_status");
-        if (intval($pay_status) == 1) {
+        $order = $this->getOrder($TransID);
+        if (intval(isset($order['pay_status']) ? $order['pay_status'] : 0) == 1) {
             echo("订单号：" . $TransID . "|" . $PayName . "已补发服务器点对点通知，请稍后刷新查看结果！<a href='javascript:window.close();'>关闭</a>");
             $this->EditMoney($TransID, $PayName, 0);
         } else {
@@ -926,9 +931,7 @@ class PayController extends Controller
     public function checkstatus()
     {
         $orderid = I("post.orderid", '', 'string,strip_tags,htmlspecialchars');
-        $Order = D("Order");
-        $date = date('Ymd', strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $order = $Order->table($Order->getRealTableName($date))->where(array('pay_orderid' => $orderid))->find();
+        $order = $this->getOrder($orderid);
         if ($order['pay_status'] != 0) {
             echo json_encode(array('status' => 'ok', 'callback' => $this->_site . "Pay_" . $order['pay_tongdao'] . "_callbackurl.html?orderid="
                 . $orderid . "&pay_memberid=" . $order['pay_memberid'] . '&bankcode=' . $order['pay_bankcode']));
@@ -1059,10 +1062,8 @@ class PayController extends Controller
     }
     
     protected function getOrder($orderid){
-        $OrderModel = D('Order');
-        $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $tablename = $OrderModel->getRealTableName($date);
-        $orderList = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();
-        return $orderList;
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        return (new OrderQueryService(new LegacyDailyOrderRepository(D('Order'))))
+            ->findForAdmin($orderid);
     }
 }

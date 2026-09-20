@@ -381,6 +381,9 @@ namespace {
     $apiPayController = file_get_contents(
         __DIR__ . '/../api/Application/Pay/Controller/PayController.class.php'
     );
+    $glhtPayController = file_get_contents(
+        __DIR__ . '/../glht/Application/Pay/Controller/PayController.class.php'
+    );
     $apiPayoutController = file_get_contents(
         __DIR__ . '/../api/Application/Payment/Controller/CreateDFController.class.php'
     );
@@ -559,6 +562,64 @@ namespace {
     check(strpos($apiPayController, 'protected function findOrderByMerchantOrderIdOnDate(') !== false
         && strpos($apiPayController, 'findForMerchantByMerchantOrderIdOnDate(') !== false,
         'Central pay-in API exposes a tenant-scoped dated lookup helper');
+    $glhtOrderAddStart = strpos($glhtPayController, 'protected function orderadd(');
+    $glhtOrderAddEnd = strpos($glhtPayController, 'protected function EditMoney(', $glhtOrderAddStart);
+    $glhtOrderAdd = substr(
+        $glhtPayController,
+        $glhtOrderAddStart,
+        $glhtOrderAddEnd - $glhtOrderAddStart
+    );
+    check(strpos($glhtOrderAdd, 'OrderApplicationService') !== false
+        && strpos($glhtOrderAdd, '->create($data)') !== false
+        && strpos($glhtOrderAdd, 'getRealTableName(') === false,
+        'Glht central pay-in creation uses the shared application service');
+    $glhtEditMoneyStart = strpos($glhtPayController, 'protected function EditMoney(');
+    $glhtEditMoneyEnd = strpos(
+        $glhtPayController,
+        '//修改渠道跟账号风控状态',
+        $glhtEditMoneyStart
+    );
+    $glhtEditMoney = substr(
+        $glhtPayController,
+        $glhtEditMoneyStart,
+        $glhtEditMoneyEnd - $glhtEditMoneyStart
+    );
+    check(strpos($glhtEditMoney, '$this->getOrder($trans_id)') !== false
+        && strpos($glhtEditMoney, 'transitionStatus(') !== false
+        && strpos($glhtEditMoney, 'getRealTableName(') === false,
+        'Glht pay-in settlement uses routed reads and conditional status writes');
+    $glhtGetOrderStart = strpos($glhtPayController, 'protected function getOrder(');
+    $glhtGetOrder = substr($glhtPayController, $glhtGetOrderStart);
+    check(strpos($glhtGetOrder, 'OrderQueryService') !== false
+        && strpos($glhtGetOrder, 'findForAdmin($orderid)') !== false
+        && strpos($glhtGetOrder, 'getRealTableName(') === false,
+        'Glht pay-in exact lookup uses the shared query service');
+    $glhtRepairStart = strpos($glhtPayController, 'public function bufa()');
+    $glhtRepairEnd = strpos($glhtPayController, 'protected function showmessage(', $glhtRepairStart);
+    $glhtRepair = substr(
+        $glhtPayController,
+        $glhtRepairStart,
+        $glhtRepairEnd - $glhtRepairStart
+    );
+    check(substr_count($glhtRepair, '$this->getOrder(') === 2
+        && strpos($glhtRepair, 'getRealTableName(') === false
+        && strpos($glhtRepair, '->table(') === false,
+        'Glht pay-in repair and browser status checks use routed exact reads');
+    foreach (array(
+        'api' => $apiPayController,
+        'glht' => $glhtPayController,
+    ) as $payApp => $payController) {
+        $monitorStart = strpos($payController, 'public function jiankong(');
+        $monitorEnd = strpos($payController, 'protected function MoenyChange(', $monitorStart);
+        $monitor = substr($payController, $monitorStart, $monitorEnd - $monitorStart);
+        check(strpos($monitor, 'findForAdmin($orderid)') !== false
+            && strpos($monitor, 'recordReissueAttempt(') !== false,
+            'Pay-in monitor uses routed reads and conditional reissue attempts: ' . $payApp);
+        check(strpos($monitor, 'do {') === false
+            && strpos($monitor, 'getRealTableName(') === false
+            && strpos($monitor, '->table(') === false,
+            'Pay-in monitor performs one bounded operation without physical routing: ' . $payApp);
+    }
     $payinTradeController = file_get_contents(
         __DIR__ . '/../api/Application/Pay/Controller/TradeController.class.php'
     );

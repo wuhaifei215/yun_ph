@@ -689,27 +689,23 @@ class PayController extends Controller
     //订单每10秒补发
     public function jiankong($orderid)
     {
-        ignore_user_abort(true);
-        set_time_limit(3600);
-        $Order = D("Order");
-        $date = date('Ymd', strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $interval = 10;
-        do {
-            if ($orderid) {
-                $_where['pay_status'] = 1;
-                $_where['num'] = array('lt', 3);
-                $_where['pay_orderid'] = $orderid;
-                $find = $Order->table($Order->getRealTableName($date))->where($_where)->find();
-            } else {
-                $find = $Order->table($Order->getRealTableName($date))->where("pay_status = 1 and num < 3")->order("id desc")->find();
-            }
-            if ($find) {
-                $this->EditMoney($find["pay_orderid"], $find["pay_tongdao"], 0);
-                $Order->table($Order->getRealTableName($date))->where(["id" => $find["id"]])->save(['num' => ['exp', 'num+1']]);
-            }
-
-            sleep($interval);
-        } while (true);
+        $orderid = trim((string) $orderid);
+        if ($orderid === '') {
+            return false;
+        }
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new LegacyDailyOrderRepository(D('Order'));
+        $queryService = new OrderQueryService($repository);
+        $applicationService = new OrderApplicationService($repository);
+        $order = $queryService->findForAdmin($orderid);
+        if (!$order || (int) $order['pay_status'] !== 1) {
+            return false;
+        }
+        if (!$applicationService->recordReissueAttempt($orderid, 3, time() - 10)) {
+            return false;
+        }
+        $this->EditMoney($orderid, $order['pay_tongdao'], 0);
+        return true;
     }
 
     /**
