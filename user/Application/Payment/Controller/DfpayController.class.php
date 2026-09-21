@@ -7,6 +7,7 @@ namespace Payment\Controller;
 use Think\Controller;
 use OrderStorage\Repository\LegacyDailyPayoutRepository;
 use OrderStorage\Service\PayoutApplicationService;
+use OrderStorage\Service\PayoutQueryService;
 
 class DfpayController extends Controller
 {
@@ -383,8 +384,13 @@ class DfpayController extends Controller
     {
         $datetime = I('request.datetime', '', 'string,strip_tags,htmlspecialchars');
         if (!$datetime) {
-        $this->showmessage("缺少订单交易时间");
-    }
+            $this->showmessage("缺少订单交易时间");
+        }
+        $queryTimestamp = strtotime($datetime);
+        if ($queryTimestamp === false) {
+            $this->showmessage("订单交易时间格式错误");
+        }
+        $queryDate = date('Y-m-d', $queryTimestamp);
         $out_trade_no = I('request.out_trade_no', '', 'string,strip_tags,htmlspecialchars');
         $sign = I('request.pay_md5sign', '', 'string');
         if (!$sign) {
@@ -437,13 +443,14 @@ class DfpayController extends Controller
         if ($signature != $sign) {
             $this->showmessage('验签失败!');
         }
-        $where = [
-            'mchid' => $mchid,
-            'out_trade_no' => $out_trade_no,
-            'sqdatetime'=>['between',[$datetime,date('Y-m-d H:i:s',strtotime($datetime)+86399)]],
-        ];
-        $Wttklist = D('Wttklist');
-        $order = $Wttklist->getOrderByDateRange('*',$where);
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $order = (new PayoutQueryService(
+            new LegacyDailyPayoutRepository(D('Wttklist'))
+        ))->findForUserByMerchantOrderIdOnDate(
+            $out_trade_no,
+            $queryDate,
+            $user_id
+        );
 
         if (!$order) {
             $return = [

@@ -797,6 +797,20 @@ namespace {
     check(strpos($userDfpayAdd, 'M()->startTrans();') !== false
         && strpos($userDfpayAdd, 'M()->commit();') !== false,
         'Standalone payout API keeps its balance and order creation transaction');
+    $userDfpayQueryStart = strpos($userDfpayController, 'public function query()');
+    $userDfpayQueryEnd = strpos($userDfpayController, 'public function balance()', $userDfpayQueryStart);
+    $userDfpayQuery = substr(
+        $userDfpayController,
+        $userDfpayQueryStart,
+        $userDfpayQueryEnd - $userDfpayQueryStart
+    );
+    check(strpos($userDfpayQuery, 'findForUserByMerchantOrderIdOnDate(') !== false
+        && strpos($userDfpayQuery, '$user_id') !== false,
+        'Standalone payout query uses a tenant-scoped dated lookup');
+    check(strpos($userDfpayQuery, 'getOrderByDateRange(') === false
+        && strpos($userDfpayQuery, 'getRealTableName(') === false
+        && strpos($userDfpayQuery, '->table(') === false,
+        'Standalone payout query does not scan or select physical tables');
     check(strpos($userController, "\$where['pay_memberid'] = 10000 + \$this->fans['uid'];") !== false,
         'User controller retains merchant isolation assignment');
     check(strpos($userController, 'findByOrderId($orderid') !== false,
