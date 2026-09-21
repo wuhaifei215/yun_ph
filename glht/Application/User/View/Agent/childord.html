@@ -89,7 +89,17 @@
         </div>
     </div>
 </div>
-<div class="Page pagination"><{$page}></div>
+<div class="Page pagination">
+    <div class="layui-box layui-laypage layui-laypage-default">
+        <if condition="$cursor_token neq ''">
+            <a class="prev layui-laypage-prev" href="javascript:history.back();">上一页</a>
+            <a class="first laypage_first" href="<{$first_page_url|htmlspecialchars}>">首页</a>
+        </if>
+        <if condition="$has_more">
+            <a class="next layui-laypage-next" href="<{$next_page_url|htmlspecialchars}>">下一页</a>
+        </if>
+    </div>
+</div>
 </div>
 <include file="Public/footer"/>
 <script>

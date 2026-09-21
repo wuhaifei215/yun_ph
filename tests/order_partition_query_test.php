@@ -753,6 +753,30 @@ namespace {
             && strpos($agentSetPaidView, 'value="<{$order.pay_orderid}>"') !== false,
             'Agent manual pay-in completion routes and authorizes by system order id: '
                 . $agentOrderDetailPath);
+        $agentChildOrdersStart = strpos($agentOrderDetailController, 'public function childord()');
+        $agentChildOrdersEnd = strpos(
+            $agentOrderDetailController,
+            'public function order()',
+            $agentChildOrdersStart
+        );
+        $agentChildOrders = substr(
+            $agentOrderDetailController,
+            $agentChildOrdersStart,
+            $agentChildOrdersEnd - $agentChildOrdersStart
+        );
+        $agentChildOrdersView = file_get_contents(
+            __DIR__ . '/../' . $agentApplication . '/Application/User/View/Agent/childord.html'
+        );
+        check(strpos($agentChildOrders, 'searchForMerchant($criteria, $userid, $cursor, $rows)')
+            !== false
+            && strpos($agentChildOrders, "(int) \$memberid !== \$userid") !== false
+            && strpos($agentChildOrders, '$Page->firstRow') === false
+            && strpos($agentChildOrders, "join('LEFT JOIN __MEMBER__") === false,
+            'Agent child order list injects the authorized child merchant and uses cursor routing: '
+                . $agentOrderDetailPath);
+        check(strpos($agentChildOrdersView, '<{$page}>') === false
+            && strpos($agentChildOrdersView, 'next_page_url') !== false,
+            'Agent child order view uses cursor navigation: ' . $agentOrderDetailPath);
     }
     foreach (array('api', 'open', 'glht', 'user') as $orderTypeApplication) {
         $commonFunctionPath = $orderTypeApplication . '/Application/Common/Common/function.php';

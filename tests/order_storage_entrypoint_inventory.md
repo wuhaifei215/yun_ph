@@ -21,6 +21,7 @@
 | 后台代收明细 | `Admin/Order::index`、`frozenOrder` | 已接入 Order Query Service | Online Replica 游标读取 |
 | 后台代付明细 | `Admin/Withdrawal::payment` | 已接入 Payout Query Service | Online Replica 游标读取 |
 | 商户代收明细 | 两套 `User/Order::index` | 已接入 Order Query Service，认证商户号由服务注入 | Online Replica 游标读取 |
+| 代理下级代收明细 | 两套 `User/Agent::childord` | 已接入 Order Query Service，直属关系校验后由服务注入商户号 | Online Replica 游标读取 |
 | 商户代付明细 | 两套 `User/Withdrawal::payment` | 已接入 Payout Query Service，认证用户 ID 由服务注入 | Online Replica 游标读取 |
 | 统计页明细 | `Admin/Statistics::index` | 明细列表已接入 Query Service | 在线只读，最长 7 天 |
 | 实时统计 | `StatisticsController`、`payment1/payment1U`、Telegram 统计 | 仍读取 Legacy 明细 | Reporting Store 预聚合；异常时暂停，不回退 Primary |

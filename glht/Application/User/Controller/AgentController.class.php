@@ -9,8 +9,10 @@ namespace User\Controller;
 
 use Think\Page;
 use Org\Net\UserLogService;
+use OrderStorage\Pagination\CursorCodec;
 use OrderStorage\Repository\LegacyDailyOrderRepository;
 use OrderStorage\Service\OrderQueryService;
+use OrderStorage\ValueObject\OrderQueryCriteria;
 
 /** 商家代理控制器
  * Class DailiController
@@ -535,8 +537,8 @@ class AgentController extends UserController
         $where = array('pay_memberid' => $userid);
         //商户号
         $memberid = I("request.memberid");
-        if ($memberid) {
-            $where['pay_memberid'] = $memberid;
+        if ($memberid && (int) $memberid !== $userid) {
+            $this->error('您没有权限查看该商户订单！');
         }
 
         $tongdao = I("request.tongdao", '', 'trim,string,strip_tags,htmlspecialchars');
@@ -590,14 +592,73 @@ class AgentController extends UserController
         $where_lv = $where;
         unset($where_lv['pay_status']);
         $all_count = M('Order')->where($where_lv)->count();
-        $sucees_lv = sprintf("%.2f", ($count / $all_count));
+        $sucees_lv = $all_count > 0 ? sprintf("%.2f", ($count / $all_count)) : '0.00';
 
-        $Page = new Page($count, 10);
-        $data = M('Order')->join('LEFT JOIN __MEMBER__ ON __MEMBER__.id+10000 = __ORDER__.pay_memberid')->where($where)->field('pay_order.*, pay_member.username')->limit($Page->firstRow . ',' . $Page->listRows)->order(['id' => 'desc'])->select();
-        $show = $Page->show();
+        $rows = 10;
+        $cursorToken = I('get.cursor', '', 'trim,string');
+        $listWhere = $where;
+        $dateCondition = isset($listWhere['pay_applydate'])
+            ? $listWhere['pay_applydate']
+            : (isset($listWhere['pay_successdate']) ? $listWhere['pay_successdate'] : null);
+        if (!$dateCondition) {
+            $dateCondition = array('between', array(
+                strtotime(date('Y-m-d') . ' 00:00:00'),
+                strtotime(date('Y-m-d') . ' 23:59:59'),
+            ));
+            $listWhere['pay_applydate'] = $dateCondition;
+        }
+        require_once dirname(dirname(dirname(dirname(__DIR__))))
+            . '/packages/order-storage/bootstrap.php';
+        try {
+            $criteriaFilters = $listWhere;
+            unset($criteriaFilters['pay_memberid']);
+            $criteria = new OrderQueryCriteria(
+                date('Y-m-d', (int) $dateCondition[1][0]),
+                date('Y-m-d', (int) $dateCondition[1][1]),
+                null,
+                $criteriaFilters
+            );
+            $cursor = CursorCodec::decode($cursorToken, CursorCodec::INTEGER_TIME);
+            $resultPage = (new OrderQueryService(
+                new LegacyDailyOrderRepository(D('Order'))
+            ))->searchForMerchant($criteria, $userid, $cursor, $rows);
+        } catch (\InvalidArgumentException $error) {
+            $this->error('订单查询条件或分页游标格式不正确');
+            return;
+        } catch (\RuntimeException $error) {
+            $this->error('在线订单查询最多支持7天');
+            return;
+        }
+        $data = $resultPage['items'];
+        foreach ($data as &$order) {
+            $order['username'] = $member['username'];
+        }
+        unset($order);
+        $paginationParams = array(
+            'userid' => $userid - 10000,
+            'memberid' => $memberid,
+            'tongdao' => $tongdao,
+            'bank' => $bank,
+            'createtime' => $createtime,
+            'successtime' => $successtime,
+        );
+        foreach ($paginationParams as $name => $value) {
+            if ($value === '' || $value === null) {
+                unset($paginationParams[$name]);
+            }
+        }
+        $firstPageUrl = U('User/Agent/childord', $paginationParams);
+        $nextPageUrl = '';
+        if ($resultPage['has_more'] && $resultPage['next_cursor']) {
+            $paginationParams['cursor'] = CursorCodec::encode($resultPage['next_cursor']);
+            $nextPageUrl = U('User/Agent/childord', $paginationParams);
+        }
         $this->assign('sucees_lv', $sucees_lv);
         $this->assign('list', $data);
-        $this->assign('page', $show);
+        $this->assign('cursor_token', $cursorToken);
+        $this->assign('has_more', $resultPage['has_more']);
+        $this->assign('first_page_url', $firstPageUrl);
+        $this->assign('next_page_url', $nextPageUrl);
         $this->display();
     }
 
