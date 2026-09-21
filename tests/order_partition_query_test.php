@@ -1132,6 +1132,22 @@ namespace {
             check(strpos($paymentBaseController, 'changeStatusBySystemOrderId(') !== false
                 && strpos($paymentBaseController, 'transitionStatusFromAllowed(') !== false,
                 'Shared payout callback handler provides routed conditional state changes');
+            $changeStatusStart = strpos($paymentBaseController, 'function changeStatus(');
+            $changeStatusEnd = strpos(
+                $paymentBaseController,
+                'protected function changeStatusBySystemOrderId(',
+                $changeStatusStart
+            );
+            $changeStatus = substr(
+                $paymentBaseController,
+                $changeStatusStart,
+                $changeStatusEnd - $changeStatusStart
+            );
+            check(strpos($changeStatus, "trim((string) \$orderId)") !== false
+                && strpos($changeStatus, 'changeStatusBySystemOrderId(') !== false
+                && strpos($changeStatus, "D('Wttklist')") === false
+                && strpos($changeStatus, '->table(') === false,
+                'Shared payout callback handler requires system-order routing without a default-table fallback');
             check(strpos($paymentBaseController, 'protected function recordThirdPartyOrderId(') !== false
                 && strpos($paymentBaseController, '->recordThirdPartyOrderId($orderId, $thirdPartyOrderId)') !== false,
                 'Shared payout controller records provider ids through the application service');
