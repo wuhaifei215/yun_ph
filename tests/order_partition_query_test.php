@@ -754,6 +754,12 @@ namespace {
             'Manual pay-in completion uses shared exact read and status transition in its balance transaction: '
                 . $payModelPath);
     }
+    foreach (array('api', 'glht') as $payCommonApplication) {
+        $payCommonPath = $payCommonApplication . '/Application/Pay/Common/function.php';
+        $payCommonFunctions = file_get_contents(__DIR__ . '/../' . $payCommonPath);
+        check(strpos($payCommonFunctions, 'function getKey($orderid)') === false,
+            'Unused direct order-key helper remains removed: ' . $payCommonPath);
+    }
     foreach (array(
         'api/Application/Pay/Controller/BDbKashACEPayController.class.php',
         'api/Application/Pay/Controller/BDbKashCBPayController.class.php',

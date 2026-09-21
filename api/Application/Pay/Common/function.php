@@ -36,14 +36,6 @@ function encryptDecrypt($string, $key = '', $decrypt = '0')
     }
 }
 
-function getKey($orderid)
-{
-    $Order = D("Order");
-    $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-    $key = $Order->table($Order->getRealTableName($date))->where(['pay_orderid' => $orderid])->getField('key');
-    return $key;
-}
-
 function getLocalIP()
 {
     $preg = "/\A((([0-9]?[0-9])|(1[0-9]{2})|(2[0-4][0-9])|(25[0-5]))\.){3}(([0-9]?[0-9])|(1[0-9]{2})|(2[0-4][0-9])|(25[0-5]))\Z/";
