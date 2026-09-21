@@ -24,9 +24,16 @@ class PayModel
         $redis->set('EditMoney' . $trans_id,'1',120);
         
         $m_Order = D("Order");
-        $date = date('Ymd', strtotime(substr($trans_id, 0, 8)));  //获取订单日期
-        $table = $m_Order->getRealTableName($date);
-        $order_info = $m_Order->table($table)->where(['pay_orderid' => $trans_id])->find(); //获取订单信息
+        require_once dirname(dirname(dirname(dirname(__DIR__))))
+            . '/packages/order-storage/bootstrap.php';
+        $orderRepository = new \OrderStorage\Repository\LegacyDailyOrderRepository($m_Order);
+        $orderQueryService = new \OrderStorage\Service\OrderQueryService($orderRepository);
+        $orderApplicationService = new \OrderStorage\Service\OrderApplicationService($orderRepository);
+        try {
+            $order_info = $orderQueryService->findForAdmin($trans_id);
+        } catch (\InvalidArgumentException $error) {
+            $order_info = null;
+        }
         if (!$order_info) {
             log_place_order('EditMoney', "处理订单异常", "查询(" . $trans_id . ")----通道：" . $pay_name);    //日志
             return false;
@@ -42,7 +49,12 @@ class PayModel
             $m_Member = M('Member');
             $member_info = $m_Member->where(['id' => $userid])->lock(true)->find();
             //更新订单状态 1 已成功未返回 2 已成功已返回
-            $res = $m_Order->table($table)->where(['pay_orderid' => $trans_id, 'pay_status' => 0])->save(['pay_status' => 1, 'pay_successdate' => $time]);
+            $res = $orderApplicationService->transitionStatus(
+                $trans_id,
+                0,
+                1,
+                ['pay_successdate' => $time]
+            );
             if (!$res) {
                 M()->rollback();
                 return false;
@@ -240,7 +252,6 @@ class PayModel
 //                         'pay_orderid' => $order_info["pay_orderid"],
 //                     ];
 
-//                     $order_result = $m_Order->table($table)->where($order_where)->setField("pay_status", 2);
 //                 } else {
 // //                    $this->jiankong($order_info['pay_orderid']);
 //                 }

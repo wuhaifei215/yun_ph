@@ -727,6 +727,32 @@ namespace {
             && strpos($orderTypeFunction, 'M("Order")') === false,
             'Money-change order type lookup uses shared exact routing: ' . $commonFunctionPath);
     }
+    foreach (array('api', 'open', 'glht', 'user') as $payModelApplication) {
+        $payModelPath = $payModelApplication . '/Application/Common/Model/PayModel.class.php';
+        $payModelSource = file_get_contents(__DIR__ . '/../' . $payModelPath);
+        $completeOrderStart = strpos($payModelSource, 'public function completeOrder(');
+        $completeOrderEnd = strpos($payModelSource, 'protected function saveOfflineStatus(', $completeOrderStart);
+        $completeOrder = substr(
+            $payModelSource,
+            $completeOrderStart,
+            $completeOrderEnd - $completeOrderStart
+        );
+        $completeOrderTransaction = strpos($completeOrder, 'M()->startTrans()');
+        $completeOrderTransition = strpos(
+            $completeOrder,
+            '$orderApplicationService->transitionStatus('
+        );
+        $completeOrderCommit = strpos($completeOrder, 'M()->commit()');
+        check(strpos($completeOrder, 'OrderQueryService') !== false
+            && strpos($completeOrder, 'findForAdmin($trans_id)') !== false
+            && $completeOrderTransaction !== false
+            && $completeOrderTransition > $completeOrderTransaction
+            && $completeOrderCommit > $completeOrderTransition
+            && strpos($completeOrder, 'getRealTableName(') === false
+            && strpos($completeOrder, '->table(') === false,
+            'Manual pay-in completion uses shared exact read and status transition in its balance transaction: '
+                . $payModelPath);
+    }
     foreach (array(
         'api/Application/Pay/Controller/BDbKashACEPayController.class.php',
         'api/Application/Pay/Controller/BDbKashCBPayController.class.php',
