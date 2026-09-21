@@ -500,30 +500,16 @@ class OrderController extends UserController
     public function show()
     {
         $orderid = I("get.oid", '');
+        $order = null;
         if ($orderid) {
-            $m_Order    = D("Order");
-            $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-            $order = $m_Order->table($m_Order->getRealTableName($date))
-                ->alias('as pay_order')
-                ->join('LEFT JOIN pay_member ON (pay_member.id + 10000) = pay_order.pay_memberid')
-                ->field('pay_member.id as userid,pay_member.username,pay_member.realname,pay_order.*')
-                ->where(['pay_order.pay_orderid' => $orderid])
-                ->find();
-
-            // $order = M('Order')
-            //     ->where(['id' => $id])
-            //     ->find();
-            // $OrderModel = D('Order');
-            // $tables = $OrderModel->getTables();
-            // foreach ($tables as $v){
-            //     $order = $OrderModel->table($v)->alias('as pay_order')
-            //     ->join('LEFT JOIN __MEMBER__ ON (__MEMBER__.id + 10000) = __ORDER__.pay_memberid')
-            //     ->field('pay_member.id as userid,pay_member.username,pay_member.realname,pay_order.*')
-            //     ->where(['pay_order.id' => $id])
-            //     ->find();
-            //     //  echo $OrderModel->getLastSql();
-            //     if(!empty($order)) break;
-            // }
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            try {
+                $order = (new OrderQueryService(new LegacyDailyOrderRepository(D('Order'))))
+                    ->findForMerchant($orderid, 10000 + $this->fans['uid']);
+            } catch (\InvalidArgumentException $error) {
+                $order = null;
+            }
         }
 
         UserLogService::write(1, '查看订单', '查看订单，orderID：' . $orderid);

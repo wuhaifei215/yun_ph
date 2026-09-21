@@ -9,6 +9,8 @@ namespace User\Controller;
 
 use Think\Page;
 use Org\Net\UserLogService;
+use OrderStorage\Repository\LegacyDailyOrderRepository;
+use OrderStorage\Service\OrderQueryService;
 
 /** 商家代理控制器
  * Class DailiController
@@ -1738,17 +1740,32 @@ class AgentController extends UserController
     public function show()
     {
         $orderid = I("get.oid", '');
+        $order = null;
         if ($orderid) {
-            $m_Order    = D("Order");
-            $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-            $order = $m_Order->table($m_Order->getRealTableName($date))
-            ->alias('as pay_order')
-            ->join('LEFT JOIN pay_member ON (pay_member.id + 10000) = pay_order.pay_memberid')
-            ->field('pay_member.id as userid,pay_member.username,pay_member.realname,pay_order.*')
-            ->where(['pay_order.pay_orderid' => $orderid])
-            ->find();
-            $this->assign('order', $order);
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            try {
+                $order = (new OrderQueryService(new LegacyDailyOrderRepository(D('Order'))))
+                    ->findForAdmin($orderid);
+            } catch (\InvalidArgumentException $error) {
+                $order = null;
+            }
+            if ($order) {
+                $memberId = (int) $order['pay_memberid'] - 10000;
+                $member = M('Member')->field('id,username,realname')->where([
+                    'id' => $memberId,
+                    'parentid' => $this->fans['uid'],
+                ])->find();
+                if ($member) {
+                    $order['userid'] = $member['id'];
+                    $order['username'] = $member['username'];
+                    $order['realname'] = $member['realname'];
+                } else {
+                    $order = null;
+                }
+            }
         }
+        $this->assign('order', $order);
         $this->display();
     }
 

@@ -661,6 +661,56 @@ namespace {
             'GreyLines pay-in query uses the shared exact lookup: ' . $greyLinesQueryPath);
     }
     foreach (array(
+        'glht/Application/User/Controller/OrderController.class.php',
+        'user/Application/User/Controller/OrderController.class.php',
+    ) as $merchantOrderDetailPath) {
+        $merchantOrderDetailController = file_get_contents(
+            __DIR__ . '/../' . $merchantOrderDetailPath
+        );
+        $merchantOrderDetailStart = strpos($merchantOrderDetailController, 'public function show()');
+        $merchantOrderDetailEnd = strpos(
+            $merchantOrderDetailController,
+            'public function ',
+            $merchantOrderDetailStart + 20
+        );
+        $merchantOrderDetail = substr(
+            $merchantOrderDetailController,
+            $merchantOrderDetailStart,
+            $merchantOrderDetailEnd - $merchantOrderDetailStart
+        );
+        check(strpos(
+            $merchantOrderDetail,
+            "findForMerchant(\$orderid, 10000 + \$this->fans['uid'])"
+        ) !== false
+            && strpos($merchantOrderDetail, 'getRealTableName(') === false
+            && strpos($merchantOrderDetail, '->table(') === false,
+            'Merchant order detail uses the tenant-scoped shared exact lookup: '
+                . $merchantOrderDetailPath);
+    }
+    foreach (array(
+        'glht/Application/User/Controller/AgentController.class.php',
+        'user/Application/User/Controller/AgentController.class.php',
+    ) as $agentOrderDetailPath) {
+        $agentOrderDetailController = file_get_contents(__DIR__ . '/../' . $agentOrderDetailPath);
+        $agentOrderDetailStart = strpos($agentOrderDetailController, 'public function show()');
+        $agentOrderDetailEnd = strpos(
+            $agentOrderDetailController,
+            'public function ',
+            $agentOrderDetailStart + 20
+        );
+        $agentOrderDetail = substr(
+            $agentOrderDetailController,
+            $agentOrderDetailStart,
+            $agentOrderDetailEnd - $agentOrderDetailStart
+        );
+        check(strpos($agentOrderDetail, 'findForAdmin($orderid)') !== false
+            && strpos($agentOrderDetail, "'parentid' => \$this->fans['uid']") !== false
+            && strpos($agentOrderDetail, 'getRealTableName(') === false
+            && strpos($agentOrderDetail, '->table(') === false,
+            'Agent order detail uses shared routing and verifies the direct child tenant: '
+                . $agentOrderDetailPath);
+    }
+    foreach (array(
         'api/Application/Pay/Controller/BDbKashACEPayController.class.php',
         'api/Application/Pay/Controller/BDbKashCBPayController.class.php',
         'api/Application/Pay/Controller/BDNagadACEPayController.class.php',
