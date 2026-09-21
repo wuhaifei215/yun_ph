@@ -1710,28 +1710,17 @@ function Reject($Reject,$return=array(), $tableName='') {
     }else{
         $contentstr = '支付失败';
     }
-    if (intval($id) || $systemOrderId !== '') {
+    if ($systemOrderId !== '') {
         //驳回操作
         //1,将金额返回给商户
         $Wttklist = D('Wttklist');
-        $payoutService = null;
-        if ($systemOrderId !== '') {
-            require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
-            $payoutService = new \OrderStorage\Service\PayoutApplicationService(
-                new \OrderStorage\Repository\LegacyDailyPayoutRepository($Wttklist)
-            );
-            $withdraw = $payoutService->lockForStatusChange($systemOrderId, array(0, 1));
-        } elseif($tableName == ''){
-            $tables = $Wttklist->getTables();
-            foreach ($tables as $v){
-                $withdraw = $Wttklist->table($v)->where('id='.$id)->find();
-                if(!empty($withdraw)){
-                    $tableName = $v;
-                    break;
-                }
-            }
-        }else{
-            $withdraw = $Wttklist->table($tableName)->where(['id' => $id])->find();
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $payoutService = new \OrderStorage\Service\PayoutApplicationService(
+            new \OrderStorage\Repository\LegacyDailyPayoutRepository($Wttklist)
+        );
+        $withdraw = $payoutService->lockForStatusChange($systemOrderId, array(0, 1));
+        if (!$withdraw) {
+            return false;
         }
         $Member     = M('Member');
         $memberInfo = $Member->where(['id' => $withdraw['userid']])->lock(true)->find();
@@ -1793,18 +1782,14 @@ function Reject($Reject,$return=array(), $tableName='') {
         $data["cldatetime"] = date("Y-m-d H:i:s");
         $data['memo'] = $message;
         $data = array_merge($data, $return);
-        if ($payoutService !== null) {
-            $targetStatus = $data['status'];
-            unset($data['status']);
-            $res = $payoutService->transitionStatusFromAllowed(
-                $systemOrderId,
-                array(0, 1),
-                $targetStatus,
-                $data
-            );
-        } else {
-            $res = $Wttklist->table($tableName)->where(['id' => $id])->save($data);
-        }
+        $targetStatus = $data['status'];
+        unset($data['status']);
+        $res = $payoutService->transitionStatusFromAllowed(
+            $systemOrderId,
+            array(0, 1),
+            $targetStatus,
+            $data
+        );
         Automatic_Notify($id,$tableName);
         if ($res === false) {
             return false;

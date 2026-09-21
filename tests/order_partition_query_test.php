@@ -1192,6 +1192,21 @@ namespace {
     check(strpos($userCommonFunctions, 'lockForStatusChange($systemOrderId, array(0, 1))') !== false
         && strpos($userCommonFunctions, 'transitionStatusFromAllowed(') !== false,
         'User payout refund uses the routed application service');
+    foreach (array(
+        $apiCommonFunctions,
+        $openCommonFunctions,
+        $glhtCommonFunctions,
+        $userCommonFunctions,
+    ) as $refundFunctions) {
+        $rejectStart = strpos($refundFunctions, 'function Reject(');
+        $rejectEnd = strpos($refundFunctions, 'function Automatic_Notify', $rejectStart);
+        $rejectFunction = substr($refundFunctions, $rejectStart, $rejectEnd - $rejectStart);
+        check(strpos($rejectFunction, "if (\$systemOrderId !== '')") !== false
+            && strpos($rejectFunction, '$Wttklist->getTables()') === false
+            && strpos($rejectFunction, '$Wttklist->table(') === false
+            && strpos($rejectFunction, 'transitionStatusFromAllowed(') !== false,
+            'Payout refund requires a system order id and never scans payout partitions');
+    }
     check(strpos($userPaymentController, "'orderid' => \$Wttklist['orderid']") !== false
         && strpos($userPaymentController, '], $return, $tableName);') !== false,
         'User payment handler passes routing and callback context into refund processing');
