@@ -1259,6 +1259,31 @@ namespace {
             'Payout callback no longer selects a physical daily table: ' . $callbackPath);
     }
     foreach (array(
+        'api/Application/Payment/Controller/HiPayDFGcashController.class.php',
+        'glht/Application/Payment/Controller/HiPayDFGcashController.class.php',
+        'api/Application/Payment/Controller/HiPayDFGcash222Controller.class.php',
+        'glht/Application/Payment/Controller/HiPayDFGcash222Controller.class.php',
+    ) as $hiPayCallbackPath) {
+        $hiPayCallbackController = file_get_contents(__DIR__ . '/../' . $hiPayCallbackPath);
+        $hiPayNotifyStart = strpos($hiPayCallbackController, 'public function notifyurl()');
+        $hiPayNotifyEnd = strpos(
+            $hiPayCallbackController,
+            'public function PaymentQuery(',
+            $hiPayNotifyStart
+        );
+        $hiPayNotify = substr(
+            $hiPayCallbackController,
+            $hiPayNotifyStart,
+            $hiPayNotifyEnd - $hiPayNotifyStart
+        );
+        check(strpos($hiPayNotify, "\$data['billno'] = \$re_data['invoiceNo']") !== false
+            && strpos($hiPayNotify, "\$data['additional']") !== false
+            && strpos($hiPayNotify, '$Wttklistmodel->table(') === false
+            && strpos($hiPayNotify, '$re_save') === false,
+            'HiPay callback persists receipt fields through the routed status transition: '
+                . $hiPayCallbackPath);
+    }
+    foreach (array(
         'api/Application/Cli/Controller/NotifyController.class.php',
         'open/Application/Cli/Controller/NotifyController.class.php',
     ) as $orderNotifyPath) {
