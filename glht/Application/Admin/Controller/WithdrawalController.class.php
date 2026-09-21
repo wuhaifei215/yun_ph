@@ -469,9 +469,6 @@ class WithdrawalController extends BaseController
         $nextPageUrl = '';
         $firstPageUrl = '';
         $adminUid = session("admin_auth.uid");
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
 
         if ($orderid) {
             $cursorToken = '';

@@ -166,9 +166,6 @@ class OrderController extends BaseController
         $nextPageUrl = '';
         $firstPageUrl = '';
         $adminUid = session("admin_auth.uid");
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
 
         if ($orderid) {
             $cursorToken = '';
@@ -338,9 +335,7 @@ class OrderController extends BaseController
         
         $field = ['sum(`pay_amount`) as pay_amount, sum(`cost`) as cost, sum(`pay_poundage`) as pay_poundage, sum(`pay_actualamount`) as pay_actualamount, count(`id`) as success_count'];
         $OrderModel = D('Order');
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
+
         $sum_arr = $OrderModel->getOrderByDateRange(
             $field,
             $where,
@@ -1702,9 +1697,6 @@ class OrderController extends BaseController
         $hasMore = false;
         $nextPageUrl = '';
         $firstPageUrl = '';
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
 
         if ($orderid) {
             $cursorToken = '';
