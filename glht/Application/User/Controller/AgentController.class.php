@@ -757,6 +757,9 @@ class AgentController extends UserController
         if (!$rows) {
             $rows = $size;
         }
+        $rows = max(1, min(100, (int) $rows));
+        $cursorToken = I('get.cursor', '', 'trim,string');
+        $resultPage = array('items' => array(), 'has_more' => false, 'next_cursor' => null);
         if ($user_id) {
             foreach ($user_id as $k => $v) {
                 array_push($pay_memberid, $v + 10000);
@@ -766,7 +769,6 @@ class AgentController extends UserController
                 $todayBegin = date('Y-m-d') . ' 00:00:00';
                 $todyEnd = date('Y-m-d') . ' 23:59:59';
                 $stat['todaysum'] = M('Order')->where(['pay_memberid' => ['in', $pay_memberid], 'pay_successdate' => ['between', [strtotime($todayBegin), strtotime($todyEnd)]], 'pay_status' => ['in', '1,2']])->sum('pay_amount');
-                echo M('Order')->getLastSql();
                 //今日成功笔数
                 $stat['todaysuccesscount'] = M('Order')->where(['pay_memberid' => ['in', $pay_memberid], 'pay_successdate' => ['between', [strtotime($todayBegin), strtotime($todyEnd)]], 'pay_status' => ['in', '1,2']])->count();
                 //总成功交易总额
@@ -783,11 +785,14 @@ class AgentController extends UserController
             if ($memberid) {
                 if (in_array($memberid, $pay_memberid)) {
                     $where['pay_memberid'] = $memberid;
+                    $authorizedMerchantIds = array((int) $memberid);
                 } else {
-                    $where['pay_memberid'] = 1;
+                    $this->error('您没有权限查看该商户订单！');
+                    return;
                 }
             } else {
                 $where['pay_memberid'] = ['in', $pay_memberid];
+                $authorizedMerchantIds = $pay_memberid;
             }
             //如果指定时间范围则按搜索条件做统计
             if ($createtime || $successtime) {
@@ -799,19 +804,67 @@ class AgentController extends UserController
                 }
                 $this->assign('sum', $sum);
             }
-            //分页
-            $count = M('Order')->where($where)->count();
-            $Page = new Page($count, $rows);
-            $data = M('Order')->where($where)->limit($Page->firstRow . ',' . $Page->listRows)->order(['id' => 'desc'])->select();
+            $listWhere = $where;
+            $dateCondition = isset($listWhere['pay_applydate'])
+                ? $listWhere['pay_applydate']
+                : (isset($listWhere['pay_successdate']) ? $listWhere['pay_successdate'] : null);
+            if (!$dateCondition) {
+                $dateCondition = array('between', array(
+                    strtotime(date('Y-m-d') . ' 00:00:00'),
+                    strtotime(date('Y-m-d') . ' 23:59:59'),
+                ));
+                $listWhere['pay_applydate'] = $dateCondition;
+            }
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            try {
+                $criteriaFilters = $listWhere;
+                unset($criteriaFilters['pay_memberid']);
+                $criteria = new OrderQueryCriteria(
+                    date('Y-m-d', (int) $dateCondition[1][0]),
+                    date('Y-m-d', (int) $dateCondition[1][1]),
+                    null,
+                    $criteriaFilters
+                );
+                $cursor = CursorCodec::decode($cursorToken, CursorCodec::INTEGER_TIME);
+                $resultPage = (new OrderQueryService(
+                    new LegacyDailyOrderRepository(D('Order'))
+                ))->searchForMerchants($criteria, $authorizedMerchantIds, $cursor, $rows);
+            } catch (\InvalidArgumentException $error) {
+                $this->error('订单查询条件或分页游标格式不正确');
+                return;
+            } catch (\RuntimeException $error) {
+                $this->error('在线订单查询最多支持7天');
+                return;
+            }
         } else {
             $stat['todaysum'] = $stat['todaysuccesscount'] = $stat['totalsum'] = $stat['totalsuccesscount'] = 0;
-            $count = 0;
-            $Page = new Page($count, $rows);
-            $data = [];
         }
-        $show = $Page->show();
-        $this->assign('list', $data);
-        $this->assign('page', $show);
+        $paginationParams = array(
+            'memberid' => $memberid,
+            'body' => $body,
+            'orderid' => $orderid,
+            'createtime' => $createtime,
+            'successtime' => $successtime,
+            'rows' => $rows,
+        );
+        foreach ($paginationParams as $name => $value) {
+            if ($value === '' || $value === null) {
+                unset($paginationParams[$name]);
+            }
+        }
+        $firstPageUrl = U('User/Agent/order', $paginationParams);
+        $nextPageUrl = '';
+        if ($resultPage['has_more'] && $resultPage['next_cursor']) {
+            $paginationParams['cursor'] = CursorCodec::encode($resultPage['next_cursor']);
+            $nextPageUrl = U('User/Agent/order', $paginationParams);
+        }
+        $this->assign('list', $resultPage['items']);
+        $this->assign('rows', $rows);
+        $this->assign('cursor_token', $cursorToken);
+        $this->assign('has_more', $resultPage['has_more']);
+        $this->assign('first_page_url', $firstPageUrl);
+        $this->assign('next_page_url', $nextPageUrl);
         //取消令牌
         C('TOKEN_ON', false);
         $this->display();

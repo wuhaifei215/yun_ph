@@ -365,6 +365,13 @@ checkFoundation($capturingOrderRepository->arguments[0]->tenantId() === 10023,
 checkFoundation($capturingOrderRepository->arguments[2] === 25, 'Order service preserves requested page size');
 checkFoundation($capturingOrderRepository->arguments[3] === Consistency::EVENTUAL,
     'Online order list uses eventual consistency');
+$orderService->searchForMerchants($criteria, array(10023, '10024', 10023), null, 30);
+checkFoundation($capturingOrderRepository->method === 'search'
+    && $capturingOrderRepository->arguments[0]->filters()['pay_memberid']
+        === array('in', array(10023, 10024))
+    && $capturingOrderRepository->arguments[2] === 30
+    && $capturingOrderRepository->arguments[3] === Consistency::EVENTUAL,
+    'Agent order list injects the authorized merchant set');
 $orderService->findForMerchant('2026091612345', 10023);
 checkFoundation($capturingOrderRepository->arguments[1] === 10023,
     'Exact order lookup includes authenticated merchant');

@@ -10,7 +10,7 @@ final class OrderQueryCriteria extends AbstractQueryCriteria
             'pay_orderid', 'out_trade_id', 'pay_status', 'channel_id', 'account_id',
             'lock_status', 'ddlx', 'pay_bankcode', 'pay_productname', 'pay_amount',
             'pay_applydate', 'pay_successdate', 'pay_tongdao', 'isdel', 'num',
-            'last_reissue_time'
+            'last_reissue_time', 'pay_memberid'
         );
     }
 

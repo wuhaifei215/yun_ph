@@ -777,6 +777,34 @@ namespace {
         check(strpos($agentChildOrdersView, '<{$page}>') === false
             && strpos($agentChildOrdersView, 'next_page_url') !== false,
             'Agent child order view uses cursor navigation: ' . $agentOrderDetailPath);
+        $agentOrdersStart = strpos($agentOrderDetailController, 'public function order()');
+        $agentOrdersEnd = strpos(
+            $agentOrderDetailController,
+            'public function exportorder()',
+            $agentOrdersStart
+        );
+        $agentOrders = substr(
+            $agentOrderDetailController,
+            $agentOrdersStart,
+            $agentOrdersEnd - $agentOrdersStart
+        );
+        $agentOrdersView = file_get_contents(
+            __DIR__ . '/../' . $agentApplication . '/Application/User/View/Agent/order.html'
+        );
+        check(strpos(
+            $agentOrders,
+            'searchForMerchants($criteria, $authorizedMerchantIds, $cursor, $rows)'
+        ) !== false
+            && strpos($agentOrders, '$Page->firstRow') === false
+            && strpos($agentOrders, "\$where['pay_memberid'] = 1") === false,
+            'Agent merchant-group order list injects the authorized merchant set: '
+                . $agentOrderDetailPath);
+        check(strpos($agentOrdersView, '<{$page}>') === false
+            && strpos($agentOrdersView, 'next_page_url') !== false
+            && strpos($agentOrdersView, "['oid'=>\$vo[pay_orderid]]") !== false
+            && strpos($agentOrdersView, 'value="1000"') === false,
+            'Agent merchant-group order view uses cursor navigation and system order ids: '
+                . $agentOrderDetailPath);
     }
     foreach (array('api', 'open', 'glht', 'user') as $orderTypeApplication) {
         $commonFunctionPath = $orderTypeApplication . '/Application/Common/Common/function.php';

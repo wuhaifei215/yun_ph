@@ -38,6 +38,30 @@ final class OrderQueryService
         );
     }
 
+    public function searchForMerchants(
+        OrderQueryCriteria $criteria,
+        array $authenticatedMerchantIds,
+        $cursor = null,
+        $limit = 20
+    ) {
+        $merchantIds = $this->requireTenantIds($authenticatedMerchantIds);
+        $filters = $criteria->filters();
+        $filters['pay_memberid'] = array('in', $merchantIds);
+        $scopedCriteria = new OrderQueryCriteria(
+            $criteria->startDate(),
+            $criteria->endDate(),
+            null,
+            $filters,
+            $criteria->fields()
+        );
+        return $this->repository->search(
+            $scopedCriteria,
+            $cursor,
+            $limit,
+            Consistency::EVENTUAL
+        );
+    }
+
     public function searchForAdmin(OrderQueryCriteria $criteria, $cursor = null, $limit = 20)
     {
         return $this->repository->search($criteria, $cursor, $limit, Consistency::EVENTUAL);
@@ -94,6 +118,19 @@ final class OrderQueryService
             throw new \InvalidArgumentException('Authenticated merchant id is required');
         }
         return (int) $tenantId;
+    }
+
+    private function requireTenantIds(array $tenantIds)
+    {
+        $result = array();
+        foreach ($tenantIds as $tenantId) {
+            $result[] = $this->requireTenantId($tenantId);
+        }
+        $result = array_values(array_unique($result));
+        if (!$result) {
+            throw new \InvalidArgumentException('At least one authenticated merchant id is required');
+        }
+        return $result;
     }
 
     private function requireReference($reference)

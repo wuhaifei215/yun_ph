@@ -24,6 +24,7 @@
 - `glht` 与独立 `user` 商户代收列表已接入 Order Query Service；普通商户由服务层注入认证商户号，通道代理保留原通道范围。
 - `glht` 与独立 `user` 商户代付记录已接入 Payout Query Service，由服务层注入认证用户 ID。
 - `glht` 与独立 `user` 代理直属下级流水列表已接入 Order Query Service，由控制器校验直属关系后由服务层注入商户号。
+- `glht` 与独立 `user` 代理下级订单总览已接入 Order Query Service，由服务层注入经授权的直属商户号集合。
 - 当前不创建 v2 表、不双写、不改变生产数据位置。
 
 测试命令：
