@@ -160,9 +160,6 @@ class OrderController extends BaseController
             'max_execution_time' => 30000,
         );
         $adminUid = session("admin_auth.uid");
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
 
         if ($orderid) {
             // 系统订单号包含订单日期，直接查询对应日表，禁止跨日表 UNION ALL。
@@ -276,9 +273,7 @@ class OrderController extends BaseController
         
         $field = ['sum(`pay_amount`) as pay_amount, sum(`cost`) as cost, sum(`pay_poundage`) as pay_poundage, sum(`pay_actualamount`) as pay_actualamount, count(`id`) as success_count'];
         $OrderModel = D('Order');
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
+
         $sum_arr = $OrderModel->getOrderByDateRange(
             $field,
             $where,
@@ -1599,10 +1594,10 @@ class OrderController extends BaseController
             $rows = $size;
         }
         $OrderModel = D('Order');
-        $onlineQueryOptions = array(
-            'max_days' => 7,
-            'max_execution_time' => 30000,
-        );
+        $cursorToken = I('get.cursor', '', 'trim,string');
+        $hasMore = false;
+        $nextPageUrl = '';
+        $firstPageUrl = '';
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }

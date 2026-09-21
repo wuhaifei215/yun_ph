@@ -109,9 +109,10 @@ class WithdrawalController extends UserController
             'max_days' => 7,
             'max_execution_time' => 30000,
         );
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
+        $cursorToken = I('get.cursor', '', 'trim,string');
+        $hasMore = false;
+        $nextPageUrl = '';
+        $firstPageUrl = '';
 
         if ($orderid) {
             // 保留 userid 条件，精确代付订单号只访问对应日表。
