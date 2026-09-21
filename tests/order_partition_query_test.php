@@ -749,7 +749,8 @@ namespace {
             && $completeOrderTransition > $completeOrderTransaction
             && $completeOrderCommit > $completeOrderTransition
             && strpos($completeOrder, 'getRealTableName(') === false
-            && strpos($completeOrder, '->table(') === false,
+            && strpos($completeOrder, '->table(') === false
+            && strpos($payModelSource, 'public function jiankong(') === false,
             'Manual pay-in completion uses shared exact read and status transition in its balance transaction: '
                 . $payModelPath);
     }

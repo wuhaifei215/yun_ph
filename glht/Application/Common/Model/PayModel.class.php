@@ -233,31 +233,6 @@ class PayModel
         exit($str);
     }
 
-    public function jiankong($orderid)
-    {
-        ignore_user_abort(true);
-        set_time_limit(3600);
-        $Order = D("Order");
-        $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $interval = 10;
-        do {
-            if ($orderid) {
-                $_where['pay_status'] = 1;
-                $_where['num'] = array('lt', 3);
-                $_where['pay_orderid'] = $orderid;
-                $find = $Order->table($Order->getRealTableName($date))->where($_where)->find();
-            } else {
-                $find = $Order->table($Order->getRealTableName($date))->where("pay_status = 1 and num < 3")->order("id desc")->find();
-            }
-            if ($find) {
-                $this->EditMoney($find["pay_orderid"], $find["pay_tongdao"], 0);
-                $Order->table($Order->getRealTableName($date))->where(["id" => $find["id"]])->save(['num' => ['exp', 'num+1']]);
-            }
-
-            sleep($interval);
-        } while (true);
-    }
-
     /**
      * 资金变动记录
      * @param $arrayField
