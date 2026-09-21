@@ -1637,8 +1637,23 @@ class AgentController extends UserController
             if (!$orderid) {
                 $this->ajaxReturn(['status' => 0, 'msg' => "缺少订单ID！"]);
             }
-            $order = M('Order')->where(['id' => $orderid])->find();
-            if ($order['status'] != 0) {
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            try {
+                $order = (new OrderQueryService(new LegacyDailyOrderRepository(D('Order'))))
+                    ->findForAdmin($orderid);
+            } catch (\InvalidArgumentException $error) {
+                $order = null;
+            }
+            $memberId = $order ? (int) $order['pay_memberid'] - 10000 : 0;
+            $isDirectChild = $memberId > 0 && M('Member')->where([
+                'id' => $memberId,
+                'parentid' => $this->fans['uid'],
+            ])->count() > 0;
+            if (!$order || !$isDirectChild) {
+                $this->ajaxReturn(['status' => 0, 'msg' => "订单不存在！"]);
+            }
+            if ((int) $order['pay_status'] != 0) {
                 $this->ajaxReturn(['status' => 0, 'msg' => "该订单状态为已支付！"]);
             }
             $payModel = D('Pay');
@@ -1707,11 +1722,23 @@ class AgentController extends UserController
             if (!$orderid) {
                 $this->error('缺少参数');
             }
-            $order = M('Order')->where(['id' => $orderid])->find();
-            if (empty($order)) {
+            require_once dirname(dirname(dirname(dirname(__DIR__))))
+                . '/packages/order-storage/bootstrap.php';
+            try {
+                $order = (new OrderQueryService(new LegacyDailyOrderRepository(D('Order'))))
+                    ->findForAdmin($orderid);
+            } catch (\InvalidArgumentException $error) {
+                $order = null;
+            }
+            $memberId = $order ? (int) $order['pay_memberid'] - 10000 : 0;
+            $isDirectChild = $memberId > 0 && M('Member')->where([
+                'id' => $memberId,
+                'parentid' => $this->fans['uid'],
+            ])->count() > 0;
+            if (!$order || !$isDirectChild) {
                 $this->error('订单不存在');
             }
-            if ($order['status'] != 0) {
+            if ((int) $order['pay_status'] != 0) {
                 $this->error("该订单状态为已支付！");
             }
             $uid = session('admin_auth')['uid'];

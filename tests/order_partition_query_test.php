@@ -730,6 +730,29 @@ namespace {
             && strpos($agentOrderDetail, '->table(') === false,
             'Agent order detail uses shared routing and verifies the direct child tenant: '
                 . $agentOrderDetailPath);
+        $agentSetPaidStart = strpos($agentOrderDetailController, 'public function setOrderPaid()');
+        $agentSetPaidEnd = strpos(
+            $agentOrderDetailController,
+            'public function setOrderPaidSend()',
+            $agentSetPaidStart
+        );
+        $agentSetPaid = substr(
+            $agentOrderDetailController,
+            $agentSetPaidStart,
+            $agentSetPaidEnd - $agentSetPaidStart
+        );
+        $agentApplication = substr($agentOrderDetailPath, 0, strpos($agentOrderDetailPath, '/'));
+        $agentSetPaidView = file_get_contents(
+            __DIR__ . '/../' . $agentApplication
+                . '/Application/User/View/New/Agent/setOrderPaid.html'
+        );
+        check(substr_count($agentSetPaid, 'findForAdmin($orderid)') === 2
+            && substr_count($agentSetPaid, "'parentid' => \$this->fans['uid']") === 2
+            && strpos($agentSetPaid, "M('Order')") === false
+            && strpos($agentSetPaid, "\$order['pay_status']") !== false
+            && strpos($agentSetPaidView, 'value="<{$order.pay_orderid}>"') !== false,
+            'Agent manual pay-in completion routes and authorizes by system order id: '
+                . $agentOrderDetailPath);
     }
     foreach (array('api', 'open', 'glht', 'user') as $orderTypeApplication) {
         $commonFunctionPath = $orderTypeApplication . '/Application/Common/Common/function.php';
