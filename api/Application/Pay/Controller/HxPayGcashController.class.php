@@ -102,9 +102,8 @@ class HxPayGcashController extends PayController
             exit('error');
         }
 
-        $Order = M('Order');
-        $payStatus = $Order->where(['pay_orderid' => $outTradeNo])->getField('pay_status');
-        if ((int)$payStatus !== 0) {
+        $order = $this->getOrder($outTradeNo);
+        if ($order && (int)$order['pay_status'] !== 0) {
             $this->EditMoney($outTradeNo, $this->code, 1);
             return;
         }

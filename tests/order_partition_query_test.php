@@ -639,6 +639,27 @@ namespace {
             'Special pay-in callback uses the shared exact lookup: ' . $specialPayinPath);
     }
     foreach (array(
+        'api/Application/Pay/Controller/HxPayGcashController.class.php',
+        'api/Application/Pay/Controller/HxPayMayaController.class.php',
+    ) as $hxPayCallbackPath) {
+        $hxPayController = file_get_contents(__DIR__ . '/../' . $hxPayCallbackPath);
+        $hxPayCallbackStart = strpos($hxPayController, 'public function callbackurl()');
+        $hxPayCallbackEnd = strpos(
+            $hxPayController,
+            'public function notifyurl()',
+            $hxPayCallbackStart
+        );
+        $hxPayCallback = substr(
+            $hxPayController,
+            $hxPayCallbackStart,
+            $hxPayCallbackEnd - $hxPayCallbackStart
+        );
+        check(strpos($hxPayCallback, '$this->getOrder($outTradeNo)') !== false
+            && strpos($hxPayCallback, "M('Order')") === false
+            && strpos($hxPayCallback, '->where(') === false,
+            'HxPay browser callback uses the shared exact lookup: ' . $hxPayCallbackPath);
+    }
+    foreach (array(
         'api/Application/Pay/Controller/PakEasypaisaGreyLinesController.class.php',
         'api/Application/Pay/Controller/PakJazzcashGreyLinesController.class.php',
     ) as $greyLinesQueryPath) {
