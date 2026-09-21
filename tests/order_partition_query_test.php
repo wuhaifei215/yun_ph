@@ -639,6 +639,28 @@ namespace {
             'Special pay-in callback uses the shared exact lookup: ' . $specialPayinPath);
     }
     foreach (array(
+        'api/Application/Pay/Controller/PakEasypaisaGreyLinesController.class.php',
+        'api/Application/Pay/Controller/PakJazzcashGreyLinesController.class.php',
+    ) as $greyLinesQueryPath) {
+        $greyLinesQueryController = file_get_contents(__DIR__ . '/../' . $greyLinesQueryPath);
+        $greyLinesQueryStart = strpos($greyLinesQueryController, 'public function queryOrder($orderid)');
+        $greyLinesQueryEnd = strpos(
+            $greyLinesQueryController,
+            'public function ',
+            $greyLinesQueryStart + 25
+        );
+        $greyLinesQuery = substr(
+            $greyLinesQueryController,
+            $greyLinesQueryStart,
+            $greyLinesQueryEnd - $greyLinesQueryStart
+        );
+        check(strpos($greyLinesQuery, '$this->getOrder($orderid)') !== false
+            && strpos($greyLinesQuery, "D('Order')") === false
+            && strpos($greyLinesQuery, 'getRealTableName(') === false
+            && strpos($greyLinesQuery, '->table(') === false,
+            'GreyLines pay-in query uses the shared exact lookup: ' . $greyLinesQueryPath);
+    }
+    foreach (array(
         'api/Application/Pay/Controller/BDbKashACEPayController.class.php',
         'api/Application/Pay/Controller/BDbKashCBPayController.class.php',
         'api/Application/Pay/Controller/BDNagadACEPayController.class.php',

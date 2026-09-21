@@ -120,11 +120,7 @@ class PakJazzcashGreyLinesController extends PayController
         
         $query_url = 'https://api.greylinetechnology.com/api/v1/jz/inquire-transaction';
         
-        $OrderModel = D('Order');
-        $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-        $tablename = $OrderModel->getRealTableName($date);
-
-        $Order = $OrderModel->table($tablename)->where(['pay_orderid' => $orderid])->find();
+        $Order = $this->getOrder($orderid);
         if (!$Order) {
             log_place_order($this->code . '_queryOrder', $orderid , '----没有查询到Order！');
             echo '没有查询到Order';
