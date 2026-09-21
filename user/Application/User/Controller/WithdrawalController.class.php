@@ -647,10 +647,6 @@ class WithdrawalController extends UserController
             //单笔最大提款金额
             $tkzdmoney = $tkConfig['tkzdmoney'];
 
-            //查询代付表跟提现表的条件
-            $map['userid']     = $userid;
-            $map['sqdatetime'] = ['between', [date('Y-m-d') . ' 00:00:00', date('Y-m-d') . ' 23:59:59']];
-
             //统计提现表的数据
 //            $Tklist = M('Tklist');
             $tkNum  = 0;
@@ -658,11 +654,10 @@ class WithdrawalController extends UserController
 
             //统计代付表的数据
             $Wttklist = D('Wttklist');
-            $wttkNum  = $Wttklist->getCount($map);
-            $wttkSum  = $Wttklist->getSum('tkmoney',$map);
-//            $Wttklist = M('Wttklist');
-//            $wttkNum  = $Wttklist->where($map)->count();
-//            $wttkSum  = $Wttklist->where($map)->sum('tkmoney');
+            $payoutTotals = $this->payoutQueryService($Wttklist)
+                ->getDailyTotalsForUser($userid, date('Y-m-d'));
+            $wttkNum = $payoutTotals['count'];
+            $wttkSum = $payoutTotals['amount'];
 
             //判断是否超过当天次数
             $count    = count($excel);
@@ -714,10 +709,12 @@ class WithdrawalController extends UserController
                     $cardsum[$v['banknumber']] += $v['tkmoney'];
                     //单人单卡最高提现额度检查
                     if ($tkConfig['daycardzdmoney'] > 0) {
-                        $map['banknumber'] = $v["banknumber"];
                         $tkCardSum         = 0;
-                        $wttkCardSum  = $Wttklist->getSum('tkmoney',$map);
-//                        $wttkCardSum       = $Wttklist->where($map)->sum('tkmoney');
+                        $cardPayoutTotals = $this->payoutQueryService($Wttklist)
+                            ->getDailyTotalsForUser($userid, date('Y-m-d'), array(
+                                'banknumber' => array('eq', $v['banknumber']),
+                            ));
+                        $wttkCardSum = $cardPayoutTotals['amount'];
                         $todayCardSum      = bcadd($tkCardSum, $wttkCardSum, 4);
                         if ($todayCardSum >= $tkConfig['daycardzdmoney']) {
                             $errorTxt = "该银行卡今日提现已超额！";
@@ -1114,10 +1111,6 @@ class WithdrawalController extends UserController
             //单笔最大提款金额
             $tkzdmoney = $tkConfig['tkzdmoney'];
 
-            //查询代付表跟提现表的条件
-            $map['userid']     = $userid;
-            $map['sqdatetime'] = ['between', [date('Y-m-d') . ' 00:00:00', date('Y-m-d') . ' 23:59:59']];
-
             //统计提现表的数据
 //            $Tklist = M('Tklist');
             $tkNum  = 0;
@@ -1125,11 +1118,10 @@ class WithdrawalController extends UserController
 
             //统计代付表的数据
             $Wttklist = D('Wttklist');
-            $wttkNum  = $Wttklist->getCount($map);
-            $wttkSum  = $Wttklist->getSum('tkmoney',$map);
-//            $Wttklist = M('Wttklist');
-//            $wttkNum  = $Wttklist->where($map)->count();
-//            $wttkSum  = $Wttklist->where($map)->sum('tkmoney');
+            $payoutTotals = $this->payoutQueryService($Wttklist)
+                ->getDailyTotalsForUser($userid, date('Y-m-d'));
+            $wttkNum = $payoutTotals['count'];
+            $wttkSum = $payoutTotals['amount'];
 
             //判断是否超过当天次数
             $count    = count($data);
@@ -1180,10 +1172,12 @@ class WithdrawalController extends UserController
                     }
                     //单人单卡最高提现额度检查
                     if ($tkConfig['daycardzdmoney'] > 0) {
-                        $map['banknumber'] = $bankCard['cardnumber'];
                         $tkCardSum         = 0;
-                        $wttkCardSum  = $Wttklist->getSum('tkmoney',$map);
-//                        $wttkCardSum       = $Wttklist->where($map)->sum('tkmoney');
+                        $cardPayoutTotals = $this->payoutQueryService($Wttklist)
+                            ->getDailyTotalsForUser($userid, date('Y-m-d'), array(
+                                'banknumber' => array('eq', $bankCard['cardnumber']),
+                            ));
+                        $wttkCardSum = $cardPayoutTotals['amount'];
                         $todayCardSum      = bcadd($tkCardSum, $wttkCardSum, 4);
                         if ($todayCardSum >= $tkConfig['daycardzdmoney']) {
                             $errorTxt = "该银行卡今日提现已超额！";
@@ -2432,10 +2426,6 @@ class WithdrawalController extends UserController
                 //单笔最大提款金额
                 $tkzdmoney = $tkConfig['tkzdmoney'];
 
-                //查询代付表跟提现表的条件
-                $map['userid']     = $userid;
-                $map['sqdatetime'] = ['between', [date('Y-m-d') . ' 00:00:00', date('Y-m-d') . ' 23:59:59']];
-
                 //统计提现表的数据
 //            $Tklist = M('Tklist');
                 $tkNum  = 0;
@@ -2443,11 +2433,10 @@ class WithdrawalController extends UserController
 
                 //统计代付表的数据
                 $Wttklist = D('Wttklist');
-                $wttkNum  = $Wttklist->getCount($map);
-                $wttkSum  = $Wttklist->getSum('tkmoney',$map);
-//                $Wttklist = M('Wttklist');
-//                $wttkNum  = $Wttklist->where($map)->count();
-//                $wttkSum  = $Wttklist->where($map)->sum('tkmoney');
+                $payoutTotals = $this->payoutQueryService($Wttklist)
+                    ->getDailyTotalsForUser($userid, date('Y-m-d'));
+                $wttkNum = $payoutTotals['count'];
+                $wttkSum = $payoutTotals['amount'];
 
                 //判断是否超过当天次数
                 $dayzdnum = $tkNum + $wttkNum + 1;
@@ -2812,10 +2801,6 @@ class WithdrawalController extends UserController
                     $fail++;
                     continue;
                 } else {
-                    //查询代付表跟提现表的条件
-                    $map['userid']     = $userid;
-                    $map['sqdatetime'] = ['between', [date('Y-m-d') . ' 00:00:00', date('Y-m-d') . ' 23:59:59']];
-
                     //统计提现表的数据
 //            $Tklist = M('Tklist');
                     $tkNum  = 0;
@@ -2823,11 +2808,10 @@ class WithdrawalController extends UserController
 
                     //统计代付表的数据
                     $Wttklist = D('Wttklist');
-                    $wttkNum  = $Wttklist->getCount($map);
-                    $wttkSum  = $Wttklist->getSum('tkmoney',$map);
-//                    $Wttklist = M('Wttklist');
-//                    $wttkNum  = $Wttklist->where($map)->count();
-//                    $wttkSum  = $Wttklist->where($map)->sum('tkmoney');
+                    $payoutTotals = $this->payoutQueryService($Wttklist)
+                        ->getDailyTotalsForUser($userid, date('Y-m-d'));
+                    $wttkNum = $payoutTotals['count'];
+                    $wttkSum = $payoutTotals['amount'];
 
                     //判断是否超过当天次数
                     $dayzdnum = $tkNum + $wttkNum + 1;
@@ -3337,5 +3321,12 @@ class WithdrawalController extends UserController
         require_once dirname(dirname(dirname(dirname(__DIR__))))
             . '/packages/order-storage/bootstrap.php';
         return new PayoutApplicationService(new LegacyDailyPayoutRepository($model));
+    }
+
+    private function payoutQueryService($model)
+    {
+        require_once dirname(dirname(dirname(dirname(__DIR__))))
+            . '/packages/order-storage/bootstrap.php';
+        return new PayoutQueryService(new LegacyDailyPayoutRepository($model));
     }
 }

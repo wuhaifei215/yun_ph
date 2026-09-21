@@ -28,6 +28,8 @@ interface PayoutRepositoryInterface
 
     public function getAutomaticSubmissionTotals($userId, $date);
 
+    public function getDailyTotals($userId, $date, array $filters = array());
+
     public function recordSkippedSubmissionAttempt($orderId, $attemptedAt);
 
     public function findBySystemOrderId($orderId, $userId = null, $consistency = 'strong');

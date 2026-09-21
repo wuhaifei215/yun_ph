@@ -1726,6 +1726,15 @@ namespace {
     check(strpos($userWithdrawalController, '$result2 = $Wttklist->table($table)->add($wttkData)') === false
         && strpos($userWithdrawalController, '$result = $Wttklistmodel->table($table)->addAll($wttkData)') === false,
         'Merchant payout creation no longer selects physical payout tables');
+    check(substr_count(
+        $userWithdrawalController,
+        "getDailyTotalsForUser(\$userid, date('Y-m-d'))"
+    ) === 4
+        && substr_count($userWithdrawalController, "'banknumber' => array('eq',") === 2,
+        'Merchant payout total and bank-card limit checks use tenant-scoped daily totals');
+    check(strpos($userWithdrawalController, '$Wttklist->getCount($map)') === false
+        && strpos($userWithdrawalController, '$Wttklist->getSum(\'tkmoney\',$map)') === false,
+        'Merchant payout limit checks no longer aggregate through the daily model');
     $userPaymentStart = strpos($userWithdrawalController, 'public function payment()');
     $userPaymentEnd = strpos($userWithdrawalController, '//统计汇总信息', $userPaymentStart);
     $userPaymentQuery = substr(

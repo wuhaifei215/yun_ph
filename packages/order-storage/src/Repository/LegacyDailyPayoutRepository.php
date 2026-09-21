@@ -192,6 +192,17 @@ final class LegacyDailyPayoutRepository extends AbstractLegacyDailyRepository im
             (int) $userId,
             array('is_auto' => array('eq', 1))
         );
+        return $this->getTotals($criteria);
+    }
+
+    public function getDailyTotals($userId, $date, array $filters = array())
+    {
+        $this->applyConsistency(Consistency::STRONG);
+        return $this->getTotals(new PayoutQueryCriteria($date, $date, (int) $userId, $filters));
+    }
+
+    private function getTotals(PayoutQueryCriteria $criteria)
+    {
         $rows = $this->model->getOrderByDateRange(
             'COUNT(id) AS order_count,SUM(tkmoney) AS total_amount',
             $criteria->toLegacyWhere(),

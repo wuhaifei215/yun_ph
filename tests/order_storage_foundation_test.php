@@ -197,6 +197,12 @@ final class CapturingPayoutRepository implements PayoutRepositoryInterface
         $this->arguments = func_get_args();
         return array('count' => 2, 'amount' => '30.00');
     }
+    public function getDailyTotals($userId, $date, array $filters = array())
+    {
+        $this->method = __FUNCTION__;
+        $this->arguments = func_get_args();
+        return array('count' => 4, 'amount' => '50.00');
+    }
     public function recordSkippedSubmissionAttempt($orderId, $attemptedAt)
     {
         $this->method = __FUNCTION__;
@@ -476,6 +482,19 @@ checkFoundation($capturingPayoutRepository->method === 'getAutomaticSubmissionTo
     && $capturingPayoutRepository->arguments === array(7, '2026-09-16')
     && $automaticTotals['amount'] === '30.00',
     'Automatic payout totals inject the authenticated user');
+$dailyTotals = $payoutService->getDailyTotalsForUser(
+    7,
+    '2026-09-16',
+    array('banknumber' => array('eq', '6222000000000000'))
+);
+checkFoundation($capturingPayoutRepository->method === 'getDailyTotals'
+    && $capturingPayoutRepository->arguments === array(
+        7,
+        '2026-09-16',
+        array('banknumber' => array('eq', '6222000000000000')),
+    )
+    && $dailyTotals === array('count' => 4, 'amount' => '50.00'),
+    'Daily payout totals inject the authenticated user');
 $datedPayout = $payoutService->findForUserByMerchantOrderIdOnDate(
     'merchant-123',
     '2026-09-16',

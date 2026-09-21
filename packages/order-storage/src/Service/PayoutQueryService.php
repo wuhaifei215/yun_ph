@@ -93,6 +93,15 @@ final class PayoutQueryService
         );
     }
 
+    public function getDailyTotalsForUser($userId, $date, array $filters = array())
+    {
+        return $this->repository->getDailyTotals(
+            $this->requireTenantId($userId),
+            $date,
+            $filters
+        );
+    }
+
     private function requireTenantId($tenantId)
     {
         if (!is_numeric($tenantId) || (int) $tenantId <= 0) {
