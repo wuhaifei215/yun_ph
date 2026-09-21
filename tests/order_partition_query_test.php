@@ -710,6 +710,23 @@ namespace {
             'Agent order detail uses shared routing and verifies the direct child tenant: '
                 . $agentOrderDetailPath);
     }
+    foreach (array('api', 'open', 'glht', 'user') as $orderTypeApplication) {
+        $commonFunctionPath = $orderTypeApplication . '/Application/Common/Common/function.php';
+        $commonFunctions = file_get_contents(__DIR__ . '/../' . $commonFunctionPath);
+        $orderTypeStart = strpos($commonFunctions, 'function huoquddlx($transid)');
+        $orderTypeEnd = strpos($commonFunctions, 'function ', $orderTypeStart + 30);
+        $orderTypeFunction = substr(
+            $commonFunctions,
+            $orderTypeStart,
+            $orderTypeEnd - $orderTypeStart
+        );
+        check(strpos($orderTypeFunction, 'LegacyDailyOrderRepository') !== false
+            && strpos($orderTypeFunction, 'findForAdmin($transid)') !== false
+            && strpos($orderTypeFunction, 'getRealTableName(') === false
+            && strpos($orderTypeFunction, '->table(') === false
+            && strpos($orderTypeFunction, 'M("Order")') === false,
+            'Money-change order type lookup uses shared exact routing: ' . $commonFunctionPath);
+    }
     foreach (array(
         'api/Application/Pay/Controller/BDbKashACEPayController.class.php',
         'api/Application/Pay/Controller/BDbKashCBPayController.class.php',

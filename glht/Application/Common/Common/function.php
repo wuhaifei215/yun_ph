@@ -465,8 +465,16 @@ function del0($s)
 }
 
 function huoquddlx($transid){
-    $Order = M("Order");
-    $ddlx = $Order->where(["pay_orderid" => $transid])->getField("ddlx");
+    require_once dirname(dirname(dirname(dirname(__DIR__))))
+        . '/packages/order-storage/bootstrap.php';
+    try {
+        $order = (new \OrderStorage\Service\OrderQueryService(
+            new \OrderStorage\Repository\LegacyDailyOrderRepository(D('Order'))
+        ))->findForAdmin($transid);
+    } catch (\InvalidArgumentException $error) {
+        $order = null;
+    }
+    $ddlx = $order ? $order['ddlx'] : null;
     $ddlx==0?$lxname="<spans style='color:#060;'>充值订单</span>":$lxname="收款订单";
     return $lxname;
 }
