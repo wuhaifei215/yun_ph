@@ -1192,6 +1192,9 @@ namespace {
     check(strpos($userCommonFunctions, 'lockForStatusChange($systemOrderId, array(0, 1))') !== false
         && strpos($userCommonFunctions, 'transitionStatusFromAllowed(') !== false,
         'User payout refund uses the routed application service');
+    check(strpos($glhtCommonFunctions, 'function edit_payment(') === false
+        && strpos($userCommonFunctions, 'function edit_payment(') === false,
+        'Inactive default-table payout status helpers are removed');
     foreach (array(
         $apiCommonFunctions,
         $openCommonFunctions,

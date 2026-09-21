@@ -2077,40 +2077,6 @@ function Automatic_Notify ($orderid) {
     return $data;
 }
 
-/*function edit_payment($id, $status=1, $return){
-	    //处理成功返回的数据
-        $memo = M('Wttklist')->where(['id' => $id])->getField('memo');
-        $data = array();
-        if($status == 0){
-            //订单状态不改变
-            //删除传过来状态
-            $return = array_diff_key($return, ['status']);
-            $data['memo'] = $return['memo'];
-            $data['memo']  = $data['memo'].' - '.date('Y-m-d H:i:s').'<br>'.$memo;
-
-        }else if($status == 1){
-            //提交代付成功
-           $data['status'] = 1;
-           $data['memo']  = '申请成功！ - '.date('Y-m-d H:i:s').'<br>'.$memo;
-        }else if ($status == 2) {
-            //支付成功
-           $data['status'] = 2;
-           $data['cldatetime'] = date('Y-m-d H:i:s', time());
-           $data['memo']  = '代付成功！ - '.date('Y-m-d H:i:s').'<br>'.$memo;
-        }else if($status == 3){
-            //各种失败未返回 并退回金额
-            $message = isset($return['memo'])?$return['memo']:'代付失败！';
-            $message = $message .' - '.date('Y-m-d H:i:s').'<br>'.$memo;
-            return Reject(['id' => $id, 'status' => '4','message'=> $message]);
-        }
-        if(in_array($status, [0,1,])){
-        	$data = array_merge($data, $return);
-            $where = ['id'=>$id, 'status'=>['in', '0,1']];
-        	M('Wttklist')->where($where)->save($data);
-        }
-
-	}*/
-
 /*function Payment_CallBack($id){
     $map['notifyurl'] = array('neq','');                //有回调链接
     $map['code'] = array('neq','');                     //控制器code不为空
