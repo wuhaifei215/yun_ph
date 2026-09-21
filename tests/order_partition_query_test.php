@@ -882,6 +882,50 @@ namespace {
             'Central payout creation keeps balance, ledger, and payout in one transaction');
     }
     foreach (array(
+        'open/Application/Payment/Controller/CreateDFController.class.php',
+        'open/Application/Payment/Controller/CreateDF2Controller.class.php',
+    ) as $openPayoutCreatePath) {
+        $openPayoutCreateController = file_get_contents(__DIR__ . '/../' . $openPayoutCreatePath);
+        $openPayoutDoNextStart = strpos($openPayoutCreateController, 'protected function doNext()');
+        $openPayoutDoNextEnd = strpos(
+            $openPayoutCreateController,
+            'protected function getOrderId()',
+            $openPayoutDoNextStart
+        );
+        $openPayoutDoNext = substr(
+            $openPayoutCreateController,
+            $openPayoutDoNextStart,
+            $openPayoutDoNextEnd - $openPayoutDoNextStart
+        );
+        $openPayoutStatusStart = strpos(
+            $openPayoutCreateController,
+            'protected function changeStatus('
+        );
+        $openPayoutStatusEnd = strpos(
+            $openPayoutCreateController,
+            'protected function redis_connect(',
+            $openPayoutStatusStart
+        );
+        $openPayoutStatus = substr(
+            $openPayoutCreateController,
+            $openPayoutStatusStart,
+            $openPayoutStatusEnd - $openPayoutStatusStart
+        );
+        check(strpos($openPayoutDoNext, '->acquireSubmissionLock($orderid)') !== false
+            && strpos($openPayoutDoNext, '->finishSubmissionAttempt($orderid, false)') !== false
+            && strpos($openPayoutDoNext, '->finishSubmissionAttempt($orderid, true)') !== false
+            && strpos($openPayoutDoNext, '->releaseSubmissionLock($orderid)') !== false
+            && strpos($openPayoutDoNext, "\$this->changeStatus(\$id, \$result['status'], \$data, '', \$orderid)") !== false
+            && strpos($openPayoutDoNext, '$Wttklist->table($table)') === false,
+            'Open payout creation uses the shared submission lifecycle: ' . $openPayoutCreatePath);
+        check(strpos($openPayoutStatus, 'findForAdmin($orderId)') !== false
+            && strpos($openPayoutStatus, 'transitionStatusFromAllowed(') !== false
+            && strpos($openPayoutStatus, "'orderid' => \$orderId") !== false
+            && strpos($openPayoutStatus, '->table(') === false,
+            'Open payout creation routes local status changes by system order id: '
+                . $openPayoutCreatePath);
+    }
+    foreach (array(
         'api/Application/Payment/Controller/TradeController.class.php',
         'glht/Application/Payment/Controller/TradeController.class.php',
         'open/Application/Payment/Controller/TradeController.class.php',

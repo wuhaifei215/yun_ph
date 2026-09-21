@@ -493,40 +493,39 @@ class CreateDF2Controller extends Controller
                     $id = $res2;
     
                     //加锁防止重复提交
-                    $lock_res = $Wttklist->table($table)->where(['id'=>$id, 'df_lock'=>0])->save(['df_lock' => 1, 'lock_time' => time()]);
+                    $lock_res = $payoutApplicationService->acquireSubmissionLock($orderid);
                     if(!$lock_res) {
-        //                return ['status' => 0, 'msg' => '系统出错，请您联系管理员处理!'];
+                        $this->showmessage('订单正在处理中');
                     }
                     try {
                         $wttkData['money'] = round($wttkData['money'],2);
                         $result = R('Payment/' . $channel['code'] . '/PaymentExec', [$wttkData, $channel]);
                         if (FALSE === $result) {
-                            $Wttklist->table($table)->where(['id' => $id])->save(['last_submit_time' => time(), 'auto_submit_try' => ['exp', 'auto_submit_try+1'], 'df_lock' => 0]);
+                            $payoutApplicationService->finishSubmissionAttempt($orderid, false);
                         } else {
                             if (is_array($result)) {
                                 $data = [
                                     'memo' => $result['msg'],
                                 ];
                                 // if($user_id==2){
-                                    $this->changeStatus($id, $result['status'], $data, $table);
+                                    $this->changeStatus($id, $result['status'], $data, '', $orderid);
                                 // }else{
                                 //     $this->handle($id, $result['status'], $data, $table, 0);    //处理订单状态，不异步回调
                                 // }
-                                $Wttklist->table($table)->where(['id' => $id])->save(['is_auto' => 1, 'last_submit_time' => time(), 'auto_submit_try' => ['exp', 'auto_submit_try+1'], 'df_lock' => 0]);
+                                $payoutApplicationService->finishSubmissionAttempt($orderid, true);
                             }
                         }
                         if($result['status'] === 3){
                             $this->showmessage($result['msg']);
                         }
                     } catch (\Exception $e) {
-                        $Wttklist->table($table)->where(['id' => $id])->setField('df_lock', 0);
+                        $payoutApplicationService->releaseSubmissionLock($orderid);
                     }
                 }else{
                     
                 }
             }else{
                 // log_place_order( 'DFadd_NoSubmit', $orderid,   '表' . $table);    //日志
-                // log_place_order( 'DFadd_NoSubmit', $orderid,   $Wttklist->table($table)->getLastSql());    //日志
                 // log_place_order( 'DFadd_NoSubmit', $orderid,   '未找到订单信息，没有向上提交');    //日志
             }
             /**************************************2024年09月10日 自动向上游提交*************************************************/
@@ -617,132 +616,65 @@ class CreateDF2Controller extends Controller
         exit;
     }
     
-    protected function changeStatus($id, $status = 1, $return,$table='Wttklist'){
-        if($this->redis->get('changestatus' . $status . $id)){
-            return;
+    protected function changeStatus($id, $status = 1, $return, $table = 'Wttklist', $orderId = '')
+    {
+        if ($orderId === '') {
+            return false;
         }
-        $this->redis->set('changestatus' . $status . $id,'1',120);
-	    //处理成功返回的数据
-        $Wttklist = D('Wttklist');
-        $withdraw = $Wttklist->table($table)->where(['id' => $id])->find();
-        $memo = $withdraw['memo'];
-        $data = array();
-		switch($status){
-			case 1:
-				//提交代付成功
-			   $data['status'] = 1;
-			   $data['memo']  = '申请成功！ - '. $return['memo']. date('Y-m-d H:i:s').'<br>'.$memo;
-			   break;
-			case 2:
-				 //支付成功
-			   $data['status'] = 2;
-			   $data['cldatetime'] = date('Y-m-d H:i:s', time());
-			   $data['memo']  = '代付成功！ - '. $return['memo']. date('Y-m-d H:i:s').'<br>'.$memo;
-			   break;
-			case 3:
-                    // log_place_order( 'DFadd_error', $withdraw['orderid'],  json_encode($withdraw, JSON_UNESCAPED_UNICODE));    //日志
-			     try {
-			        $contentstr = '申请失败';
-                    M()->startTrans();
-    				 //各种失败未返回 并退回金额
-                    $Member     = M('Member');
-                    $memberInfo = $Member->where(['id' => $withdraw['userid']])->lock(true)->find();
-                    if(getPaytypeCurrency($withdraw['paytype']) ==='PHP'){        //菲律宾余额
-                        $res1 = $Member->where(['id' => $withdraw['userid']])->save(['balance_php' => array('exp', "balance_php+{$withdraw['tkmoney']}")]);
-                        $ymoney = $memberInfo['balance_php'];
-                    }
-                    if(getPaytypeCurrency($withdraw['paytype']) ==='INR'){        //菲律宾余额
-                        $res1 = $Member->where(['id' => $withdraw['userid']])->save(['balance_inr' => array('exp', "balance_inr+{$withdraw['tkmoney']}")]);
-                        $ymoney = $memberInfo['balance_inr'];
-                    }
-                    //2,记录流水订单号
-                    $arrayField = array(
-                        "userid"     => $withdraw['userid'],
-                        "ymoney"     => $ymoney,
-                        "money"      => $withdraw['tkmoney'],
-                        "gmoney"     => $ymoney + $withdraw['tkmoney'],
-                        "datetime"   => date("Y-m-d H:i:s"),
-                        "tongdao"    => 0,
-                        "transid"    => $withdraw['orderid'],
-                        "orderid"    => $withdraw['out_trade_no'],
-                        "paytype"    => $withdraw['paytype'],
-                        "lx"         => 18,
-                        'contentstr' => $contentstr.': '.$withdraw['orderid'],
-                    );
-                    $Moneychange = D("Moneychange");
-                    $tablename = $Moneychange -> getRealTableName($arrayField['datetime']);
-                    $res2 = $Moneychange->table($tablename)->add($arrayField);
-                    // log_place_order( 'DFadd_error', $withdraw['orderid'],   $Moneychange->table($tablename)->getLastSql());    //日志
-                    $sxf_re = true;
-                    //代付驳回退回手续费
-                    if ($withdraw['df_charge_type'] && $withdraw['sxfmoney']>0) {
-                        if(getPaytypeCurrency($withdraw['paytype']) ==='PHP'){        //菲律宾余额
-                            $res3 = $Member->where(['id' => $withdraw['userid']])->save(['balance_php' => array('exp', "balance_php+{$withdraw['sxfmoney']}")]);
-                        }
-                        if(getPaytypeCurrency($withdraw['paytype']) ==='INR'){        //菲律宾余额
-                            $res3 = $Member->where(['id' => $withdraw['userid']])->save(['balance_inr' => array('exp', "balance_inr+{$withdraw['sxfmoney']}")]);
-                        }
-                        if (!$res3) {
-                            $sxf_re = false;
-                        }
-                        $chargeField = array(
-                            "userid"     => $withdraw['userid'],
-                            "ymoney"     => $ymoney + $withdraw['tkmoney'],
-                            "money"      => $withdraw['sxfmoney'],
-                            "gmoney"     => $ymoney + $withdraw['tkmoney'] + $withdraw['sxfmoney'],
-                            "datetime"   => date("Y-m-d H:i:s"),
-                            "tongdao"    => 0,
-                            "transid"    => $withdraw['orderid'],
-                            "orderid"    => $withdraw['out_trade_no'],
-                            "paytype"    => $withdraw['paytype'],
-                            "lx"         => 19,
-                            'contentstr' => $contentstr.' 结算退回手续费',
-                        );
-                        $res4 = $Moneychange->table($tablename)->add($chargeField);
-                        // $res = M('Moneychange')->add($chargeField);
-                        if (!$res4) {
-                            $sxf_re = false;
-                        }
-                    }
-    				$message = isset($return['memo'])?$return['memo']:'代付失败！';
-    				$message = $message .' - '.date('Y-m-d H:i:s').'<br>'.$memo;
-    				
-    			    $data['status'] = 4;
-    			    $data['cldatetime'] = date('Y-m-d H:i:s', time());
-    			    $data['memo']  = $message;
-    			 //   log_place_order( 'DFadd_error', $withdraw['orderid'], '$res1:' . $res1);    //日志
-    			 //   log_place_order( 'DFadd_error', $withdraw['orderid'], '$res2:' . $res2);    //日志
-    			 //   log_place_order( 'DFadd_error', $withdraw['orderid'], '$sxf_re:' . $sxf_re);    //日志
-    			    
-                    if($res1 && $res2 && $sxf_re === true){
-                    // log_place_order( 'DFadd_error', $withdraw['orderid'],   11111);    //日志
-            		    M()->commit();
-            		}else{
-                        log_place_order( 'DFadd_error', $withdraw['orderid'],   '数据回滚了');    //日志
-            		    M()->rollback();
-            		}
-			    } catch (\Exception $e) {
-                    log_place_order( 'DFadd_error', $withdraw['orderid'] . '$e',  $e);    //日志
-                }
-			    break;
-			default:
-				 //订单状态不改变
-				 $sta = $Wttklist->table($table)->where(['id' => $id])->getField('status');
-				 $data['status'] = $sta;
-				 $data['memo']  = '状态不改变！ - '. $return['memo']. date('Y-m-d H:i:s').'<br>'.$memo;
-				 break;
-		}
-        $where = ['id'=>$id, 'status'=>['in', '0,1']];
-        $ad = $Wttklist->table($table)->where($where)->save($data);
-        if($status == 2 || $status == 3){
-            $withdraw['status'] = $data['status'];
-            $this->redis->set($withdraw['orderid'],json_encode($withdraw),3600 * 2);
-            $this->redis->rPush('notifyList_DF', $withdraw['orderid']);
-            Automatic_Notify($withdraw['orderid']);
+        if ($this->redis->get('changestatus' . $status . $id)) {
+            return false;
         }
-        return;
-	}
-    
+        $this->redis->set('changestatus' . $status . $id, '1', 120);
+
+        require_once dirname(__DIR__, 4) . '/packages/order-storage/bootstrap.php';
+        $repository = new LegacyDailyPayoutRepository(D('Wttklist'));
+        $queryService = new PayoutQueryService($repository);
+        $applicationService = new PayoutApplicationService($repository);
+        $withdraw = $queryService->findForAdmin($orderId);
+        if (!$withdraw || (int) $withdraw['id'] !== (int) $id || (int) $withdraw['status'] > 1) {
+            return false;
+        }
+
+        if ((int) $status === 3) {
+            $message = isset($return['memo']) ? $return['memo'] : '代付失败！';
+            M()->startTrans();
+            $updated = Reject(array(
+                'id' => $id,
+                'orderid' => $orderId,
+                'status' => 4,
+                'message' => $message,
+            ), $return, '', 0);
+            $updated ? M()->commit() : M()->rollback();
+            $targetStatus = 4;
+        } else {
+            $targetStatus = in_array((int) $status, array(1, 2), true)
+                ? (int) $status
+                : (int) $withdraw['status'];
+            $changes = array_merge(array(
+                'memo' => $targetStatus === 2
+                    ? '代付成功！'
+                    : '申请成功！ - ' . $return['memo'] . date('Y-m-d H:i:s'),
+            ), $return);
+            if ($targetStatus === 2) {
+                $changes['cldatetime'] = date('Y-m-d H:i:s');
+            }
+            $updated = $applicationService->transitionStatusFromAllowed(
+                $orderId,
+                array(0, 1),
+                $targetStatus,
+                $changes
+            );
+        }
+
+        if ($updated && in_array((int) $status, array(2, 3), true)) {
+            $withdraw['status'] = $targetStatus;
+            $this->redis->set($orderId, json_encode($withdraw), 3600 * 2);
+            $this->redis->rPush('notifyList_DF', $orderId);
+            Automatic_Notify($orderId);
+        }
+        return $updated;
+    }
+
 
     protected function redis_connect(){
         //创建一个redis对象
