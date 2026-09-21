@@ -694,6 +694,9 @@ namespace {
             'public function ',
             $merchantOrderDetailStart + 20
         );
+        if ($merchantOrderDetailEnd === false) {
+            $merchantOrderDetailEnd = strlen($merchantOrderDetailController);
+        }
         $merchantOrderDetail = substr(
             $merchantOrderDetailController,
             $merchantOrderDetailStart,
@@ -1787,6 +1790,14 @@ namespace {
     check(strpos($userWithdrawalController, '$Wttklist->getCount($map)') === false
         && strpos($userWithdrawalController, '$Wttklist->getSum(\'tkmoney\',$map)') === false,
         'Merchant payout limit checks no longer aggregate through the daily model');
+    check(strpos($userController, 'public function delOrder()') === false,
+        'Inactive merchant order soft-delete endpoint is removed');
+    $merchantOrderIndexView = file_get_contents(
+        __DIR__ . '/../glht/Application/User/View/Order/index.html'
+    );
+    check(strpos($merchantOrderIndexView, 'Order/delOrder') === false
+        && strpos($merchantOrderIndexView, 'function order_del(') === false,
+        'Inactive merchant order soft-delete client action is removed');
     $userPaymentStart = strpos($userWithdrawalController, 'public function payment()');
     $userPaymentEnd = strpos($userWithdrawalController, '//统计汇总信息', $userPaymentStart);
     $userPaymentQuery = substr(

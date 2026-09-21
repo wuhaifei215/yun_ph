@@ -202,22 +202,6 @@
     function order_view(title,url,w,h){
         x_admin_show(title,url,w,h);
     }
-    /*订单-删除*/
-    function order_del(obj, id) {
-        layer.confirm('确认要删除吗？', function (index) {
-            $.ajax({
-                url:"<{:U('Order/delOrder')}>",
-                type:'post',
-                data:'id='+id,
-                success:function(res){
-                    if(res.status){
-                        $(obj).parents("tr").remove();
-                        layer.msg('已删除!',{icon:1,time:1000});
-                    }
-                }
-            });
-        });
-    }
     $('#export').on('click',function(){
         window.location.href
             ="<{:U('User/Order/exportorder',array('orderid'=>$orderid,'createtime'=>$createtime,'successtime'=>$successtime,'status'=>$status,'memberid'=>$memberid))}>";

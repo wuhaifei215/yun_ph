@@ -517,21 +517,6 @@ class OrderController extends UserController
         $this->display();
     }
 
-    /**
-     *  伪删除订单
-     */
-    /*
-    public function delOrder()
-    {
-        if(IS_POST){
-            $id = I('post.id',0,'intval');
-            if($id){
-                $res = M('Order')->where(['id'=>$id,'pay_memberid'=>$this->fans['memberid']])->setField('isdel',1);
-            }
-            $this->ajaxReturn(['status'=>$res]);
-        }
-    }
-    */
 }
 
 ?>
