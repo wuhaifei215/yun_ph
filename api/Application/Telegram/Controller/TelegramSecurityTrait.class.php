@@ -10,7 +10,7 @@ trait TelegramSecurityTrait
     {
         // R() 内部调用保留调用方模块；外部 Telegram 路由只开放认证入口。
         if (PHP_SAPI !== 'cli' && (!defined('MODULE_NAME')
-            || strcasecmp(MODULE_NAME, 'Telegram') === 0)) {
+                || strcasecmp(MODULE_NAME, 'Telegram') === 0)) {
             if (!defined('ACTION_NAME') || !in_array(strtolower(ACTION_NAME), ['receive', 'qunfa'], true)) {
                 http_response_code(403);
                 exit('Forbidden');
@@ -94,7 +94,7 @@ trait TelegramSecurityTrait
         $this->telegramManagementRequest('setWebhook', [
             'url' => $this->callback,
             'secret_token' => $this->webhookSecret,
-            'allowed_updates' => json_encode(array('message', 'edited_message', 'channel_post', 'edited_channel_post'))
+            'allowed_updates' => json_encode(array('message', 'edited_message', 'channel_post', 'edited_channel_post', 'callback_query'))
         ]);
         echo "域名绑定成功！\n";
     }

@@ -94,7 +94,7 @@ trait TelegramSecurityTrait
         $this->telegramManagementRequest('setWebhook', [
             'url' => $this->callback,
             'secret_token' => $this->webhookSecret,
-            'allowed_updates' => json_encode(array('message', 'edited_message', 'channel_post', 'edited_channel_post'))
+            'allowed_updates' => json_encode(array('message', 'edited_message', 'channel_post', 'edited_channel_post', 'callback_query'))
         ]);
         echo "域名绑定成功！\n";
     }
