@@ -1,4 +1,7 @@
 /.idea
+**/.env
+**/*.env
+**/.env.*
 /api/.user.ini
 /api/Data/
 /api/Runtime/

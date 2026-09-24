@@ -5,20 +5,24 @@ namespace Telegram\Controller;
 use \think\Controller;
 use Think\Log;
 
+require_once __DIR__ . '/TelegramSecurityTrait.class.php';
+
 /**
  * @author mapeijian
  * @date   2018-06-06
  */
 class ApiNewController extends Controller
 {
+    use TelegramSecurityTrait;
     protected $code = '';
     protected $bot_name = 'YUNpay3_Intl_Bot';
-    protected $token = '7890710783:AAHmnOTde6KRGbX4Mfq96w9mVZ2wV0Ze_K8';
+    protected $token = '';
     protected $callback = '';
     protected $title='YUNpay小管家';
 
     public function __construct()
     {
+        $this->initializeTelegramSecurity(__CLASS__);
         parent::__construct();
 
         $matches = [];
@@ -29,69 +33,6 @@ class ApiNewController extends Controller
 
     public function index()
     {
-    }
-
-    // 向telegram bot指定域名
-    public function setWebhook()
-    {
-        $url = 'https://api.telegram.org/bot' . $this->token . '/setWebhook';
-        $data = [
-            'url' => $this->callback . '?token=' . md5($this->token),
-            'drop_pending_updates'=> 'True'
-        ];
-        $result = $this->curlPost($url, $data);
-        $result = json_decode($result, true);
-        if ($result['result'] === true) {
-            echo "域名绑定成功！";
-        }
-        var_dump($result);
-    }
-
-    // 删除回调
-    public function deleteWebhook()
-    {
-        $url = 'https://api.telegram.org/bot' . $this->token . '/deleteWebhook';
-        $data = [
-            'url' => $this->callback . '?token=' . md5($this->token),
-        ];
-        $result = $this->curlPost($url, $data);
-        log_place_order($this->code . '_deleteWebhook', "删除回调", $result);    //日志
-
-        $result = json_decode($result, true);
-        if ($result['result'] === true) {
-            echo "删除回调成功！";
-        }
-    }
-
-    // 查看当前回调信息
-    public function getWebhookInfo()
-    {
-        $url = 'https://api.telegram.org/bot' . $this->token . '/getWebhookInfo';
-        $data = [
-            'url' => $this->callback . '?token=' . md5($this->token),
-        ];
-        $result = $this->curlPost($url, $data);
-        log_place_order($this->code . '_getWebhookInfo', "当前回调信息", $result);    //日志
-
-        $result = json_decode($result, true);
-        if ($result['result'] === true) {
-            echo "查看当前回调信息成功！";
-        }
-        echo "<pre>";
-        var_dump($result);
-    }
-
-
-    // 接收bot回调信息
-    public function receive()
-    {
-        $input = file_get_contents('php://input');
-        $input = json_decode($input, true);
-
-        log_place_order($this->code . '_receive', "回调信息", json_encode($input, JSON_UNESCAPED_UNICODE));    //日志
-
-        self::to_do($input);
-        return 'True';
     }
 
     public function send($chatId, $text,$message_id='',$parse_mode='',$markup=''){
@@ -110,7 +51,7 @@ class ApiNewController extends Controller
             $data['reply_markup'] = json_encode($markup, JSON_UNESCAPED_UNICODE);
         }
         log_place_order($this->code . '_editMessageReplyMarkup', "更新按钮", json_encode($data, JSON_UNESCAPED_UNICODE));
-        $result = curlPost($url, $data);
+        $result = $this->curlPost($url, $data);
         $result = json_decode($result, true);
         return $result;
     }
@@ -240,7 +181,7 @@ class ApiNewController extends Controller
             'message_id' => $messageId,
         ];
         log_place_order($this->code . '_deleteMessage', "删除消息", json_encode($data, JSON_UNESCAPED_UNICODE));
-        $result = curlPost($url, $data);
+        $result = $this->curlPost($url, $data);
         $result = json_decode($result, true);
         return $result;
     }
@@ -607,7 +548,7 @@ class ApiNewController extends Controller
             if($is_re){
                 $text = str_replace('/qunfa', "", $text);
                 $data['text'] = $text;
-                $url = 'https://' . C('DOMAIN') . '/Telegram_ApiNew_qunfa.html';
+                $url = 'https://' . C('DOMAIN') . '/Telegram_' . $this->code . '_qunfa.html';
 
                 if($photo && !empty($photo)){
                     $data['photo'] = 1;
@@ -620,11 +561,12 @@ class ApiNewController extends Controller
                 curl_setopt($ch, CURLOPT_URL, $url);
                 curl_setopt($ch, CURLOPT_POST, 1);
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
+                curl_setopt($ch, CURLOPT_HTTPHEADER, ['X-Telegram-Internal-Secret: ' . $this->internalBroadcastSecret()]);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
                 curl_setopt($ch, CURLOPT_TIMEOUT, 30);
                 curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // https请求 不验证证书和hosts
-                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true); // 验证 HTTPS 证书及主机名
+                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
                 curl_setopt($ch, CURLOPT_HEADER, false);
 
                 $mh = curl_multi_init();
@@ -645,7 +587,7 @@ class ApiNewController extends Controller
                 $curlErrno = curl_errno($ch);
                 if($curlErrno){
                     log_place_order($this->code . '_qunfaSql', "curlcode", $curlErrno);    //日志
-                    log_place_order($this->code . '_qunfaSql', "curlErrno", curl_error($ch));    //日志
+                    log_place_order($this->code . '_qunfaSql', "curlErrno", str_replace([$this->token, $this->webhookSecret], '[REDACTED]', curl_error($ch)));    //日志
                 }
                 curl_close($ch);
 
@@ -655,7 +597,7 @@ class ApiNewController extends Controller
                 // $curlErrno = curl_errno($ch);
                 // if($curlErrno){
                 //     log_place_order($this->code . '_qunfaSql', "curlcode", $curlErrno);    //日志
-                //     log_place_order($this->code . '_qunfaSql', "curlErrno", curl_error($ch));    //日志
+                //     log_place_order($this->code . '_qunfaSql', "curlErrno", str_replace([$this->token, $this->webhookSecret], '[REDACTED]', curl_error($ch)));    //日志
                 // }
                 // curl_close($ch);
 
@@ -768,6 +710,7 @@ class ApiNewController extends Controller
 
     //执行群发操作
     public function qunfa(){
+        $this->requireInternalBroadcast();
         ini_set('max_execution_time', 0); // 5分钟
 
         $text = trim($_REQUEST['text']);
@@ -796,16 +739,17 @@ class ApiNewController extends Controller
 
                 $_REQUEST['row']++;
 
-                $url = 'https://' . C('DOMAIN') . '/Telegram_ApiNew_qunfa.html';
+                $url = 'https://' . C('DOMAIN') . '/Telegram_' . $this->code . '_qunfa.html';
                 $ch = curl_init();
                 curl_setopt($ch, CURLOPT_URL, $url);
                 curl_setopt($ch, CURLOPT_POST, 1);
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $_REQUEST);
+                curl_setopt($ch, CURLOPT_HTTPHEADER, ['X-Telegram-Internal-Secret: ' . $this->internalBroadcastSecret()]);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
                 curl_setopt($ch, CURLOPT_TIMEOUT, 30);
                 curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // https请求 不验证证书和hosts
-                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true); // 验证 HTTPS 证书及主机名
+                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
                 curl_setopt($ch, CURLOPT_HEADER, false);
 
                 $mh = curl_multi_init();
@@ -826,7 +770,7 @@ class ApiNewController extends Controller
                 $curlErrno = curl_errno($ch);
                 if($curlErrno){
                     log_place_order($this->code . '_qunfaSql', "curlcode", $curlErrno);    //日志
-                    log_place_order($this->code . '_qunfaSql', "curlErrno", curl_error($ch));    //日志
+                    log_place_order($this->code . '_qunfaSql', "curlErrno", str_replace([$this->token, $this->webhookSecret], '[REDACTED]', curl_error($ch)));    //日志
                 }
                 curl_close($ch);
 
@@ -835,7 +779,7 @@ class ApiNewController extends Controller
                 // $curlErrno = curl_errno($ch);
                 // if($curlErrno){
                 //     log_place_order($this->code . '_qunfaSql', "curlcode", $curlErrno);    //日志
-                //     log_place_order($this->code . '_qunfaSql', "curlErrno", curl_error($ch));    //日志
+                //     log_place_order($this->code . '_qunfaSql', "curlErrno", str_replace([$this->token, $this->webhookSecret], '[REDACTED]', curl_error($ch)));    //日志
                 // }
                 // curl_close($ch);
                 return true;
@@ -1413,28 +1357,4 @@ class ApiNewController extends Controller
         return $redis;
     }
 
-    protected function curlPost($url, $data){
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_POST, 1);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 299);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // https请求 不验证证书和hosts
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_HEADER, false);
-
-        $file_contents = curl_exec($ch);
-        //获取错误编码
-        //获取错误编码
-        $curlErrno = curl_errno($ch);
-        if($curlErrno){
-            log_place_order($this->code . '_curlPostError', "curlcode", $curlErrno);    //日志
-            log_place_order($this->code . '_curlPostError', "curlErrno", curl_error($ch));    //日志
-        }
-        curl_close($ch);
-        //这里解析
-        return $file_contents;
-    }
 }

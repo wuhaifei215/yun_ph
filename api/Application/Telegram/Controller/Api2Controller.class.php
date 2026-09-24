@@ -5,20 +5,24 @@ namespace Telegram\Controller;
 use \think\Controller;
 use Think\Log;
 
+require_once __DIR__ . '/TelegramSecurityTrait.class.php';
+
 /**
  * @author mapeijian
  * @date   2018-06-06
  */
 class Api2Controller extends Controller
 {
+    use TelegramSecurityTrait;
     protected $code = '';
     protected $bot_name = 'BF168TestBot';
-    protected $token = '7554074847:AAEY7-i1_malga4SxO2iyPLyQpk4qfhDl6k';
+    protected $token = '';
     protected $callback = '';
     protected $title='test小管家';
 
     public function __construct()
     {
+        $this->initializeTelegramSecurity(__CLASS__);
         parent::__construct();
         $matches = [];
         preg_match('/([\da-zA-Z\_]+)Controller$/', __CLASS__, $matches);
@@ -30,69 +34,6 @@ class Api2Controller extends Controller
     {
     }
 
-    // 向telegram bot指定域名
-    public function setWebhook()
-    {
-        $url = 'https://api.telegram.org/bot' . $this->token . '/setWebhook';
-        $data = [
-            'url' => $this->callback . '?token=' . md5($this->token),
-            'drop_pending_updates'=> 'True'
-        ];
-        $result = curlPost($url, $data);
-        $result = json_decode($result, true);
-        if ($result['result'] === true) {
-            echo "域名绑定成功！";
-        }
-        var_dump($result);
-    }
-
-    // 删除回调
-    public function deleteWebhook()
-    {
-        $url = 'https://api.telegram.org/bot' . $this->token . '/deleteWebhook';
-        $data = [
-            'url' => $this->callback . '?token=' . md5($this->token),
-        ];
-        $result = curlPost($url, $data);
-        log_place_order($this->code . '_deleteWebhook', "删除回调", $result);    //日志
-
-        $result = json_decode($result, true);
-        if ($result['result'] === true) {
-            echo "删除回调成功！";
-        }
-    }
-
-    // 查看当前回调信息
-    public function getWebhookInfo()
-    {
-        $url = 'https://api.telegram.org/bot' . $this->token . '/getWebhookInfo';
-        $data = [
-            'url' => $this->callback . '?token=' . md5($this->token),
-        ];
-        $result = curlPost($url, $data);
-        log_place_order($this->code . '_getWebhookInfo', "当前回调信息", $result);    //日志
-
-        $result = json_decode($result, true);
-        if ($result['result'] === true) {
-            echo "查看当前回调信息成功！";
-        }
-        echo "<pre>";
-        var_dump($result);
-    }
-
-
-    // 接收bot回调信息
-    public function receive()
-    {
-        $input = file_get_contents('php://input');
-        $input = json_decode($input, true);
-
-        log_place_order($this->code . '_receive', "回调信息", json_encode($input, JSON_UNESCAPED_UNICODE));    //日志
-
-        self::to_do($input);
-        return 'True';
-    }
-    
     public function send($chatId, $text,$message_id='',$parse_mode='',$markup=''){
         return $this -> sendMessage($chatId, $text, $message_id, $parse_mode,$markup);
     }
@@ -121,7 +62,7 @@ class Api2Controller extends Controller
             , JSON_UNESCAPED_UNICODE);
         }
         log_place_order($this->code . '_sendMessage', "发送", json_encode($data, JSON_UNESCAPED_UNICODE));    //日志
-        $result = curlPost($url, $data);
+        $result = $this->curlPost($url, $data);
 
         log_place_order($this->code . '_sendMessage', "返回", $result);    //日志
         $result = json_decode($result, true);
@@ -143,7 +84,7 @@ class Api2Controller extends Controller
             'caption' => $text
         ];
         // log_place_order($this->code . '_sendPhoto', "发送", json_encode($data, JSON_UNESCAPED_UNICODE));    //日志
-        $result = curlPost($url, $data);
+        $result = $this->curlPost($url, $data);
 
         // log_place_order($this->code . '_sendPhoto', "返回", $result);    //日志
         $result = json_decode($result, true);
