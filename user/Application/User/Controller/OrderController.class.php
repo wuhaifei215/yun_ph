@@ -97,8 +97,8 @@ class OrderController extends UserController
         $where['isdel'] = 0;
 
         $OrderModel = D('Order');
+        // 搜索不限制日期跨度，7 天范围限制仅用于导出。
         $onlineQueryOptions = array(
-            'max_days' => 7,
             'max_execution_time' => 30000,
         );
 
