@@ -17,7 +17,7 @@ class G196PayBDTDFController extends PaymentController
     public function PaymentExec($data, $config)
     {
         $url = $config['exec_gateway'] . '/bgd/bdt/api/v2/df';
-        if($data['bankname'] !== 'BKASH' && $data['bankname'] !== 'BKASH'){
+        if($data['bankname'] !== 'BKASH' && $data['bankname'] !== 'NAGAD'){
             $return = ['status' => 3, 'msg' => '支付类型错误'];
             return $return;
         }
