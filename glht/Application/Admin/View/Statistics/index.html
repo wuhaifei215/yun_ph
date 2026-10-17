@@ -58,8 +58,8 @@
             </div>
           </div>
         </form>
-        <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">成功交易总金额：<span class="label label-info"><{$stamount}>元</span> 平台利润：<span class="label label-info"><{$strate}>元</span>
-          代理收入：<span class="label label-info"><{$memberprofit}>元</span> 商户收入总金额：<span class="label label-info"><{$strealmoney}>元</span> 成功订单数：<span class="label label-info"><{$success_count}></span> 失败订单数：<span class="label label-danger"><{$fail_count}></span>
+        <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">成功交易总金额：<span class="label label-info"><{$stamount}></span> 平台利润：<span class="label label-info"><{$strate}></span>
+          代理收入：<span class="label label-info"><{$memberprofit}></span> 商户收入总金额：<span class="label label-info"><{$strealmoney}></span> 成功订单数：<span class="label label-info"><{$success_count}></span> 失败订单数：<span class="label label-danger"><{$fail_count}></span>
           投诉保证金已返回金额：<span class="label label-info"><{$complaints_deposit_unfreezed}></span> 投诉保证金冻结金额：<span class="label label-danger"><{$complaints_deposit_freezed}></span>
         </blockquote>
         <div class="ibox float-e-margins chart item">
@@ -123,7 +123,7 @@
           <div class="pagex"> <{$page}></div>
         </div>
       </div>
-      
+
     </div>
   </div>
 </div>
@@ -151,13 +151,13 @@
             , range: '|'
         });
     });
-    
+
     $('#export').on('click',function(){
         window.location.href
             ="<{:U('Admin/Statistics/exportorder',array('memberid'=>$memberid,'orderid'=>$orderid,'createtime'=>$createtime,'successtime'=>$successtime,'tongdao'=>$tongdao,'bank'=>$bank,'status'=>$status,'ddlx'=>$ddlx))}>";
     });
 
-    
+
     var myChart = echarts.init(document.getElementById('dmonth'));
     myChart.setOption({
         tooltip : {

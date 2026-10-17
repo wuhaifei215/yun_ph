@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="Public/bank/common.css">
 <style type="text/css">
 	:-moz-placeholder { /* Mozilla Firefox 4 to 18 */
-	    color: #555555; opacity:1; 
+	    color: #555555; opacity:1;
 	}
 
 	::-moz-placeholder { /* Mozilla Firefox 19+ */
@@ -21,16 +21,16 @@
 	    color: #555555;opacity:1;
 	}
 
-	input::-webkit-input-placeholder { /* WebKit browsers*/ 
+	input::-webkit-input-placeholder { /* WebKit browsers*/
 　　color:#999;font-size:14px;
 　　}
-input:-moz-placeholder {  /* Mozilla Firefox 4 to 18*/ 
+input:-moz-placeholder {  /* Mozilla Firefox 4 to 18*/
 　　color:#999;font-size:14px;
 　　}
-input::-moz-placeholder {  /* Mozilla Firefox 19+*/ 
+input::-moz-placeholder {  /* Mozilla Firefox 19+*/
 　　color:#999;font-size:14px;
 　　}
-input:-ms-input-placeholder { /* Internet Explorer 10+*/ 
+input:-ms-input-placeholder { /* Internet Explorer 10+*/
 　　color:#999;font-size:14px;
 }
 }
@@ -46,7 +46,7 @@ input:-ms-input-placeholder { /* Internet Explorer 10+*/
 		<div class="top-content">
 			<p class="float-l" style="width:250px">订单号：<{$orderid}></p>
 			<p class="float-l">商品名：<{$body}></p>
-			<p class="float-r" style="margin-top:-10px">订单金额：<span><{$money}></span>元</p>
+			<p class="float-r" style="margin-top:-10px">订单金额：<span><{$money}></span></p>
 		</div>
 		<div class="float-clear"></div>
 		<div class="main-content">
@@ -70,8 +70,8 @@ input:-ms-input-placeholder { /* Internet Explorer 10+*/
 					<div class="disable-screen" style="display:none"></div>
 				</div>
 <div style="display:block; height:220px">
-				<!--<p class="pay-money ">订单金额：<span>0.01</span>元</p>-->
-				
+				<!--<p class="pay-money ">订单金额：<span>0.01</span></p>-->
+
 			<div class="pay-banknumber">
 					<input type="hidden" name="encryp" value="<{$encryp}>">
 					<input type="hidden" name="url" value="<{$url}>">
@@ -80,7 +80,7 @@ input:-ms-input-placeholder { /* Internet Explorer 10+*/
 				<a type="submit" class="bcn-btn float-l" value="确认" id="btnPay" href="javascript:">确定</a>
 				<div style="margin-top:40px;position:absolute;display:none;color:red;" id="error">错误信息提示</div>
 				<div class="float-clear"></div>
-			</div>	
+			</div>
 </div>
 			</div>
 		</div>

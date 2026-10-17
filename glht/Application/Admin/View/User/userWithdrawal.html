@@ -41,7 +41,7 @@
 					  <input type="number" min="0" name="u[tkzdmoney]" autocomplete="off" value="<{$u.tkzdmoney}>" placeholder="" class="layui-input">
 					</div>
 				  </div>
-			  
+
 				  <div class="layui-form-item">
 					<label class="layui-form-label">当日总金额：</label>
 					<div class="layui-input-inline">
@@ -52,7 +52,7 @@
 					  <input type="number" min="0" name="u[dayzdnum]" autocomplete="off" value="<{$u.dayzdnum}>" placeholder="" class="layui-input">
 					</div>
 				  </div>
-			  
+
 				  <div class="layui-form-item">
 					<label class="layui-form-label">结算方式：</label>
 					<div class="layui-input-block">
@@ -63,7 +63,7 @@
 						<input type="radio" name="u[t1zt]" <if condition="$u[t1zt] eq 30">checked</if> value="30" title="T+30（每月第一天允许结算">
 					</div>
 				  </div>
-			  		  
+
 				  <div class="layui-form-item">
 					<label class="layui-form-label">手续费类型：</label>
 					<div class="layui-input-inline">
@@ -80,7 +80,7 @@
 					<div class="layui-input-inline">
 					  <input type="number" min="0" step="0.1" name="u[sxfrate]" autocomplete="off" value="<{$u.sxfrate}>" placeholder="%" class="layui-input">
 					</div>
-					<label class="layui-form-label">单笔提款收取（元）：</label>
+					<label class="layui-form-label">单笔提款收取：</label>
 					<div class="layui-input-inline">
 					  <input type="number" min="0" name="u[sxffixed]" autocomplete="off" value="<{$u.sxffixed}>" placeholder="0.00" class="layui-input">
 					</div>
@@ -125,7 +125,7 @@ layui.use(['layer', 'form','laydate'], function(){
   var form = layui.form
   ,laydate = layui.laydate
   ,layer = layui.layer;
-  
+
   //监听radio
   form.on('radio(changeRule)', function(data){
 	//console.log(data.elem); //得到radio原始DOM对象
@@ -136,7 +136,7 @@ layui.use(['layer', 'form','laydate'], function(){
 		$('#changeRule').css('display','none');
 	}
   });
-  
+
   //监听提交
   form.on('submit(save)', function(data){
     $.ajax({

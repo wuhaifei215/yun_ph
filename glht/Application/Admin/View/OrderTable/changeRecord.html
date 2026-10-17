@@ -84,8 +84,8 @@
                 </form>
                 <if condition="$_GET[bank] eq 9">
                 <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">
-                    今日佣金：<span class="label stat_success"><{$stat.todaysum}>元</span>&nbsp;&nbsp;&nbsp; 今日佣金笔数：<span class="label stat_fail"><{$stat.todaycount}>笔</span>
-                    总佣金：<span class="label stat_success"><{$stat.totalsum}>元</span>&nbsp;&nbsp;&nbsp;总佣金笔数：<span class="label stat_fail"><{$stat.totalcount}>笔</span>
+                    今日佣金：<span class="label stat_success"><{$stat.todaysum}></span>&nbsp;&nbsp;&nbsp; 今日佣金笔数：<span class="label stat_fail"><{$stat.todaycount}>笔</span>
+                    总佣金：<span class="label stat_success"><{$stat.totalsum}></span>&nbsp;&nbsp;&nbsp;总佣金笔数：<span class="label stat_fail"><{$stat.totalcount}>笔</span>
                 </blockquote>
                 </if>
                 <!--交易列表-->
@@ -163,10 +163,10 @@
                     </tbody>
                 </table>
                 <!--交易列表-->
-                <div class="page"><{$page}> 
-                    
-                    <form class="layui-form" action="" method="get" id="pageForm" autocomplete="off">                                
-                        
+                <div class="page"><{$page}>
+
+                    <form class="layui-form" action="" method="get" id="pageForm" autocomplete="off">
+
                         <select name="rows" style="height: 32px;" id="pageList" lay-ignore >
                             <option value="">显示条数</option>
                             <option <if condition="$rows neq '' && $rows eq 15">selected</if> value="15">15条</option>
@@ -176,11 +176,11 @@
                             <option <if condition="$rows eq 100">selected</if> value="100">100条</option>
                             <option <if condition="$rows eq 1000">selected</if> value="1000">1000条</option>
                         </select>
-                       
+
 
                     </form>
-                
-                </div> 
+
+                </div>
             </div>
         </div>
     </div>

@@ -22,17 +22,17 @@
 </ol>
 <div style="width:90%; margin:0px auto;">
   <form class="form-inline" role="form">
-   
+
     <div class="form-group" style="margin-left:20px;">
       <select class="form-control zy-searchstr" id="bank" name="bank">
         <option value="">全部银行</option>
         <volist name="banklist" id="vo">
-        	<option value="<{$vo.bankname}>"><{$vo.bankname}></option>
+            <option value="<{$vo.bankname}>"><{$vo.bankname}></option>
         </volist>
       </select>
       <script type="text/javascript">
 	   $("#bank").val('<{$Think.get.bank}>');
-	  </script> 
+	  </script>
     </div>
      <div class="form-group" style="margin-left:20px; display:none;">
       <select class="form-control zy-searchstr" id="T" name="T">
@@ -42,7 +42,7 @@
       </select>
       <script type="text/javascript">
 	   $("#T").val('<{$Think.get.T}>');
-	  </script> 
+	  </script>
     </div>
     <div class="form-group" style="margin-left:20px; display:none;">
       <select class="form-control zy-searchstr" id="status" name="status">
@@ -53,7 +53,7 @@
       </select>
       <script type="text/javascript">
 	  $("#status").val('<{$Think.get.status}>');
-	  </script> 
+	  </script>
     </div>
    <div class="form-group" style="margin-left:20px;">
       <select class="form-control zy-searchstr" id="r" name="r">
@@ -68,14 +68,14 @@
       </select>
       <script type="text/javascript">
 	  $("#r").val('<{$Think.get.r}>');
-	  </script> 
+	  </script>
     </div>
-    
+
   </form>
 </div>
 <div style="width:90%; margin:0px auto; margin-top: 20px;">
   <form class="form-inline" role="form">
-  	<div class="form-group" style="margin-left:20px;">
+    <div class="form-group" style="margin-left:20px;">
      申请时间：
     </div>
     <div class="form-group">
@@ -108,10 +108,10 @@
   <table class="table table-bordered table-hover table-condensed table-responsive">
     <thead>
       <tr class="titlezhong">
-        
-      
+
+
         <td><strong>通道</strong></td>
-   
+
         <td><strong>结算金额</strong></td>
         <td><strong>手续费</strong></td>
         <td><strong>到账金额</strong></td>
@@ -125,21 +125,21 @@
         <td><strong>申请时间</strong></td>
         <td><strong>处理时间</strong></td>
         <td><strong>状态</strong></td>
-      
+
       </tr>
     </thead>
     <tbody style="background-color:#FFF">
     <volist name="list" id="vo">
         <tr>
-         
-         
+
+
           <td style="text-align: center; ">
           <{:huoqutongdaoname($vo["payapiid"])}>
           </td>
-          
-          <td style="text-align:center; color:#060"><b><{:del0($vo["tkmoney"])}></b> 元</td>
-          <td style="text-align:center; color:#666"><b><{:del0($vo["sxfmoney"])}></b> 元</td>
-          <td style="text-align:center; color:#C00"><b><{:del0($vo["money"])}></b> 元</td>
+
+          <td style="text-align:center; color:#060"><b><{:del0($vo["tkmoney"])}></b> </td>
+          <td style="text-align:center; color:#666"><b><{:del0($vo["sxfmoney"])}></b> </td>
+          <td style="text-align:center; color:#C00"><b><{:del0($vo["money"])}></b> </td>
           <td style="text-align:center;"><{$vo.bankname}></td>
           <td style="text-align:center;"><{$vo.bankfenname}></td>
           <td style="text-align:center;"><{$vo.bankzhiname}></td>

@@ -77,13 +77,13 @@
                                    class="layui-btn layui-btn-sm layui-btn-danger">全选</a>
                             </p>
                             <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">今日成功结算金额：<span
-                                    class="label label-info"><{$stat.totay_total}>元</span> 今日待结算：<span
-                                    class="label label-warning"><{$stat.totay_wait}>元</span> 今日成功笔数：<span
+                                    class="label label-info"><{$stat.totay_total}></span> 今日待结算：<span
+                                    class="label label-warning"><{$stat.totay_wait}></span> 今日成功笔数：<span
                                     class="label label-info"><{$stat.totay_success_count}></span> 今日失败笔数：<span
                                     class="label label-danger"><{$stat.totay_fail_count}></span></blockquote>
                             <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">总成功结算金额：<span
-                                    class="label label-info"><{$stat.total}>元</span> 总待结算：<span
-                                    class="label label-warning"><{$stat.total_wait}>元</span> 总成功笔数：<span
+                                    class="label label-info"><{$stat.total}></span> 总待结算：<span
+                                    class="label label-warning"><{$stat.total_wait}></span> 总成功笔数：<span
                                     class="label label-info"><{$stat.total_success_count}></span> 总失败笔数：<span
                                     class="label label-danger"><{$stat.total_fail_count}></span></blockquote>
                             <!--交易列表-->
@@ -118,9 +118,9 @@
                                         <td><{$vo.id}></td>
                                         <td>T+<{$vo.t}></td>
                                         <td><{$vo["userid"]+10000}></td>
-                                        <td><{$vo["tkmoney"]}> 元</td>
-                                        <td><{$vo["sxfmoney"]}> 元</td>
-                                        <td><{$vo["money"]}> 元</td>
+                                        <td><{$vo["tkmoney"]}> </td>
+                                        <td><{$vo["sxfmoney"]}> </td>
+                                        <td><{$vo["money"]}> </td>
                                         <td><{$vo.bankfullname}><br><{$vo.banknumber}><br><{$vo.bankname}><br><{$vo.bankzhiname}>
                                         </td>
                                         <td><{$vo.sheng}><br><{$vo.shi}></td>

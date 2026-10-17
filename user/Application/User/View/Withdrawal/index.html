@@ -62,8 +62,8 @@
                         </div>
                     </div>
                 </form>
-                <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">今日成功结算金额：<span class="label label-info"><{$stat.totay_total}>元</span> 今日待结算：<span class="label label-warning"><{$stat.totay_wait}>元</span> 今日成功笔数：<span class="label label-info"><{$stat.totay_success_count}></span> 今日失败笔数：<span class="label label-danger"><{$stat.totay_fail_count}></span></blockquote>
-                <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">总成功结算金额：<span class="label label-info"><{$stat.total}>元</span> 总待结算：<span class="label label-warning"><{$stat.total_wait}>元</span> 总成功笔数：<span class="label label-info"><{$stat.total_success_count}></span> 总失败笔数：<span class="label label-danger"><{$stat.total_fail_count}></span></blockquote>
+                <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">今日成功结算金额：<span class="label label-info"><{$stat.totay_total}></span> 今日待结算：<span class="label label-warning"><{$stat.totay_wait}></span> 今日成功笔数：<span class="label label-info"><{$stat.totay_success_count}></span> 今日失败笔数：<span class="label label-danger"><{$stat.totay_fail_count}></span></blockquote>
+                <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">总成功结算金额：<span class="label label-info"><{$stat.total}></span> 总待结算：<span class="label label-warning"><{$stat.total_wait}></span> 总成功笔数：<span class="label label-info"><{$stat.total_success_count}></span> 总失败笔数：<span class="label label-danger"><{$stat.total_fail_count}></span></blockquote>
                 <!--交易列表-->
                 <table class="layui-table" lay-data="{width:'100%',limit:<{$rows}>,id:'userData'}">
                     <thead>
@@ -91,9 +91,9 @@
                             <td><{$vo.id}></td>
                             <td>T+<{$vo.t}></td>
                             <td><{$vo["userid"]+10000}></td>
-                            <td><{$vo["tkmoney"]}> 元</td>
-                            <td><{$vo["sxfmoney"]}> 元</td>
-                            <td><{$vo["money"]}> 元</td>
+                            <td><{$vo["tkmoney"]}> </td>
+                            <td><{$vo["sxfmoney"]}> </td>
+                            <td><{$vo["money"]}> </td>
                             <td><{$vo.bankname}></td>
                             <td><{$vo.bankzhiname}></td>
                             <td><{$vo.banknumber}> | <{$vo.bankfullname}></td>
@@ -117,9 +117,9 @@
                 </table>
                 <!--交易列表-->
                 <div class="page">
-                    
-                    <form class="layui-form" action="" method="get" id="pageForm" autocomplete="off">     
-                        <{$page}>                            
+
+                    <form class="layui-form" action="" method="get" id="pageForm" autocomplete="off">
+                        <{$page}>
                         <select name="rows" style="height: 32px;" id="pageList" lay-ignore >
                             <option value="">显示条数</option>
                             <option <if condition="$rows neq '' && $rows eq 15">selected</if> value="15">15条</option>
@@ -129,11 +129,11 @@
                             <option <if condition="$rows eq 100">selected</if> value="100">100条</option>
                             <option <if condition="$rows eq 1000">selected</if> value="1000">1000条</option>
                         </select>
-                       
+
 
                     </form>
-                  
-                </div>  
+
+                </div>
             </div>
         </div>
     </div>

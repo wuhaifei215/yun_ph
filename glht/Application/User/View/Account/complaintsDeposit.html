@@ -46,9 +46,9 @@
                     </div>
                 </form>
                 <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">
-                    保证金总额：<span class="label label-info"><{$stats.all}> 元</span>
-                    已解冻金额：<span class="label label-warning-light"><{$stats.freezed}> 元</span>
-                    待解冻金额：<span class="label label-danger"><{$stats.unfreezed}> 元</span>
+                    保证金总额：<span class="label label-info"><{$stats.all}> </span>
+                    已解冻金额：<span class="label label-warning-light"><{$stats.freezed}> </span>
+                    待解冻金额：<span class="label label-danger"><{$stats.unfreezed}> </span>
 
                 </blockquote>
                 <!--交易列表-->
@@ -85,9 +85,9 @@
                 </table>
                 <!--交易列表-->
                <div class="page">
-                    
-                    <form class="layui-form" action="" method="get" id="pageForm" autocomplete="off">     
-                        <{$page}>                            
+
+                    <form class="layui-form" action="" method="get" id="pageForm" autocomplete="off">
+                        <{$page}>
                         <select name="rows" style="height: 32px;" id="pageList" lay-ignore >
                             <option value="">显示条数</option>
                             <option <if condition="$rows neq '' && $rows eq 15">selected</if> value="15">15条</option>
@@ -98,8 +98,8 @@
                             <option <if condition="$rows eq 1000">selected</if> value="1000">1000条</option>
                         </select>
                     </form>
-                  
-                </div> 
+
+                </div>
             </div>
         </div>
     </div>

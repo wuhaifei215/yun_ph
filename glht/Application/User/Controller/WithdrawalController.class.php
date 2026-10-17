@@ -48,19 +48,19 @@ class WithdrawalController extends UserController
             $where['bankcode'] = array('eq', $bankcode);
         }
         $this->assign("bankcode", $bankcode);
-        
+
         $orderid = I("request.orderid", '', 'string,strip_tags,htmlspecialchars');
         if ($orderid) {
             $where['orderid'] = array('eq', $orderid);
         }
         $this->assign("orderid", $orderid);
-        
+
         $out_trade_no = I("request.out_trade_no", '', 'string,strip_tags,htmlspecialchars');
         if ($out_trade_no) {
             $where['out_trade_no'] = array('eq', $out_trade_no);
         }
         $this->assign("out_trade_no", $out_trade_no);
-        
+
         $bankfullname = I("request.bankfullname", '', 'string,strip_tags,htmlspecialchars');
         if ($bankfullname) {
             $where['bankfullname'] = array('eq', $bankfullname);
@@ -136,7 +136,7 @@ class WithdrawalController extends UserController
                 $onlineQueryOptions
             );
         }
-        
+
         //统计汇总信息
         //代付总金额
         $totalMap = $where;
@@ -215,12 +215,12 @@ class WithdrawalController extends UserController
         if ($orderid) {
             $where['orderid'] = array('eq', $orderid);
         }
-        
+
         $out_trade_no = I("request.out_trade_no", '', 'string,strip_tags,htmlspecialchars');
         if ($out_trade_no) {
             $where['out_trade_no'] = array('eq', $out_trade_no);
         }
-        
+
         $tongdao = I("request.tongdao", '', 'string,strip_tags,htmlspecialchars');
         if ($tongdao) {
             $where['payapiid'] = array('eq', $tongdao);
@@ -244,16 +244,16 @@ class WithdrawalController extends UserController
             $where['cldatetime']   = ['between', [$sstime, $setime ? $setime : date('Y-m-d')]];
         }
         $where['userid'] = $this->fans['uid'];
-        
+
         $file_path = "./Uploads/download/". date('Ymd') ."/" ;
         @mkdirs($file_path);
         $uid = 10000+$this->fans['uid'];
         $fileName = $file_path . $uid . '_dforder' .time();
         $fileNameArr = array();
-        
+
         $title = array('商户编号', '系统订单号', '外部订单号', '结算金额', '手续费', '到账金额', '银行名称', '支行名称', '银行卡号', '开户名', '申请时间', '处理时间', '状态', "备注");
         $filed = 'userid,df_name,channel_mch_id,orderid,out_trade_no,tkmoney,sxfmoney,money,bankname,bankzhiname,banknumber,bankfullname,sqdatetime,cldatetime,status,memo';
-        
+
         $Wttklist = D('Wttklist');
         $tables = $Wttklist->getTables($where);
         $datas =[];
@@ -275,9 +275,9 @@ class WithdrawalController extends UserController
                 $fileNameArr[] = $mark . '_' .  $i . '.csv';
                 // 将数据通过fputcsv写到文件句柄
                 fputcsv($fp, $title);
-                
+
                 $data = $Wttklist->table($table)->field($filed)->where($where)->order('id desc')->limit($i * $sqlLimit,$sqlLimit)->select();
-                
+
                 foreach ($data as $item) {
                     switch ($item['status']) {
                         case 0:
@@ -302,7 +302,7 @@ class WithdrawalController extends UserController
                             $status = "已驳回";
                             break;
                     }
-        
+
                     $list = array(
                         'memberid'       => "\t" .$item['userid'] + 10000,
                         'orderid'        => "\t" .$item['orderid'],
@@ -637,7 +637,7 @@ class WithdrawalController extends UserController
                         break;
                     }
                     if (bcadd($tkmoneysum, $dayzdmoney, 4) >= $tkConfig['dayzdmoney']) {
-                        $errorTxt = "提现额度不足！您今日剩余提现额度：" . ($tkConfig['dayzdmoney'] - $dayzdmoney) . "元";
+                        $errorTxt = "提现额度不足！您今日剩余提现额度：" . ($tkConfig['dayzdmoney'] - $dayzdmoney) . "";
                         break;
                     }
                     if (!isset($cardsum[$v['banknumber']])) {
@@ -656,7 +656,7 @@ class WithdrawalController extends UserController
                             break;
                         }
                         if (($todayCardSum + $cardsum[$v['banknumber']]) > $tkConfig['daycardzdmoney']) {
-                            $errorTxt = "尾号" . substr($v["banknumber"], -4) . "的银行卡提现额度不足！该银行卡今日剩余提现额度：" . ($tkConfig['daycardzdmoney'] - $todayCardSum) . "元";
+                            $errorTxt = "尾号" . substr($v["banknumber"], -4) . "的银行卡提现额度不足！该银行卡今日剩余提现额度：" . ($tkConfig['daycardzdmoney'] - $todayCardSum) . "";
                             break;
                         }
                     }
@@ -1108,7 +1108,7 @@ class WithdrawalController extends UserController
                         break;
                     }
                     if (bcadd($tkmoneysum, $dayzdmoney, 4) >= $tkConfig['dayzdmoney']) {
-                        $errorTxt = "提现额度不足！您今日剩余提现额度：" . ($tkConfig['dayzdmoney'] - $dayzdmoney) . "元";
+                        $errorTxt = "提现额度不足！您今日剩余提现额度：" . ($tkConfig['dayzdmoney'] - $dayzdmoney) . "";
                         break;
                     }
                     //单人单卡最高提现额度检查
@@ -1123,7 +1123,7 @@ class WithdrawalController extends UserController
                             break;
                         }
                         if (($todayCardSum + $cardsum[$v['bank']]) > $tkConfig['daycardzdmoney']) {
-                            $errorTxt = "尾号" . substr($bankCard['cardnumber'], -4) . "的银行卡提现额度不足！该银行卡今日剩余提现额度：" . ($tkConfig['daycardzdmoney'] - $todayCardSum) . "元";
+                            $errorTxt = "尾号" . substr($bankCard['cardnumber'], -4) . "的银行卡提现额度不足！该银行卡今日剩余提现额度：" . ($tkConfig['daycardzdmoney'] - $todayCardSum) . "";
                             break;
                         }
                     }
@@ -1239,7 +1239,7 @@ class WithdrawalController extends UserController
 
         }
     }
-    
+
 //
 //    /**
 //     *  保存代付申请
@@ -1489,7 +1489,7 @@ class WithdrawalController extends UserController
 //                        break;
 //                    }
 //                    if (bcadd($tkmoneysum, $dayzdmoney, 4) >= $tkConfig['dayzdmoney']) {
-//                        $errorTxt = "提现额度不足！您今日剩余提现额度：" . ($tkConfig['dayzdmoney'] - $dayzdmoney) . "元";
+//                        $errorTxt = "提现额度不足！您今日剩余提现额度：" . ($tkConfig['dayzdmoney'] - $dayzdmoney) . "";
 //                        break;
 //                    }
 //                    //单人单卡最高提现额度检查
@@ -1503,7 +1503,7 @@ class WithdrawalController extends UserController
 //                            break;
 //                        }
 //                        if (($todayCardSum + $cardsum[$v['bank']]) > $tkConfig['daycardzdmoney']) {
-//                            $errorTxt = "尾号" . substr($v['cardnumber'], -4) . "的支付宝提现额度不足！该支付宝今日剩余提现额度：" . ($tkConfig['daycardzdmoney'] - $todayCardSum) . "元";
+//                            $errorTxt = "尾号" . substr($v['cardnumber'], -4) . "的支付宝提现额度不足！该支付宝今日剩余提现额度：" . ($tkConfig['daycardzdmoney'] - $todayCardSum) . "";
 //                            break;
 //                        }
 //                    }
@@ -1779,7 +1779,7 @@ class WithdrawalController extends UserController
                         $errorTxt = '金额错误，可用余额不足!';
                         break;
                     }
-                    
+
                     $tkmoneysum += $v['tkmoney'];
                     //实际提现的金额
                     $money = $v['tkmoney']/$v['sxfmoney'];
@@ -1846,7 +1846,7 @@ class WithdrawalController extends UserController
                     if ($result) {
                         UserLogService::write(2, 'U代付申请提交成功', '表单提交方式');
                         M()->commit();
-                        
+
                         $message = '';
                         $message .= "\r\n \*【账户USDT下发提交】\*\r\n\r\n";
                         $message .= "\*商户名称\*：" . $info['username'] . "\r\n";
@@ -1856,7 +1856,7 @@ class WithdrawalController extends UserController
                         $message .= "\*钱包地址\*：`" . trim($v["cardnumber"]) . "`\r\n";
                         $message .= "\*【请商户提交人员确认订单信息】\*\r\n";
                         $result1 = R('Telegram/ApiNew/send', [$info['telegram_id'], $message, '', 'Markdown']);
-                        
+
                         $this->success('委托结算提交成功！');
                     }
                 }
@@ -1991,7 +1991,7 @@ class WithdrawalController extends UserController
                         $errorTxt = '金额错误，可用余额不足!';
                         break;
                     }
-                    
+
                     $tkmoneysum += $v['tkmoney'];
                     //实际提现的金额
                     $money = $v['tkmoney']/$v['sxfmoney'];
@@ -2058,7 +2058,7 @@ class WithdrawalController extends UserController
                     if ($result) {
                         UserLogService::write(2, 'U代付申请(国2)提交成功', '表单提交方式');
                         M()->commit();
-                        
+
                         $message = '';
                         $message .= "\r\n \*【账户USDT下发提交】\*\r\n\r\n";
                         $message .= "\*商户名称\*：" . $info['username'] . "\r\n";
@@ -2068,7 +2068,7 @@ class WithdrawalController extends UserController
                         $message .= "\*钱包地址\*：`" . trim($v["cardnumber"]) . "`\r\n";
                         $message .= "\*【请商户提交人员确认订单信息】\*\r\n";
                         $result1 = R('Telegram/ApiNew/send', [$info['telegram_id'], $message, '', 'Markdown']);
-                        
+
                         $this->success('委托结算提交成功！');
                     }
                 }
@@ -3064,7 +3064,7 @@ class WithdrawalController extends UserController
 //            $this->display();
 //        }
 //    }
-//    
+//
 //    /**
 //     *  手动修改订单状态
 //     */
@@ -3149,7 +3149,7 @@ class WithdrawalController extends UserController
 //            $this->display();
 //        }
 //    }
-    
+
     //提交代申请
     public function submitDf()
     {

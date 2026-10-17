@@ -22,7 +22,7 @@
     <div class="col-sm-12">
       <div class="ibox">
    <div class="ibox-content">
- 
+
 <input type="hidden" id="defaultpayapi" value="<{$defaultpayapi}>">
 <input type="hidden" id="ajaxurl" value="<{:U("Tongdao/editwdtongdao")}>">
 <div id="tongdaoczsxfcontent">
@@ -30,16 +30,16 @@
 	 <div class="forum-item">
      <div class="row">
 	  <div class="col-sm-2">
-    <button class="btn btn-primary buttontongdao" id="<{$vo.en_payname}>"><{$vo.zh_payname}> </button> 
+    <button class="btn btn-primary buttontongdao" id="<{$vo.en_payname}>"><{$vo.zh_payname}> </button>
 	</div>
 	  <div class="col-sm-2 forum-info">
 	<span> 费率：<{:realityfeilv($vo["id"],$vo["userid"],$vo["feilv"],$vo["defaultpayapiuserid"])}></span> </div>
 	 <div class="col-sm-2 forum-info">
-    <span>封顶手续费：<{:realityfengding($vo["id"],$vo["userid"],$vo["fengding"],$vo["defaultpayapiuserid"])}>元 </span>
+    <span>封顶手续费：<{:realityfengding($vo["id"],$vo["userid"],$vo["fengding"],$vo["defaultpayapiuserid"])}> </span>
 	</div>
 	 </div>
     </div>
-    
+
     </volist>
 </div>
 </div>

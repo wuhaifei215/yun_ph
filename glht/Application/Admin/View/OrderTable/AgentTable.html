@@ -134,10 +134,10 @@
           </div>
         </form>
         <if condition="$_GET['status'] eq '' OR $_GET['status'] eq '1or2' OR $_GET['status'] eq 1 OR $_GET['status'] eq 2">
-  
-        <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">成功交易总金额：<span class="label stat_success"><{$stamount}>元</span> 平台利润：<span class="label stat_success"><{$strate}>元</span>
-          代理收入：<span class="label stat_success"><{$memberprofit}>元</span> 商户收入总金额：<span class="label stat_success"><{$strealmoney}>元</span> 成功订单数：<span class="label stat_success"><{$success_count}></span> 失败订单数：<span class="label stat_fail"><{$fail_count}></span>
-        
+
+        <blockquote class="layui-elem-quote" style="font-size:14px;padding;8px;">成功交易总金额：<span class="label stat_success"><{$stamount}></span> 平台利润：<span class="label stat_success"><{$strate}></span>
+          代理收入：<span class="label stat_success"><{$memberprofit}></span> 商户收入总金额：<span class="label stat_success"><{$strealmoney}></span> 成功订单数：<span class="label stat_success"><{$success_count}></span> 失败订单数：<span class="label stat_fail"><{$fail_count}></span>
+
         </blockquote>
         </if>
 
@@ -154,11 +154,11 @@
               <th lay-data="{field:'memberprofit', width:160}">代理分润</th>
                 <th lay-data="{field:'costcost', width:160}">成本</th>
               <th lay-data="{field:'actualamount', width:160,style:'color:#C00;'}">平台分润</th>
-       
+
            <!--    <th lay-data="{field:'body', width:80}">成功率</th> -->
               <th lay-data="{field:'applydate', width:570}">下级商户分析</th>
-           
-              
+
+
             </tr>
             </thead>
             <tbody>
@@ -176,7 +176,7 @@
                 <td style="text-align:center; color:#666"><{$vo.memberprofit}></td>
                 <td style="text-align:center; color:#666"><{$vo.costcost}></td>
                 <td style="text-align:center; color:#C00"><{$vo.pay_poundage}></td>
-          
+
                <!--  <td style="text-align:center;"><{$vo.success_rate}></td> -->
                  <td style="text-align:center;">
              <volist name="vo.under" id="voo">
@@ -184,16 +184,16 @@
 
                      </volist>
                   </td>
-       
-        
+
+
               </tr>
             </volist>
             </tbody>
           </table>
           <!--交易列表-->
-          <div class="page">  
+          <div class="page">
               <form class="layui-form" action="" method="get" id="pageForm"  autocomplete="off">
-                  <{$page}>                 
+                  <{$page}>
                   <select name="rows" style="height: 32px;" id="pageList" lay-ignore >
                       <option value="">显示条数</option>
                       <option <if condition="$rows neq '' && $rows eq 15">selected</if> value="15">15条</option>
@@ -321,7 +321,7 @@
             });
         });
     }
-    
+
     var myChart = echarts.init(document.getElementById('dmonth'));
     myChart.setOption({
         tooltip : {

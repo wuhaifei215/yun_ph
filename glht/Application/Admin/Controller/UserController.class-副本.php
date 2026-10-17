@@ -45,7 +45,7 @@ class UserController extends BaseController
         $regdatetime = I('get.regdatetime');
         $agency_id = I('get.agency_id');
         $country_id = I('get.country_id');
-        
+
 
         if ($groupid != '') {
             $where['groupid'] = $groupid != 1 ? $groupid : ['neq', '4'];
@@ -60,12 +60,12 @@ class UserController extends BaseController
             $where['country_id'] = $country_id;
         }
         $this->assign('country_id', $country_id);
-        
+
         if ($agency_id != '') {
             $where['agency_id'] = $agency_id;
         }
         $this->assign('agency_id', $agency_id);
-        
+
         if ($status != '') {
             $where['status'] = $status;
         }
@@ -123,7 +123,7 @@ class UserController extends BaseController
             }
         }
         $this->assign("channel_lists", $channel_lists);
-        
+
         $agency = M('Agency')->select();
         $this->assign('agency', $agency);
 
@@ -500,7 +500,7 @@ class UserController extends BaseController
             }
             if($currency === 'PHP'){
                 if (($info['balance_php'] - $bgmoney) < 0 && $cztype == 4) {
-                    $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "元，不能完成减金操作"]);
+                    $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "，不能完成减金操作"]);
                 }
                 if ($cztype == 3) {
                     $data["balance_php"] = array('exp', "balance_php+" . $bgmoney);
@@ -517,7 +517,7 @@ class UserController extends BaseController
             }
             if($currency === 'INR'){
                 if (($info['balance_inr'] - $bgmoney) < 0 && $cztype == 4) {
-                    $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "元，不能完成减金操作"]);
+                    $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "，不能完成减金操作"]);
                 }
                 if ($cztype == 3) {
                     $data["balance_inr"] = array('exp', "balance_inr+" . $bgmoney);
@@ -618,11 +618,11 @@ class UserController extends BaseController
                 $this->ajaxReturn(['status' => 0, 'msg' => "金额需要大于0"]);
             }
             if (($info['blockedbalance'] - $bgmoney) < 0 && $cztype == 8) {
-                $this->ajaxReturn(['status' => 0, 'msg' => "账上冻结余额不足" . $bgmoney . "元，不能完成减金操作"]);
+                $this->ajaxReturn(['status' => 0, 'msg' => "账上冻结余额不足" . $bgmoney . "，不能完成减金操作"]);
             }
             //冻结
             if ($cztype == 7 && ($info['balance'] - $bgmoney) < 0) {
-                $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "元，不能完成冻结操作"]);
+                $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "，不能完成冻结操作"]);
             }
             if ($unfreeze_time != '') {
                 $unfreeze_time = strtotime($unfreeze_time);
@@ -1098,7 +1098,7 @@ class UserController extends BaseController
         }
         //是否可以谷歌安全码验证
         $verifyGoogle = adminGoogleBind($uid);
-        
+
         $userid = I('get.uid', 0, 'intval');
         if ($userid) {
             $data = M('Member') ->where(['id' => $userid])->find();
@@ -1118,13 +1118,13 @@ class UserController extends BaseController
         }
         $agent_where['groupid'] = ['gt', '4'];
         $agent = M('Member') ->where($agent_where)->select();
-        
+
         $country = M('Country') ->where(['status'=>1])->select();
         $this->assign('agent', $agent);
         $this->assign('country', $country);
         $this->assign('agentCateSel', $agentCateSel);
         $this->assign('merchants', C('MERCHANTS'));
-        
+
         $this->assign('verifysms', $verifysms);
         $this->assign('verifyGoogle', $verifyGoogle);
         $this->assign('auth_type', $verifyGoogle ? 1 : 0);
@@ -1136,7 +1136,7 @@ class UserController extends BaseController
     {
         if (IS_POST) {
             UserLogService::HTwrite(3, '保存编辑用户级别', '保存编辑用户级别');
-            
+
             $uid = session('admin_auth')['uid'];
             //是否可以谷歌安全码验证
             $verifyGoogle = adminGoogleBind($uid);
@@ -1193,7 +1193,7 @@ class UserController extends BaseController
                     }
                 }
             }
-            
+
             $userid = I('post.userid', 0, 'intval');
             $u = I('post.u/a');
             $u['birthday'] = strtotime($u['birthday']);
@@ -1364,8 +1364,8 @@ class UserController extends BaseController
             $this->ajaxReturn(['status' => 1]);
         }
     }
-    
-    
+
+
     //批量编辑用户费率
     public function userAllRateEdit()
     {
@@ -1407,7 +1407,7 @@ class UserController extends BaseController
                     $this->ajaxReturn(['status' => 0, 'msg' => '支付产品不存在']);
                 }
                 $rates = M('Userrate')->where(['payapiid' => $key])->delete();     //清楚所有设置
-                
+
                 $Member_arr = M('Member')->field('id')->select();    //查询所有用户
                 foreach ($Member_arr as $mv){
                     $productUser = M('Product_user')->where(['userid' => $mv['id'], 'pid' => $key])->find();
@@ -1618,7 +1618,7 @@ class UserController extends BaseController
             $this->ajaxReturn(['status' => 1]);
         }
     }
-    
+
     //按国家批量编辑用户默认代收通道
     public function editAllUserProductCountry()
     {
@@ -1628,7 +1628,7 @@ class UserController extends BaseController
             ->field('id,name,status,paytype')
             ->select();
         $country = M('Country')->select();
-        
+
         $this->assign('product', $product);
         $this->assign('country', $country);
         $this->display();
@@ -1642,12 +1642,12 @@ class UserController extends BaseController
             ->field('id,name,status,paytype')
             ->select();
         $agency = M('Agency')->select();
-        
+
         $this->assign('product', $product);
         $this->assign('agency', $agency);
         $this->display();
     }
-    
+
     //批量编辑用户默认代收通道
     public function editAllUserProduct()
     {
@@ -1657,13 +1657,13 @@ class UserController extends BaseController
             ->field('id,name,status,paytype')
             ->select();
         $userList = M('Member')->where(['status' => 1])->order('id desc')->select();
-        
+
         $this->assign('product', $product);
         $this->assign('userList', $userList);
         $this->display();
     }
-    
-        
+
+
     //按类型查询代付通道
     public function getChannel()
     {
@@ -1679,7 +1679,7 @@ class UserController extends BaseController
             ->select();
         $this->ajaxReturn($channel);
     }
-    
+
     //保存编辑默认用户代收通道
     public function saveAllUserProduct()
     {
@@ -1711,7 +1711,7 @@ class UserController extends BaseController
                     $ids_arr = array_filter(explode(',', $ids));
                 }
             }
-            
+
             if(!empty($ids_arr)){
                 foreach ($ids_arr as $v){
                     $data_update = ['userid' => $v, 'channel' => $channel,'pid' => $product];
@@ -1738,12 +1738,12 @@ class UserController extends BaseController
             ->field('id,name,status,paytype')
             ->select();
         $country = M('Country')->select();
-        
+
         $this->assign('product', $product);
         $this->assign('country', $country);
         $this->display();
     }
-    
+
     //按包网批量编辑用户默认代付通道
     public function editAllUserWithdrawalType()
     {
@@ -1753,12 +1753,12 @@ class UserController extends BaseController
             ->field('id,name,status,paytype')
             ->select();
         $agency = M('Agency')->select();
-        
+
         $this->assign('product', $product);
         $this->assign('agency', $agency);
         $this->display();
     }
-    
+
     //批量编辑用户默认代付通道
     public function editAllUserWithdrawal()
     {
@@ -1768,12 +1768,12 @@ class UserController extends BaseController
             ->field('id,name,status,paytype')
             ->select();
         $userList = M('Member')->where(['status' => 1])->order('id desc')->select();
-        
+
         $this->assign('product', $product);
         $this->assign('userList', $userList);
         $this->display();
     }
-    
+
     //按类型查询代付通道
     public function getWithdrawal()
     {
@@ -1790,7 +1790,7 @@ class UserController extends BaseController
             ->select();
         $this->ajaxReturn($channel);
     }
-    
+
     //保存编辑默认用户代付通道
     public function saveAllUserWithdrawal()
     {
@@ -2269,7 +2269,7 @@ class UserController extends BaseController
             }
         }
     }
-    
+
         /**
      * 解绑机器人
      */

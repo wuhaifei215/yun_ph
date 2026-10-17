@@ -12,27 +12,27 @@
                         <h5 class="card-title m-b-0 align-self-center">代付申请 <span class="text-danger">（只支持提交一种类型的代付）</span></h5>
                     </div>
                     <div class="table-responsive m-t-10">
-    				<div class="layui-tab">
-    					  <ul class="layui-tab-title">
-    						<li class="layui-this"><a href="<{:U("Withdrawal/dfapply")}>">表单提交方式</a></li>
-    						<!--<li><a href="<{:U("Withdrawal/entrusted")}>">EXCEL导入方式</a></li>-->
-    					  </ul>
-    				</div>
+                    <div class="layui-tab">
+                          <ul class="layui-tab-title">
+                            <li class="layui-this"><a href="<{:U("Withdrawal/dfapply")}>">表单提交方式</a></li>
+                            <!--<li><a href="<{:U("Withdrawal/entrusted")}>">EXCEL导入方式</a></li>-->
+                          </ul>
+                    </div>
                     <blockquote class="layui-elem-quote">
-                        <span class="text-danger">可提现：<{$info['balance']}> 元</span>
-                        <span style="margin:0 30px;" class="text-muted">冻结：<{$info['blockedbalance']}> 元</span>
+                        <span class="text-danger">可提现：<{$info['balance']}> </span>
+                        <span style="margin:0 30px;" class="text-muted">冻结：<{$info['blockedbalance']}> </span>
                         <span class="text-warning">结算：T+<{$tkconfig[t1zt]}></span>
                         <span style="margin:0 30px;" class="text-muted">
-                            手续费：<if condition="$tkconfig[tktype] eq 1"><{$tkconfig[sxffixed]}>元/笔<else/><{$tkconfig[sxfrate]}>%</if></span>
+                            手续费：<if condition="$tkconfig[tktype] eq 1"><{$tkconfig[sxffixed]}>/笔<else/><{$tkconfig[sxfrate]}>%</if></span>
                         </span>
                         <span class="text-danger">
                             <if condition="$tkconfig[tkzxmoney] gt 0">
-                            单笔最低：<{$tkconfig[tkzxmoney]}>元
+                            单笔最低：<{$tkconfig[tkzxmoney]}>
                             </if>
                         </span>
                         <span class="text-warning" style="margin:0 30px;">
                             <if condition="$tkconfig[tkzdmoney] gt 0">
-                            单笔最高：<{$tkconfig[tkzdmoney]}>元
+                            单笔最高：<{$tkconfig[tkzdmoney]}>
                             </if>
                         </span>
                     </blockquote>
@@ -43,7 +43,7 @@
                     </div>
                     </div>
                     <form class="layui-form layui-table-body" id="df_form" style="min-height: 800px;">
-                    
+
                     <table class="layui-table">
                             <thead>
                             <tr>
@@ -74,17 +74,17 @@
                                     <td>
                                         <input type="text" name="item[1][accountname]" lay-verify="required"  autocomplete="off" class="layui-input df_item" style="width:150px">
                                     </td>
-                                    
+
                                     <td>
                                         <input type="text" name="item[1][cardnumber]" lay-verify="required"  autocomplete="off" class="layui-input df_item" style="width:150px">
                                     </td>
                                     <td>
                                     </td>
                                 </tr>
-    
+
                             </tbody>
                         </table>
-                            
+
                         <!--<div class="layui-form-item" id="df_type">-->
                         <!--    <label class="layui-form-label" >代付类型：</label>-->
                         <!--    <div class="layui-input-inline">-->
@@ -123,7 +123,7 @@
                             <include file="Public/send"/>
                             </div>
                         </eq>
-    
+
                         <div class="layui-form-item">
                             <div class="layui-input-block">
                                 <button class="layui-btn" lay-submit="" lay-filter="save">提交申请</button>

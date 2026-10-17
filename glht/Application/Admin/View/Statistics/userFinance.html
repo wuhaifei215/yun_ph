@@ -29,7 +29,7 @@
                       <input type="text" class="layui-input" name="order_time" id="order_time"
                     placeholder="订单筛选时间" value="<{$_GET['order_time']}>">
                     </div>
-                              
+
                 </div>
 
                 <div class="layui-inline">
@@ -37,7 +37,7 @@
                       <input type="text" class="layui-input" name="wtkk_time" id="wtkk_time"
                     placeholder="代付筛选时间" value="<{$_GET['wtkk_time']}>">
                     </div>
-                              
+
                 </div> -->
 
       <!--           <div class="layui-inline">
@@ -45,7 +45,7 @@
                       <input type="text" class="layui-input" name="tk_time" id="tk_time"
                     placeholder="提现筛选时间" value="<{$_GET['tk_time']}>">
                     </div>
-                            
+
                 </div> -->
                 <!-- <p style="color: red;">*多个时间同时搜索，数据可能会出现偏差值</p> -->
               </div>
@@ -60,7 +60,7 @@
               </div>
           </div>
         </form>
-      
+
 
         <div class="list item">
           <!--交易列表-->
@@ -80,17 +80,17 @@
               <th lay-data="{field:'tkmoney',width:120}">出金总额</th>
               <th lay-data="{field:'sxfmoney',width:120}">出金手续费</th>
               <th lay-data="{field:'money',width:120}">实际出金金额</th>
-          
+
      <!--          <th lay-data="{field:'lx3',width:115}">手动增加余额</th>
               <th lay-data="{field:'lx4',width:115}">手动减少余额</th> -->
-        
+
             </tr>
             </thead>
             <tbody>
-              
+
               <foreach name="list" item="v">
               <tr>
- 
+
                 <td><{$v.pay_memberid}></td>
                 <td><{$v.username}></td>
                 <td><{$v.all_order_count}></td>
@@ -112,14 +112,14 @@
                 <td><{$stat.all_order_count}>条订单</td>
                 <td><{$stat.paid_order_count}>条订单</td>
                 <td><{$stat.nopaid_order_count}>条订单</td>
-                <td><{$stat.all_order_amount}>元</td>
-                <td><{$stat.pay_amount}>元</td>
+                <td><{$stat.all_order_amount}></td>
+                <td><{$stat.pay_amount}></td>
                 <td><{$stat.pay_poundage}></td>
-                <td><{$stat.balance}>元</td>
-                <td><{$stat.blockedbalance}>元</td>
-                <td><{$stat.tkmoney}>元</td>
-                <td><{$stat.sxfmoney}>元</td>
-                <td><{$stat.money}>元</td>
+                <td><{$stat.balance}></td>
+                <td><{$stat.blockedbalance}></td>
+                <td><{$stat.tkmoney}></td>
+                <td><{$stat.sxfmoney}></td>
+                <td><{$stat.money}></td>
               </tr>
             </tbody>
           </table>
@@ -141,7 +141,7 @@
           </div>
         </div>
       </div>
-      
+
     </div>
   </div>
 </div>
@@ -169,7 +169,7 @@
           });
         }
     });
-    
+
     /*订单-查看*/
     function order_view(title,url,w,h){
         x_admin_show(title,url,w,h);

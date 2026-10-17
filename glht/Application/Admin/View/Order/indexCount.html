@@ -3,7 +3,7 @@
   .layui-table-cell {
     height: inherit!important;
   }
-  
+
   .overlay {
       position: fixed;
       top: 0;
@@ -25,7 +25,7 @@
       <!--条件查询-->
       <div class="ibox-title" style="height: 75px;">
         <h5 style="height: 35px;">代收成功统计</h5>
-        
+
       </div>
       <!--条件查询-->
       <div class="ibox-content">
@@ -109,23 +109,23 @@
             <table>
                 <tr class="layui-table channel_tr">
                     <td>成功交易总金额</td>
-                    <td><span class="stat_success"><{$stamount}>元</span> </td>
+                    <td><span class="stat_success"><{$stamount}></span> </td>
                 <tr/>
                 <tr class="layui-table channel_tr">
                     <td>平台利润</td>
-                    <td><span class="stat_success"><{$strate}>元</span></td>
+                    <td><span class="stat_success"><{$strate}></span></td>
                 <tr/>
                 <tr class="layui-table channel_tr">
                     <td>代理收入</td>
-                    <td><span class="stat_success"><{$memberprofit}>元</span> </td>
+                    <td><span class="stat_success"><{$memberprofit}></span> </td>
                 <tr/>
                 <tr class="layui-table channel_tr">
                     <td>商户收入总金额</td>
-                    <td><span class="stat_success"><{$strealmoney}>元</span> </td>
+                    <td><span class="stat_success"><{$strealmoney}></span> </td>
                 <tr/>
                 <tr class="layui-table channel_tr">
                     <td>成功订单数</td>
-                    <td><span class="stat_success"><{$success_count}></span> 
+                    <td><span class="stat_success"><{$success_count}></span>
                 <tr/>
                 <!--<tr class="layui-table channel_tr">-->
                 <!--    <td>失败订单数</td>-->
@@ -191,7 +191,7 @@
         //     }
         // });
     });
-        
+
     document.getElementById("orderform").onsubmit = function(event){
         // event.preventDefault(); // 阻止表单提交
         $('#overlay').show();

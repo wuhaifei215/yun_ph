@@ -53,15 +53,15 @@
         </div>
         <div class="pay_center">
             <div id="payMoney">
-                <span>充值金额</span><span style="color: #000;">￥</span><span style="font-size: 1.5em;color: red;"><{$money}></span><span>元</span>
+                <span>充值金额</span><span style="color: #000;">￥</span><span style="font-size: 1.5em;color: red;"><{$money}></span><span></span>
             </div>
-         
+
         </div>
 
 
           <div class="pay_bottom" onclick="pay('<{$btnUrl}>')">
         <div class="pay_article" style="text-align:center;font-size: 18px;  border-radius: 10px; width: 65%; background: #296fca;line-height: 38px;" >
-             立即支付     
+             立即支付
         </div>
     </div>
 
@@ -69,7 +69,7 @@
         <div class="pay_center" id="overTime" style="display: none;color: red;font-size: 25px;">
             您的订单已过期，请重新下单！
         </div>
-      
+
         <div class="pay_article" style="text-align:center;font-weight: bold;color: red;">
             该二维码保存也只能使用一次，请勿重复支付，否则不能自动到账！
         </div>
@@ -78,7 +78,7 @@
         </div>
 
     </div>
-  
+
 </div>
 <script  type="text/javascript"  src="/Public/Alitobank/js/jquery-1.10.2.min.js"></script>
 <script type="text/javascript" src="/Public/Alitobank/js/jquery.qrcode.min.js"></script>

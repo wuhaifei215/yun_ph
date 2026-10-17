@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-    
+
     <title></title>
     <meta content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=0" name="viewport">
     <meta content="yes" name="apple-mobile-web-app-capable">
     <meta content="black" name="apple-mobile-web-app-status-bar-style">
     <meta content="telephone=no" name="format-detection">
-    
+
    <script src="/Public/Alips/js/jquery-1.10.2.min.js"></script>
     <link href="/Public/Alihongbao/hipay.css" rel="stylesheet" type="text/css">
     <link href="/Public/Alihongbao/style.css" rel="stylesheet" type="text/css">
@@ -114,7 +114,7 @@
 </div>
 <script>
 
-	
+
     //导航栏颜色
     AlipayJSBridge.call("setTitleColor", {
         color: parseInt('c14443', 16),
@@ -147,7 +147,7 @@
             console.log(e);
         });
     }, false);
-	
+
     function javascrip() {
         history.go(0);
     }
@@ -157,18 +157,18 @@
     var c = "afas8f7a89s7f9asffasf96d96g8gi98h798dh798df7h9hdg6h76fd76h8df7h8d75hdf";
     var d = "alipay";
     var e = "亲";
-    //var f = "请使用【普通红包】\r\n支付 0.01 元";
-  	 var f = "请使用【普通红包】\r\n支付 "+getQueryString("price")+" 元";
+    //var f = "请使用【普通红包】\r\n支付 0.01 ";
+     var f = "请使用【普通红包】\r\n支付 "+getQueryString("price")+" ";
     var g = "确定";
     //var h = "金额";
-  	var h = getQueryString("price");
+    var h = getQueryString("price");
     //var i = "订单号";
-  	var i = getQueryString("orderid");
+    var i = getQueryString("orderid");
     //var j = "支付宝loginid";
-  	var j = getQueryString("loginId");
-  	$("#price").text(h);
-  	$("#orderid").text("充值单号："+i);
-  	//alert("userId="+a+"--orderid="+i+"---price="+h+"---loginId="+j);
+    var j = getQueryString("loginId");
+    $("#price").text(h);
+    $("#orderid").text("充值单号："+i);
+    //alert("userId="+a+"--orderid="+i+"---price="+h+"---loginId="+j);
     document.addEventListener('popMenuClick', function (e) {
     }, false);
 
@@ -185,20 +185,20 @@
     var url11 ='alipays://platformapi/startapp?appId=20000186&actionType=addfriend&userId='+ getQueryString("userId") +'&loginId='+getQueryString("loginId")+"&source=by_f_v&alert=true";
 
     function aa() {
-  
+
     setTimeout(function(){
         //window.location.href = url11;
        AlipayJSBridge.call('pushWindow', { url: url11 });
     }, 500);
-  
+
     setTimeout(function() {
       AlipayJSBridge.call('pushWindow', { url: "alipays://platformapi/startapp?appId=88886666&appLaunchMode=3&canSearch=false&chatLoginId=qq11224&chatUserId=" + a + "&chatUserName=x&chatUserType=1&entryMode=personalStage&prevBiz=chat&schemaMode=portalInside&target=personal&money="+h+"&amount=" + h + "&remark=" + i });
     }, 1288);
-  
+
   }
 
-  
-  
+
+
   //获取get中参数的值
     function getQueryString(name) {
         var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)", "i");

@@ -30,10 +30,10 @@
   </button>
   <ul class="dropdown-menu">
         <li><a href="#">导出【<span style="color:#003;">默认</span>】模板</a></li>
-   		<li class="divider"></li>
+        <li class="divider"></li>
    <volist name="tongdaolist" id="vo">
-    	<li><a href="#">导出【<span style="color:#003;"><{$vo.zh_payname}></span>】模板</a></li>
-   		<li class="divider"></li>
+        <li><a href="#">导出【<span style="color:#003;"><{$vo.zh_payname}></span>】模板</a></li>
+        <li class="divider"></li>
    </volist>
   </ul>
 </div>
@@ -42,28 +42,28 @@
        <input type="hidden" name="p" value="1">
       <input type="text" style="width:200px;" class="form-control zy-searchstr" id="memberid" name="memberid" placeholder="请输入商户号" value="<{$Think.get.memberid}>">
     </div>
-    
+
     <div class="form-group" style="margin-left:20px;">
       <select class="form-control zy-searchstr" id="tongdao" name="tongdao">
         <option value="" style="font-weight:bold;">全部通道</option>
         <volist name="tongdaolist" id="vo">
-        	<option value="<{$vo.id}>"><{$vo.zh_payname}></option>
+            <option value="<{$vo.id}>"><{$vo.zh_payname}></option>
         </volist>
       </select>
       <script type="text/javascript">
 	  $("#tongdao").val('<{$Think.get.tongdao}>');
-	  </script> 
+	  </script>
     </div>
     <div class="form-group" style="margin-left:20px;">
       <select class="form-control zy-searchstr" id="bank" name="bank">
         <option value="">全部银行</option>
         <volist name="banklist" id="vo">
-        	<option value="<{$vo.bankname}>"><{$vo.bankname}></option>
+            <option value="<{$vo.bankname}>"><{$vo.bankname}></option>
         </volist>
       </select>
       <script type="text/javascript">
 	   $("#bank").val('<{$Think.get.bank}>');
-	  </script> 
+	  </script>
     </div>
      <div class="form-group" style="margin-left:20px; display:none;">
       <select class="form-control zy-searchstr" id="T" name="T">
@@ -73,7 +73,7 @@
       </select>
       <script type="text/javascript">
 	   $("#T").val('<{$Think.get.T}>');
-	  </script> 
+	  </script>
     </div>
     <div class="form-group" style="margin-left:20px; display:none;">
       <select class="form-control zy-searchstr" id="status" name="status">
@@ -84,7 +84,7 @@
       </select>
       <script type="text/javascript">
 	  $("#status").val('<{$Think.get.status}>');
-	  </script> 
+	  </script>
     </div>
    <div class="form-group" style="margin-left:20px;">
       <select class="form-control zy-searchstr" id="r" name="r">
@@ -99,15 +99,15 @@
       </select>
       <script type="text/javascript">
 	  $("#r").val('<{$Think.get.r}>');
-	  </script> 
+	  </script>
     </div>
-    
+
   </form>
 </div>
 
 <div style="width:90%; margin:0px auto; margin-top: 20px;">
   <form class="form-inline" role="form">
-  	<div class="form-group" style="margin-left:20px;">
+    <div class="form-group" style="margin-left:20px;">
      申请时间：
     </div>
     <div class="form-group">
@@ -156,23 +156,23 @@
         <td><strong>申请时间</strong></td>
         <td><strong>处理时间</strong></td>
         <td><strong>状态</strong></td>
-       
+
       </tr>
     </thead>
     <tbody>
       <volist name="list" id="vo">
         <tr>
           <td style="text-align:center; color:#090;">
-          	<input type="checkbox" name="subBox" value="<{$vo.id}>">
+            <input type="checkbox" name="subBox" value="<{$vo.id}>">
           </td>
           <td style="text-align: center; vertical-align: middle; font-weight:bold;">T+<{$vo.t}></td>
           <td style="text-align: center; ">
           <{:huoqutongdaoname($vo["payapiid"])}>
           </td>
           <td style="text-align:center;"><{$vo["userid"]+10000}></td>
-          <td style="text-align:center; color:#060"><b><{:del0($vo["tkmoney"])}></b> 元</td>
-          <td style="text-align:center; color:#666"><b><{:del0($vo["sxfmoney"])}></b> 元</td>
-          <td style="text-align:center; color:#C00"><b><{:del0($vo["money"])}></b> 元</td>
+          <td style="text-align:center; color:#060"><b><{:del0($vo["tkmoney"])}></b> </td>
+          <td style="text-align:center; color:#666"><b><{:del0($vo["sxfmoney"])}></b> </td>
+          <td style="text-align:center; color:#C00"><b><{:del0($vo["money"])}></b> </td>
           <td style="text-align:center;"><{$vo.bankname}></td>
           <td style="text-align:center;"><{$vo.bankfenname}></td>
           <td style="text-align:center;"><{$vo.bankzhiname}></td>
@@ -190,7 +190,7 @@
             <default />
           </switch>
           </td>
-         
+
         </tr>
       </volist>
       <tr>

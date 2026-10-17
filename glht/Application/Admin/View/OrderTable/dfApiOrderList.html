@@ -64,7 +64,7 @@
                             </button>
                         </div>
                     </div>
-         
+
                 </form>
                 <!--交易列表-->
                 <table class="layui-table" lay-data="{width:'100%',limit:<{$rows}>,id:'userData'}" id="tab">
@@ -86,7 +86,7 @@
                         <tr>
                             <td><input type="checkbox"  title="" value="<{$vo.id}>" class='checkIds' lay-skin="primary" <neq name="vo.check_status" value="0"> disabled="disabled"</neq>></td>
                             <td><{$vo.out_trade_no}></td>
-                            <td><{$vo.money}> 元</td>
+                            <td><{$vo.money}> </td>
                             <td><{$vo.bankname}></td>
                             <td><{$vo.subbranch}></td>
                             <td><{$vo.accountname}></td>
@@ -105,15 +105,15 @@
                                     <default />
                                 </switch>
                             </td>
-            
+
                         </tr>
                     </volist>
                     </tbody>
                 </table>
                 <!--交易列表-->
-                <div class="page">  
+                <div class="page">
                     <form class="layui-form" action="" method="get" id="pageForm"  autocomplete="off">
-                        <{$page}>                 
+                        <{$page}>
                         <select name="rows" style="height: 32px;" id="pageList" lay-ignore >
                             <option value="">显示条数</option>
                             <option <if condition="$rows neq '' && $rows eq 15">selected</if> value="15">15条</option>

@@ -19,7 +19,7 @@ class CeShiController extends PayController
     {
         // $pay_amount = I('request.pay_amount');
         // if ($pay_amount < 100 || $pay_amount > 500000) {
-        //     die("金额不匹配，仅支持100~50000元充值");
+        //     die("金额不匹配，仅支持100~50000充值");
         // }
         $orderid = I("request.pay_orderid", '');
         $body = I('request.pay_productname', '');
@@ -38,7 +38,7 @@ class CeShiController extends PayController
         $return = $this->orderadd($parameter);
         //如果生成错误，自动跳转错误页面
         $return["status"] == "error" && $this->showmessage($return["errorcontent"]);
-        
+
         $return_arr = [
             'status' => 'success',
             'H5_url' => $this->_site . '/Pay_CeShi_Success.html',
@@ -50,16 +50,16 @@ class CeShiController extends PayController
         // if($array['userid'] == 2){
             $return['gateway'] = $this->_site . '/Pay_CeShi_Success.html';
             try{
-                
+
                 logApiAddReceipt('下游商户提交YunPay', $array['userid'], __METHOD__, $return['orderid'], $return['out_trade_id'], $return['gateway'], $return, $return_arr);
             }catch (\Exception $e) {
                 var_dump($e);
             }
         // }
     }
-    
+
     public function Success(){
-        
+
         echo '对接成功！请联系运营切换正式通道';
     }
 }

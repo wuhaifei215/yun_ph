@@ -9,7 +9,7 @@
            <option <if condition="$tikuanconfiglist['systemxz'] eq 0">selected</if> value="0">应用系统规则</option>
             <option <if condition="$tikuanconfiglist['systemxz'] eq 1">selected</if> value="1">设置个人规则</option>
        </select>
-      
+
   </div>
   <div class="form-group tkconfigdiv">
   <label>单笔提款最小金额：</label>
@@ -39,18 +39,18 @@
   <div class="form-group tkconfigdiv">
       <label>是否开通T+1：</label>
        <select class="form-control" name="t1zt" id="t1zt">
-       		<option value="1">开通T+1</option>
+            <option value="1">开通T+1</option>
             <option value="0">关闭T+1</option>
        </select>
-     
+
   </div>
    <div class="form-group tkconfigdiv">
       <label>是否开通T+0：</label>
        <select class="form-control" name="t0zt" id="t0zt">
-       		<option value="1">开通T+0</option>
+            <option value="1">开通T+0</option>
             <option value="0">关闭T+0</option>
        </select>
-      
+
   </div>
 <!--    <div class="form-group tkconfigdiv">
   <label>购买T+0金额：</label>
@@ -77,7 +77,7 @@
       </div>
   </div>
   <div class="form-group tkconfigdiv">
-      <label>单笔提款收取（元）：</label>
+      <label>单笔提款收取：</label>
       <div class="input-group">
           <div class="input-group-addon">¥</div>
           <input class="form-control" type="text" name="sxffixed" id="sxffixed" value="<{$tikuanconfiglist["sxffixed"]}>"  placeholder="单笔提款收取">
@@ -86,10 +86,10 @@
   <div class="form-group tkconfigdiv">
       <label>提款状态：</label>
        <select class="form-control" name="tkzt" id="tkzt">
-       		<option value="1">开启提款</option>
+            <option value="1">开启提款</option>
             <option value="0">关闭提款</option>
        </select>
-      
+
   </div>
    <div class="form-group" style="text-align:center;">
   <button type="button" id="tkconfigbutton" class="btn btn-primary">确认修改</button>
@@ -106,7 +106,7 @@
      <input type="hidden" name="tikuanpayapiid">
      <input type="hidden" name="userid">
     <for start="0" end="2">
-  	<div class="tikuandiv">
+    <div class="tikuandiv">
     <a class="list-group-item" style="font-size:13px;"><strong>T+<sapn style="color:#F00"><{$i}></span></strong>&nbsp;&nbsp;(<span>白天</span>)</a>
     <div class="input-group">
       <div class="input-group-addon"><{:huoqutktype()}></div>
