@@ -102,7 +102,8 @@ class ExportController extends Controller
             $this->exportKey = $downKey;
             $this->exportJob = $job;
             $this->exportState = isset($job['export_state']) ? $job['export_state'] : array(
-                'table' => 0, 'cursor' => null, 'part' => 0, 'rows' => 0, 'bytes' => 0, 'tables_hash' => null);
+                'table' => 0, 'cursor' => null, 'part' => 0, 'rows' => 0, 'bytes' => 0, 'tables_hash' => null,
+                'part_rows' => 0, 'part_bytes' => 0);
             $job['export_state'] = $this->exportState;
             $job['status'] = 1;
             $job['started_at'] = time();
@@ -237,7 +238,7 @@ LUA;
             throw new \RuntimeException('导出数据量超过单任务上限，请缩小时间范围');
         }
         if ($this->exportState['part'] >= 10000) {
-            throw new \RuntimeException('导出分片数超过上限，请增大每批行数或缩小时间范围');
+            throw new \RuntimeException('导出文件数超过上限，请缩小时间范围');
         }
     }
 
@@ -256,6 +257,12 @@ LUA;
         return min(5000, max(1, (int)(C('EXPORT_BATCH_ROWS') ?: 5000)));
     }
 
+    protected function exportCsvRows()
+    {
+        // 查询批次与文件拆分独立：每个 CSV 最多十万条数据，表头不计入。
+        return 100000;
+    }
+
     protected function saveExportProgress()
     {
         $this->exportJob['export_state'] = $this->exportState;
@@ -268,25 +275,34 @@ LUA;
     {
         $state = $this->exportState;
         if (!is_array($state)) { throw new \RuntimeException('导出进度异常'); }
-        foreach (array('table', 'part', 'rows', 'bytes') as $field) {
+        // 兼容原先每批一个 CSV 的断点，已有完整文件保持原样。
+        $upgraded = !array_key_exists('part_rows', $state) && !array_key_exists('part_bytes', $state);
+        if ($upgraded) { $state['part_rows'] = 0; $state['part_bytes'] = 0; }
+        foreach (array('table', 'part', 'rows', 'bytes', 'part_rows', 'part_bytes') as $field) {
             if (!isset($state[$field]) || !is_int($state[$field]) || $state[$field] < 0) {
                 throw new \RuntimeException('导出进度异常');
             }
         }
         if ($state['table'] > count($tables) || $state['part'] > 10000 || $state['rows'] > 50000000 ||
             $state['bytes'] > 53687091200 ||
+            $state['part_rows'] >= $this->exportCsvRows() || $state['part_rows'] > $state['rows'] ||
+            $state['part_bytes'] > $state['bytes'] ||
+            (($state['part_rows'] === 0) !== ($state['part_bytes'] === 0)) ||
+            ($state['part'] === 10000 && $state['part_rows'] > 0) ||
             (!array_key_exists('cursor', $state) || (!is_null($state['cursor']) &&
                 (!is_string($state['cursor']) || !preg_match('/^[1-9][0-9]{0,19}$/D', $state['cursor']))))) {
             throw new \RuntimeException('导出进度异常');
         }
         $hash = hash('sha256', json_encode(array_values($tables)));
         if (!array_key_exists('tables_hash', $state)) { throw new \RuntimeException('导出进度异常'); }
+        $this->exportState = $state;
         if ($state['tables_hash'] === null) {
             $this->exportState['tables_hash'] = $hash;
-            $this->saveExportProgress();
+            $upgraded = true;
         } elseif (!is_string($state['tables_hash']) || !hash_equals($hash, $state['tables_hash'])) {
             throw new \RuntimeException('导出数据表发生变化，请重新提交');
         }
+        if ($upgraded) { $this->saveExportProgress(); }
     }
 
     protected function fetchExportBatch($model, $table, $where, $fields, $tableIndex)
@@ -298,7 +314,9 @@ LUA;
             $queryWhere['id'] = array('lt', $this->exportState['cursor']);
         }
         $query = $table === null ? $model : $model->table($table);
-        $rows = $query->field($fields)->where($queryWhere)->order('id desc')->limit(0, $this->exportBatchSize())->select();
+        // 文件将满时仅读取剩余容量，避免自定义批量不能整除十万而超出文件上限。
+        $batchSize = min($this->exportBatchSize(), $this->exportCsvRows() - $this->exportState['part_rows']);
+        $rows = $query->field($fields)->where($queryWhere)->order('id desc')->limit(0, $batchSize)->select();
         if (!is_array($rows)) { throw new \RuntimeException('导出数据库查询失败'); }
         if (!$rows) {
             $this->exportState['table'] = $tableIndex + 1;
@@ -324,27 +342,65 @@ LUA;
         return $this->exportTempDir . '/' . sprintf('part_%08d.csv', $this->exportState['part']);
     }
 
-    protected function commitExportBatch($fp, $rows)
+    protected function openExportPart($title)
     {
         $path = $this->exportPartPath();
+        $partial = $path . '.partial';
+        if (is_link($path) || is_link($partial)) { throw new \RuntimeException('导出文件路径异常'); }
+        if ($this->exportState['part_rows'] === 0) {
+            // 重命名成功但尚未保存首批断点时，当前序号文件仍属于未提交数据。
+            if (is_file($path) && !unlink($path)) { throw new \RuntimeException('无法清理未完成的导出文件'); }
+            $fp = $this->openExportCsv($partial);
+            $this->writeExportCsv($fp, $title);
+            return $fp;
+        }
+        // 文件封口后、Redis 断点保存前中断，退回追加状态后重做未提交的批次。
+        if (is_file($path) && (file_exists($partial) || !rename($path, $partial))) {
+            throw new \RuntimeException('无法恢复导出文件');
+        }
+        if (!is_file($partial)) { throw new \RuntimeException('导出分片丢失，请重新提交'); }
+        $fp = fopen($partial, 'r+b');
+        if (!$fp) { throw new \RuntimeException('无法打开导出文件'); }
+        $this->exportHandles[] = $fp;
+        $stat = fstat($fp);
+        $bytes = $this->exportState['part_bytes'];
+        if (!$stat || $stat['size'] < $bytes || !ftruncate($fp, $bytes) || fseek($fp, $bytes) !== 0) {
+            throw new \RuntimeException('无法恢复导出文件断点');
+        }
+        return $fp;
+    }
+
+    protected function completeExportPart()
+    {
+        $path = $this->exportPartPath();
+        if (!rename($path . '.partial', $path)) { throw new \RuntimeException('无法保存导出文件'); }
+        $this->exportState['part']++;
+        $this->exportState['part_rows'] = 0;
+        $this->exportState['part_bytes'] = 0;
+    }
+
+    protected function commitExportBatch($fp, $rows)
+    {
         if (!fflush($fp)) { throw new \RuntimeException('无法写入导出文件'); }
+        $bytes = ftell($fp);
+        if ($bytes === false || $bytes <= $this->exportState['part_bytes']) {
+            throw new \RuntimeException('无法读取导出文件大小');
+        }
         if (!fclose($fp)) { throw new \RuntimeException('无法关闭导出分片'); }
         array_pop($this->exportHandles);
-        $partial = $path . '.partial';
-        if (is_file($path)) { unlink($path); }
-        if (!rename($partial, $path)) { throw new \RuntimeException('无法保存导出分片'); }
-        $bytes = filesize($path);
-        if ($bytes === false) { throw new \RuntimeException('无法读取导出分片大小'); }
+        $addedBytes = $bytes - $this->exportState['part_bytes'];
         $maximum = C('EXPORT_MAX_BYTES') ?: 10737418240;
         $maximum = min(53687091200, max(1, (int)$maximum));
-        if ($this->exportState['bytes'] + $bytes > $maximum) {
+        if ($this->exportState['bytes'] + $addedBytes > $maximum) {
             throw new \RuntimeException('导出文件超过磁盘配额，请缩小时间范围');
         }
         $last = end($rows);
         $this->exportState['cursor'] = (string)$last['id'];
-        $this->exportState['part']++;
         $this->exportState['rows'] += count($rows);
-        $this->exportState['bytes'] += $bytes;
+        $this->exportState['bytes'] += $addedBytes;
+        $this->exportState['part_rows'] += count($rows);
+        $this->exportState['part_bytes'] = $bytes;
+        if ($this->exportState['part_rows'] === $this->exportCsvRows()) { $this->completeExportPart(); }
         $this->exportBatchesThisRun++;
         $this->saveExportProgress();
     }
@@ -362,6 +418,14 @@ LUA;
 
     protected function finishExport($name)
     {
+        if ($this->exportState['part_rows'] > 0) {
+            // 跨调度、跨分表继续累计，全部数据读取完毕后才封存不足十万条的尾文件。
+            $fp = $this->openExportPart(null);
+            if (!fclose($fp)) { throw new \RuntimeException('无法关闭导出分片'); }
+            array_pop($this->exportHandles);
+            $this->completeExportPart();
+            $this->saveExportProgress();
+        }
         if ($this->exportState['part'] === 0) { return 'noData'; }
         $archive = $name . '.zip';
         if (is_file($archive)) {
@@ -523,8 +587,7 @@ LUA;
             while ($this->exportState['table'] === $tableIndex) {
                 $dataArr = $this->fetchExportBatch($OrderModel, $table, $where, $filed, $tableIndex);
                 if (!$dataArr) { break; }
-                $fp = $this->openExportCsv($this->exportPartPath() . '.partial');
-                $this->writeExportCsv($fp, $title);
+                $fp = $this->openExportPart($title);
                 $limit = 5000;
                 $cnt = 0;
                 $this->loadExportMembers($dataArr ?: array(), 'pay_memberid', 10000);
@@ -786,8 +849,7 @@ LUA;
             while ($this->exportState['table'] === $tableIndex) {
                 $data = $this->fetchExportBatch($Wttklist, $table, $where, $filed, $tableIndex);
                 if (!$data) { break; }
-                $fp = $this->openExportCsv($this->exportPartPath() . '.partial');
-                $this->writeExportCsv($fp, $title);
+                $fp = $this->openExportPart($title);
                 $limit = 5000;
                 $cnt = 0;
 
@@ -919,8 +981,7 @@ LUA;
             while ($this->exportState['table'] === $tableIndex) {
                 $data = $this->fetchExportBatch($MoneychangeModel, $table, $where, $filed, $tableIndex);
                 if (!$data) { break; }
-                $fp = $this->openExportCsv($this->exportPartPath() . '.partial');
-                $this->writeExportCsv($fp, $title);
+                $fp = $this->openExportPart($title);
                 $limit = 5000;
                 $cnt = 0;
                 $this->loadExportMembers($data ?: array(), 'userid');
@@ -1053,8 +1114,7 @@ LUA;
         while ($this->exportState['table'] === 0) {
             $data = $this->fetchExportBatch($utrModel, null, $where, $filed, 0);
             if (!$data) { break; }
-            $fp = $this->openExportCsv($this->exportPartPath() . '.partial');
-            $this->writeExportCsv($fp, $title);
+            $fp = $this->openExportPart($title);
             $limit = 5000;
             $cnt = 0;
 
