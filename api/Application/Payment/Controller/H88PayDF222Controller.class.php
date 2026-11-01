@@ -73,7 +73,7 @@ class H88PayDF222Controller extends PaymentController
         'UNO' => 'UNOB',
         'ussc' => 'USS',
         'wealth' => 'WEB',
-        'mayabank' => 'MBI',
+        'mayabank' => 'mayabank',
         // 'Maya / Paymaya Philippines, Inc.' => 'PAPH',
     ];
 
