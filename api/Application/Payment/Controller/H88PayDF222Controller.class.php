@@ -52,7 +52,7 @@ class H88PayDF222Controller extends PaymentController
         'ownb' => 'OBT',
         'palawanpay' => 'PP',
         'partnerrb' => 'PAR',
-        'PayMongo' => 'PMP',
+        'PayMongo' => 'paymongo',
         'veterans' => 'PVB',
         'philtrust' => 'PTB',
         'producers' => 'PB',
