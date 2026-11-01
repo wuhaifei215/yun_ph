@@ -6,75 +6,90 @@ class H88PayDFController extends PaymentController
 {
     private $code = '';
     
+    // 对外 bankname => H88 银行简称（保留上游编码大小写）。
     private $bankCode = [
-        'lazada' => 'ALIP',
-        'allbank' => 'ALB',
-        'aub' => 'AUB',
+        'allbank' => 'ALKBP',
+        'guinobatan' => 'RBG',
+        'aub' => 'AUBKP',
+        'bananapay' => 'BFB',
         'bangkomabuhay' => 'BMB',
-        'bankofchina' => 'BC',
-        'bankofcommerce' => 'BOC',
-        'bpi' => 'BPI',
-        'bpibanko' => 'BPIS',
+        'bankofchina' => 'BKCHP',
+        'bankofcommerce' => 'PABIP',
+        'bpibanko' => 'GW_BGB',
+        'bdouni' => 'BDOU',
         'bdo' => 'BDONP',
         'binangonan' => 'BRB',
-        'camalig' => 'CGB',
-        'cantilan' => 'CLB',
-        'cardbank' => 'CB',
-        'sme' => 'ISO',
-        'cebuanal' => 'CBLB',
+        'bpi' => 'BPIownbank',
+        'camalig' => 'RUCAP',
+        'cantilan' => 'CNRLP',
+        'cardbank' => 'CRD',
+        'sme' => 'SME',
+        'cebuanal' => 'CELRP',
+        'chinabank' => 'CHBKP',
         'chinabanksavings' => 'CBS',
-        'chinabank' => 'CBP',
-        'cimb.' => 'CPI',
-        'cisbayad' => 'CCI',
-        'cisbayad' => 'CSB',
-        'ctbc' => 'CTBC',
-        'dbp' => 'DBP',
-        'dumaguetebankx' => 'DCI',
-        'dungganon' => 'DBI',
-        'eastwest' => 'EWB',
-        'eastwest_rural' => 'EWR',
-        'easypay' => 'EPGM',
-        'equicom' => 'EQB',
-        'gcash' => 'GCash',
+        'cimb' => 'CIPHP',
+        'cisbayad' => 'CIS',
+        'ctbc' => 'CTCBP',
+        'dbp' => 'DBPHP',
+        'dumaguetebankx' => 'DCDEP',
+        'dungganon' => 'DUMTP',
+        'eastwest' => 'EWBCP',
+        'equicom' => 'EQSNP',
+        'gcash' => 'GCASH',
         'gotyme' => 'GTB',
-        'grabpay' => 'GOTY',
-        'iremit' => 'IRE',
-        'infoserve' => 'ISNL',
-        'isla' => 'ISL',
-        'landbank' => 'LAND',
+        'grabpay' => 'GRABPAY',
+        'iremit' => 'GW_IRI',
+        'infoserve' => 'INB',
+        'isla' => 'ISLAB',
+        'zybi' => 'JUCAP',
+        'eastwest_rural' => 'EAWRP',
+        'landbank' => 'TLBPP',
+        'lazada' => 'ALW',
         'legazpi' => 'LSB',
-        'malayan' => 'MBS',
-        'marcopay' => 'MCP',
-        'maybank' => 'MPI',
-        'mcb' => 'MCC',
-        'netbank' => 'NET',
-        'omnipay' => 'OP',
-        'ownb' => 'OBT',
-        'palawanpay' => 'PP',
-        'partnerrb' => 'PAR',
-        'PayMongo' => '"paymongo',
-        'veterans' => 'PVB',
-        'philtrust' => 'PTB',
-        'producers' => 'PB',
-        'queenbank' => 'QCB',
-        'quezonbank' => 'QRB',
-        'rcbc' => 'RCBC',
-        'robinsons' => 'RBN',
-        'speedypay' => 'SPP',
-        'standard_chartered' => 'SCB',
-        'sterling' => 'SBA',
+        'malayan' => 'MAARP',
+        'mayabank' => 'mayabank',
+        'maybank' => 'MBBEP',
+        'metrobank' => 'MBTCP',
+        'mcb' => 'MIOCP',
+        'netbank' => 'NB',
+        'omnipay' => 'OMNIP',
+        'ownb' => 'OWN',
+        'palawanpay' => 'PPB',
+        'partnerrb' => 'PRTOP',
+        'paymaya' => 'MAYA',
+        'paymongo' => 'paymongo',
+        'pbcom' => 'CPHIP',
+        'pdax' => 'GW_PDX',
+        'veterans' => 'PHVBP',
+        'philtrust' => 'GW_PTC',
+        'pnb' => 'PNB',
+        'producers' => 'PSCOP',
+        'psbank' => 'PHSBP',
+        'queenbank' => 'GW_QCB',
+        'quezonbank' => 'QCRIP',
+        'robinsons' => 'ROBPP',
+        'seabank' => 'SEB',
+        'security' => 'GW_SEC',
+        'shopeepay' => 'SHOPP',
+        'speedypay' => 'GW_SPI',
+        'standard_chartered' => 'SCBLP',
+        'starpay' => 'STARP',
+        'sterling' => 'STLAP',
         'sunsavings' => 'SSB',
-        'tayocash' => 'TYC',
-        'tonik' => 'TDB',
-        'traxionpay' => 'TPI',
+        'tayocash' => 'GW_TCI',
+        'tonik' => 'TB',
         'ucpb' => 'USB',
         'unionbank' => 'UBP',
         'uniondigital' => 'UDB',
-        'UNO' => 'UNOB',
+        'uno' => 'UBI',
         'ussc' => 'USS',
-        'wealth' => 'WEB',
-        'mayabank' => 'mayabank',
-        // 'Maya / Paymaya Philippines, Inc.' => 'PAPH',
+        'wealth' => 'WEDVP',
+
+        // 新版银行表未列出以下旧渠道，保留现有编码以兼容原有接入。
+        'easypay' => 'EPGM',
+        'marcopay' => 'MCP',
+        'rcbc' => 'RCBC',
+        'traxionpay' => 'TPI',
     ];
 
     public function __construct()
@@ -92,23 +107,11 @@ class H88PayDFController extends PaymentController
         } elseif ($data['type']=='Maya'){
             $bank_code = 'MAYA';
         } elseif ($data['type'] == 'Bank'){
-            foreach ($this->bankCode as $k => $v) {
-                if ($k == $data['bankname']) {
-                    $bank_code = $v;
-                }
-            }
-            if (!$bank_code) {
+            $bankName = strtolower(trim((string)$data['bankname']));
+            if (!isset($this->bankCode[$bankName])) {
                 return ['status' => 3, 'msg' => '该银行不支持！'];
             }
-            
-            // if($data['bankname'] === 'gotyme'){
-            //     $bank_code = 'GTB';
-            // }elseif($data['bankname'] === 'bdo'){
-            //     $bank_code = 'BDONP';
-            // }else {
-            //     $return = ['status' => 3, 'msg' => '支付类型错误'];
-            //     return $return;
-            // }
+            $bank_code = $this->bankCode[$bankName];
         } else {
             $return = ['status' => 3, 'msg' => '支付类型错误'];
             return $return;
