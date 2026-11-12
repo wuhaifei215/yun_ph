@@ -16,7 +16,7 @@ class H88PayMMKDFController extends PaymentController
     //代付提交
     public function PaymentExec($data, $config)
     {
-        if($data['bankname'] != 'KBZPAY' && $data['bankname'] != 'WAVEPAY'){
+        if($data['bankname'] != 'KBZ' && $data['bankname'] != 'WAVE'){
             $return = ['status' => 0, 'msg' => '支付银行错误'];
             return $return;
         }

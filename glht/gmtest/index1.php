@@ -25,6 +25,9 @@ if(in_array($pay_bankcode,['918','919','920','921','922','923'])){
 }elseif(in_array($pay_bankcode,['924','925','926'])){
     $tjurl = $http_type . "papi.yunpay.me/Pay_Create_payinBD.html";   //提交地址
     $pay_currency = 'BDT';
+}elseif(in_array($pay_bankcode,['929','930'])){
+    $tjurl = $http_type . "papi.yunpay.me/Pay_Create_payinMMK.html";   //提交地址
+    $pay_currency = 'MMK';
 }else{
     $tjurl = $http_type . "papi.yunpay.me/Pay_Create_payinPHP.html";   //提交地址
     $pay_currency = 'PH';

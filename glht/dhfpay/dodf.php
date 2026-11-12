@@ -25,6 +25,9 @@ if(in_array($_POST['bankcode'],['913','914','915'])){
 }elseif(in_array($_POST['bankcode'],['924', '925', '926'])){
     $_POST['currency'] = 'BDT';
     $tjurl = "https://papi.yunpay.me/Payment_CreateDF_payoutBD.html";   //提交地址
+}elseif(in_array($_POST['bankcode'],['929', '930'])){
+    $_POST['currency'] = 'MMK';
+    $tjurl = "https://papi.yunpay.me/Payment_CreateDF_payoutMMK.html";   //提交地址
 }else{
     $_POST['currency'] = 'PH';
     $tjurl = "https://papi.yunpay.me/Payment_CreateDF_payoutPHP.html";   //提交地址

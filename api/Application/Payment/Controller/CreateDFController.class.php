@@ -180,7 +180,7 @@ class CreateDFController extends Controller
         
         $this->doNext();
     }
-    //巴基斯坦代付接口
+    //孟加拉代付接口
     public function payoutBD(){
         $this->channelIsOpen(); //判断通道是否开启
         
@@ -205,6 +205,33 @@ class CreateDFController extends Controller
             $this->showmessage("currency error");
         }
         
+        $this->doNext();
+    }
+    //缅甸代付接口
+    public function payoutMMK(){
+        $this->channelIsOpen(); //判断通道是否开启
+
+        $bankcode = I('request.bankcode', 0, 'intval');
+        if (!in_array($bankcode,[929 ,930])) {
+            $this->showmessage('bankcode error');
+        }
+        $bankname = I("request.bankname", '', 'string,strip_tags,htmlspecialchars');
+        if (!$bankname) {
+            $this->showmessage('bankname error');
+        }else{
+            $bank_arr = [
+                "KBZ", "WAVE"
+            ];
+            //判断是否有该银行编码
+            if(!in_array($bankname,$bank_arr)){
+                $this->showmessage('bankname error2');
+            }
+        }
+        $currency = I('request.currency', '', 'string,strip_tags,htmlspecialchars');
+        if (!$currency || $currency!= 'MMK') {
+            $this->showmessage("currency error");
+        }
+
         $this->doNext();
     }
     /**
