@@ -340,6 +340,22 @@ $product_name = "Vip基础服务";
                     </li>
                 </label>
             </ul>
+            <ul style="border-bottom: 1px dashed #000; ">
+                <label for="MMKKbz">
+                    <li class="pay_li" data_power_id="30000000129" data_product_id="30000000129">
+                        <input value="929" name="channel" id="MMKKbz" type="radio">
+                        <!--<i class="i1"></i>-->
+                        <span>缅甸-Kbz</span>
+                    </li>
+                </label>
+                <label for="MMKwava">
+                    <li class="pay_li" data_power_id="3000000030" data_product_id="3000000030">
+                        <input value="930" name="channel" id="MMKwava" type="radio">
+                        <!--<i class="i1"></i>-->
+                        <span>缅甸-wava</span>
+                    </li>
+                </label>
+            </ul>
         </div>
     </div>
     <!--立即支付-->
