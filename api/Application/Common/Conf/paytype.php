@@ -26,5 +26,7 @@ return [
         ['id'=>'22','name'=>'BD-Rocket','currency'=>'PHP'],
         ['id'=>'23','name'=>'PAK-jazzcash-直连','currency'=>'PHP'],
         ['id'=>'24','name'=>'PAK-easypaisa-直连','currency'=>'PHP'],
+        ['id'=>'25','name'=>'MMK-Kbz','currency'=>'PHP'],
+        ['id'=>'26','name'=>'MMK-wava','currency'=>'PHP'],
     ],
 ];
