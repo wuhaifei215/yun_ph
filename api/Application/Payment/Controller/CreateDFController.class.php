@@ -220,7 +220,7 @@ class CreateDFController extends Controller
             $this->showmessage('bankname error');
         }else{
             $bank_arr = [
-                "KBZ", "WAVE"
+                "KBZPAY", "WAVEPAY"
             ];
             //判断是否有该银行编码
             if(!in_array($bankname,$bank_arr)){
