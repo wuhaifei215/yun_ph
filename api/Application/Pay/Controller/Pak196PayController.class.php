@@ -39,12 +39,21 @@ class Pak196PayController extends PayController
         $_site = ((is_https()) ? 'https' : 'http') . '://' . C("DOMAIN") . '/';
         $site = trim($return['unlockdomain']) ? $return['unlockdomain'] . '/' : $_site;
 
+        $walletType = strtolower(trim((string)($return['appid'] ?? '')));
+        if ($walletType === '' || $walletType === 'jazz') {
+            $walletType = 'Jazz';
+        } elseif ($walletType !== 'easypaisa') {
+            $this->showmessage('钱包类型配置错误，请填写 Jazz 或 easypaisa');
+            return;
+        }
+
         $native = array(
             'merId' => $return['mch_id'],
             'merNo' => $return['orderid'],
             'amount' => $return['amount'],
             'notifyUrl' => $return["notifyurl"],
             'timestamp' => time(),
+            'walletType' => $walletType, // 使用通道绑定的钱包类型
             'channelCategory' =>'1',        //通道分类 1：个码 2：原生
         );
         $native['sign'] = $this->sign($native, $return['signkey']);
