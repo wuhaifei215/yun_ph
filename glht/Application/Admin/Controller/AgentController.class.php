@@ -1013,14 +1013,12 @@ class AgentController extends BaseController
             if ($userid) {
                 $res = M('Member')->where(['id' => $userid])->save($u);
             } else {
-                $has_user = M('member')->where(['username' => $u['username'], 'email' => $u['email'], '_logic' => 'or'])->find();
-                if ($has_user) {
-                    if ($has_user['username'] == $u['username']) {
-                        $this->ajaxReturn(array("status" => 0, "msg" => '用户名已存在'));
-                    }
-                    if ($has_user['email'] == $u['email']) {
-                        $this->ajaxReturn(array("status" => 0, "msg" => '邮箱已存在'));
-                    }
+                $member = M('Member');
+                if ($member->where(['username' => $u['username']])->getField('id')) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '用户名已存在']);
+                }
+                if ($member->where(['email' => $u['email']])->getField('id')) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '邮箱已存在']);
                 }
 
                 $siteconfig = M("Websiteconfig")->find();
