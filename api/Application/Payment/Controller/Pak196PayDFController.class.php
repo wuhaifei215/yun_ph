@@ -16,43 +16,8 @@ class Pak196PayDFController extends PaymentController
     //代付提交
     public function PaymentExec($data, $config)
     {
-        // 银行编码映射表：对外 bankname 编码 => 196pay 银行名称
-        // CITIBANK、MODEL_BANK 未列入 196pay 支持的银行列表。
-        $bankCodeMap = [
-            'JAZZCASH'    => 'Mobilink Microfinance Bank Limited',
-            'EASYPAISA'   => 'Easypaisa',
-            'DIB_PAK'     => 'Dubai Islamic Bank',
-            'ALLIED'      => 'Allied Bank',
-            'ALBARAKA'    => 'Al Baraka Bank',
-            'ASKARI'      => 'Askari Bank',
-            'JS_BANK'     => 'JS Bank',
-            'BANKISLAMI'  => 'BankIslami/Aik',
-            'ALHABIB'     => 'Bank Al Habib',
-            'SAMBA'       => 'Samba Bank Limited',
-            'STANCHART'   => 'Standard Chartered Bank',
-            'BAF'        => 'Bank Alfalah',
-            'HBL'        => 'Habib Bank Limited',
-            'FAYSAL'     => 'Faysal Bank Limited',
-            'BOKHYBER'   => 'Bank of Khyber',
-            'MCB'        => 'MCB Bank Limited',
-            'MCB_ISLAMIC'=> 'MCB Islamic',
-            'HABIB_METRO'=> 'Habib Metro Bank',
-            'SILKBANK'   => 'Silk Bank',
-            'NBP'        => 'National Bank of Pakistan',
-            'SUMMIT'     => 'Bank Makramah', // 原 Summit Bank
-            'BOP'        => 'Bank of Punjab',
-            'SONERI'     => 'Soneri Bank',
-            'UBL'        => 'United Bank Limited',
-            'MEEZAN'     => 'Meezan Bank Limited',
-            'NRSP'       => 'NRSP',
-            'FINCA'      => 'ABHI Microfinance Bank Limited', // 原 FINCA Microfinance
-            'FIRST_MICRO'=> 'HBL MFB', // 原 The First Microfinance Bank
-            'UBAIS'      => 'U Microfinance Bank',
-        ];
-
-        $bankName = strtoupper(trim($data['bankname']));
-        if (!isset($bankCodeMap[$bankName])) {
-            return ['status' => 3, 'msg' => '不支持的银行类型: ' . $bankName];
+        if ($data['bankname']!='JAZZCASH' && $data['bankname']!='EASYPAISA') {
+            return ['status' => 3, 'msg' => '不支持的银行类型'];
         }
 
         $post_data = array(
@@ -65,12 +30,24 @@ class Pak196PayDFController extends PaymentController
             "notifyUrl" => 'https://' . C('NOTIFY_DOMAIN') . "/Payment_" . $this->code . "_notifyurl.html",      //异步通知地址
             'timestamp'=>time(),
         );
-        if ($bankName === 'JAZZCASH') {
-            $post_data['withdrawalType'] = 10;    //代付（提现）类型
-        } else {
-            $post_data['withdrawalType'] = 9;    //代付（提现）类型
-            $post_data['bankName'] = $bankCodeMap[$bankName];    //银行名称，参与签名
+
+        $walletType = strtolower(trim((string)($config['appid'] ?? '')));
+        if ($walletType === '') {
+            $walletType = 'jazz';
         }
+        $walletBanks = ['jazz' => 'JAZZCASH', 'easypaisa' => 'EASYPAISA'];
+        if (!isset($walletBanks[$walletType])) {
+            return ['status' => 3, 'msg' => '钱包类型配置错误，请填写 Jazz 或 easypaisa'];
+        }
+
+        // 同钱包转账使用类型 10，跨钱包转银行使用类型 9。
+        $isSameWallet = $data['bankname'] === $walletBanks[$walletType];
+        $post_data['withdrawalType'] = $isSameWallet ? 10 : 9;
+        if (!$isSameWallet) {
+            $post_data['bankName'] = $data['bankname']; // 银行名称，参与签名
+        }
+        $post_data['walletType'] = $walletType;
+
         $post_data["sign"] = $this->get_sign($post_data, $config['signkey']);
         log_place_order($this->code, $data['orderid'] . "----提交", json_encode($post_data, JSON_UNESCAPED_UNICODE));    //日志
         log_place_order($this->code, $data['orderid'] . "----提交地址", $config['exec_gateway']);    //日志
@@ -283,7 +260,7 @@ AAA;
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_ENCODING => '',
             CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
+            CURLOPT_TIMEOUT => 10,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => 'POST',
@@ -315,7 +292,7 @@ AAA;
             }
         }
         $sign =strtoupper(md5(rtrim($signPars,'&')));
-        log_place_order($this->code, $orderid . "----签名", rtrim($signPars,'&'));    //日志
+//        log_place_order($this->code, "----签名", rtrim($signPars,'&'));    //日志
         return $sign; //最终的签名
 
     }
