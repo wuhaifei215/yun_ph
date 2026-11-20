@@ -1,5 +1,6 @@
 <?php
-require_once dirname(__DIR__, 3) . '/shared/InjectionSecurity.php';
+// 公共函数可能被编入 Runtime，THINK_PATH 始终指向实际的 core 目录。
+require_once dirname(THINK_PATH, 2) . '/shared/InjectionSecurity.php';
 // +----------------------------------------------------------------------
 // | ThinkPHP [ WE CAN DO IT JUST THINK IT ]
 // +----------------------------------------------------------------------
