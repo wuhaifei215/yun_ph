@@ -29,6 +29,10 @@ namespace Telegram\Controller {
         public static $multi = null;
         public static $wireResponses = array();
         public static $queries = array();
+        public static $update = array();
+        public static $broadcastChatId = null;
+        public static $fastcgi = false;
+        public static $finishedResponse = null;
 
         public static function reset($chatIds = array())
         {
@@ -45,18 +49,35 @@ namespace Telegram\Controller {
             self::$clock = 0.0;
             self::$multi = null;
             self::$queries = array();
-            $_REQUEST = $_POST = array();
+            self::$update = array();
+            self::$broadcastChatId = null;
+            self::$fastcgi = false;
+            self::$finishedResponse = null;
         }
     }
 
     class FakeMemberModel
     {
         private $where = array();
+        private $master = false;
         public function field($fields) { return $this; }
         public function where($where) { $this->where = $where; return $this; }
         public function order($order) { return $this; }
+        public function master($enabled) { $this->master = $enabled; return $this; }
+        public function find()
+        {
+            foreach (BroadcastFixture::$members as $member) {
+                if ($member['telegram_id'] === $this->where['telegram_id']) {
+                    return $member;
+                }
+            }
+            return null;
+        }
         public function select()
         {
+            if (!$this->master) {
+                throw new \RuntimeException('Recipient bindings must be read from the primary database');
+            }
             BroadcastFixture::$selects++;
             BroadcastFixture::$queries[] = $this->where;
             $where = $this->where;
@@ -82,12 +103,29 @@ namespace Telegram\Controller {
     class FakeCountryModel
     {
         private $currency;
+        private $master = false;
 
         public function where($where) { $this->currency = $where['currency']; return $this; }
         public function find() { return $this->select()[0] ?? null; }
+        public function master($enabled) { $this->master = $enabled; return $this; }
         public function select()
         {
+            if (!$this->master) {
+                throw new \RuntimeException('Country lookup must use the primary database');
+            }
             return $this->currency === 'PKR' ? array(array('id' => 3)) : array();
+        }
+    }
+
+    class FakeTelegramApiModel
+    {
+        private $where;
+
+        public function where($where) { $this->where = $where; return $this; }
+        public function find()
+        {
+            return $this->where['is_open'] === 1
+                && $this->where['telegram_id'] === BroadcastFixture::$broadcastChatId;
         }
     }
 
@@ -96,10 +134,29 @@ namespace Telegram\Controller {
         if ($name === 'Country') {
             return new FakeCountryModel();
         }
+        if ($name === 'TelegramApi') {
+            return new FakeTelegramApiModel();
+        }
         if ($name !== 'Member') {
             throw new \RuntimeException('Unexpected database table: ' . $name);
         }
         return new FakeMemberModel();
+    }
+    function file_get_contents($path)
+    {
+        if ($path !== 'php://input') {
+            throw new \RuntimeException('Unexpected file read: ' . $path);
+        }
+        return json_encode(BroadcastFixture::$update);
+    }
+    function function_exists($name)
+    {
+        return $name === 'fastcgi_finish_request' ? BroadcastFixture::$fastcgi : \function_exists($name);
+    }
+    function fastcgi_finish_request()
+    {
+        BroadcastFixture::$finishedResponse = ob_get_contents();
+        return true;
     }
     function log_place_order($category, $message, $data)
     {
@@ -185,10 +242,13 @@ namespace {
         public function __construct()
         {
             $this->token = 'fixture-token';
-            $this->webhookSecret = 'fixture-secret';
+            $this->webhookSecret = str_repeat('a', 64);
         }
         protected function sendBroadcastBatch($batch, $text, $photo, $fileId)
         {
+            if (Fixture::$fastcgi && Fixture::$finishedResponse !== 'OK') {
+                throw new \RuntimeException('Webhook must be acknowledged before sending to groups');
+            }
             $this->batches[] = array(
                 'jobs' => $batch, 'text' => $text, 'photo' => $photo,
                 'file_id' => $fileId, 'started' => Fixture::$clock
@@ -209,6 +269,10 @@ namespace {
         public function parseCommand($text)
         {
             return $this->parseBroadcastCommand($text);
+        }
+        public function broadcast($request)
+        {
+            return $this->runBroadcast($request);
         }
     }
 
@@ -260,14 +324,48 @@ namespace {
     function broadcast($chatIds, $request = array('text' => 'notice'), $respond = null)
     {
         Fixture::reset($chatIds);
-        $_REQUEST = $request;
         $controller = new TestBroadcastController();
         $controller->respond = $respond;
-        $result = $controller->qunfa();
+        $result = $controller->broadcast($request);
         return array($controller, $result);
     }
 
     $tests = array();
+    $tests['webhook routes the reported PKR message directly to Pakistan groups'] = function () {
+        $body = "🇵🇰 巴基斯坦通道状态：\n\n各位老板，请注意！\n\n"
+            . "代收： 正常   ✅ ✅   限额：500-50000    仅限jz\n\n"
+            . "代付： 正常   ✅✅    限额：100-50000     jz和ep";
+        Fixture::reset(array(
+            array('telegram_id' => '-1', 'country_id' => 1),
+            array('telegram_id' => '-2', 'country_id' => 3),
+            array('telegram_id' => '-3', 'country_id' => 3)
+        ));
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] = str_repeat('a', 64);
+        Fixture::$fastcgi = true;
+        Fixture::$broadcastChatId = '-1';
+        Fixture::$update = array('update_id' => 1, 'message' => array(
+            'message_id' => 42, 'chat' => array('id' => '-1'), 'text' => '/qunfa PKR  ' . $body
+        ));
+
+        $controller = new TestBroadcastController();
+        ob_start();
+        $controller->receive();
+        same('OK', ob_get_clean(), 'Telegram receives one acknowledgement');
+        same(array('-2', '-3'), array_column(attempts($controller), 'chat_id'), 'only Pakistan groups are called');
+        same($body, $controller->batches[0]['text'], 'body excludes the currency and preserves formatting');
+        same(array(), Fixture::$handles, 'webhook does not call an internal HTTP worker');
+        same('PKR', summary()['currency'], 'log records the currency');
+        same(array(3), summary()['country_ids'], 'log records the matched country IDs');
+        same(false, method_exists($controller, 'qunfa'), 'legacy worker action is retired');
+
+        Fixture::$broadcastChatId = '-9';
+        $controller = new TestBroadcastController();
+        ob_start();
+        $controller->receive();
+        same('OK', ob_get_clean(), 'unapproved group still gets a webhook acknowledgement');
+        same(array(), $controller->batches, 'groups without permission cannot broadcast');
+    };
     $tests['multiline PKR command targets only PKR with invisible separators'] = function () {
         $controller = new TestBroadcastController();
         $message = "🇵🇰 巴基斯坦通道状态:\n\n各位老板，请注意！\n\n👩\u{200D}💻 代收正常";
@@ -403,7 +501,10 @@ namespace {
     };
     $tests['actual cURL batch helper runs concurrently and encodes text safely'] = function () {
         Fixture::reset();
-        Fixture::$wireResponses['-2'] = array('raw' => 'invalid JSON', 'errno' => 28, 'error' => 'timeout at botfixture-token/sendMessage?secret=fixture-secret');
+        Fixture::$wireResponses['-2'] = array(
+            'raw' => 'invalid JSON', 'errno' => 28,
+            'error' => 'timeout at botfixture-token/sendMessage?secret=' . str_repeat('a', 64)
+        );
         $controller = new TestBroadcastController();
         $jobs = array_map(function ($chatId) { return array('chat_id' => $chatId, 'attempt' => 2); }, ids(10));
         $results = $controller->transport($jobs, '通知 & a=b+hello');

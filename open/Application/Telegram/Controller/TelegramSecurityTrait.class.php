@@ -5,13 +5,14 @@ namespace Telegram\Controller;
 trait TelegramSecurityTrait
 {
     protected $webhookSecret = '';
+    private $webhookAcknowledged = false;
 
     private function initializeTelegramSecurity($controller)
     {
         // R() 内部调用保留调用方模块；外部 Telegram 路由只开放认证入口。
         if (PHP_SAPI !== 'cli' && (!defined('MODULE_NAME')
                 || strcasecmp(MODULE_NAME, 'Telegram') === 0)) {
-            if (!defined('ACTION_NAME') || !in_array(strtolower(ACTION_NAME), ['receive', 'qunfa'], true)) {
+            if (!defined('ACTION_NAME') || strcasecmp(ACTION_NAME, 'receive') !== 0) {
                 http_response_code(403);
                 exit('Forbidden');
             }
@@ -56,21 +57,6 @@ trait TelegramSecurityTrait
             }
             throw new \RuntimeException('WEBHOOK_SECRET 必须为 32 至 256 位字母、数字、下划线或连字符');
         }
-    }
-
-    private function internalBroadcastSecret()
-    {
-        $this->requireWebhookSecret();
-        return hash_hmac('sha256', 'telegram-internal-broadcast-v1:' . $this->code, $this->webhookSecret);
-    }
-
-    private function requireInternalBroadcast()
-    {
-        if (PHP_SAPI === 'cli') {
-            return;
-        }
-        $this->requireAuthenticatedPost('HTTP_X_TELEGRAM_INTERNAL_SECRET', $this->internalBroadcastSecret());
-        $_REQUEST = $_POST;
     }
 
     private function requireAuthenticatedPost($header, $secret)
@@ -140,6 +126,15 @@ trait TelegramSecurityTrait
         if (isset($input['message']) || isset($input['callback_query'])) {
             $this->to_do($input);
         }
+        $this->acknowledgeWebhook();
+    }
+
+    private function acknowledgeWebhook()
+    {
+        if ($this->webhookAcknowledged) {
+            return;
+        }
+        $this->webhookAcknowledged = true;
         http_response_code(200);
         echo 'OK';
     }

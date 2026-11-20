@@ -190,7 +190,7 @@ class ApiNewController extends Controller
 
     private function to_do($input)
     {
-        $callback_query = $input['callback_query'];
+        $callback_query = $input['callback_query'] ?? null;
         if(!empty($callback_query)){
             $username = $callback_query['from']['username'];
             $chat_id = $callback_query['message']['chat']['id'];
@@ -287,12 +287,12 @@ class ApiNewController extends Controller
             return;
         }
 
-        $text = $input['message']['text'];
+        $text = $input['message']['text'] ?? '';
         $chat_id = $input['message']['chat']['id'];
         $message_id = $input['message']['message_id'];
-        $photo = $input['message']['photo'];
-        $caption = $input['message']['caption'];
-        $document = $input['message']['document'];
+        $photo = $input['message']['photo'] ?? array();
+        $caption = $input['message']['caption'] ?? '';
+        $document = $input['message']['document'] ?? null;
         if($photo){
             $text = $caption;
         }
@@ -554,61 +554,12 @@ class ApiNewController extends Controller
                     $this->sendMessage($chat_id, $e->getMessage());
                     return true;
                 }
-                $url = 'https://' . C('DOMAIN') . '/Telegram_' . $this->code . '_qunfa.html';
-
-                if($photo && !empty($photo)){
+                if (!empty($photo)) {
                     $data['photo'] = 1;
                     $data['file_id'] = $photo[0]['file_id'];
-                }else{
-                    $data['photo'] = 0;
                 }
-                $data['row']=0;
-                $ch = curl_init();
-                curl_setopt($ch, CURLOPT_URL, $url);
-                curl_setopt($ch, CURLOPT_POST, 1);
-                curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
-                curl_setopt($ch, CURLOPT_HTTPHEADER, ['X-Telegram-Internal-Secret: ' . $this->internalBroadcastSecret()]);
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-                curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true); // 验证 HTTPS 证书及主机名
-                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-                curl_setopt($ch, CURLOPT_HEADER, false);
-
-                $mh = curl_multi_init();
-                curl_multi_add_handle($mh, $ch);
-
-                // 执行curl_multi
-                do {
-                    $status = curl_multi_exec($mh, $active);
-                    if ($active) {
-                        curl_multi_select($mh); // 等待所有句柄的活动
-                    }
-                } while ($active && $status == CURLM_OK);
-
-                // 关闭句柄
-                curl_multi_remove_handle($mh, $ch);
-                curl_multi_close($mh);
-                //获取错误编码
-                $curlErrno = curl_errno($ch);
-                if($curlErrno){
-                    log_place_order($this->code . '_qunfaSql', "curlcode", $curlErrno);    //日志
-                    log_place_order($this->code . '_qunfaSql', "curlErrno", str_replace([$this->token, $this->webhookSecret], '[REDACTED]', curl_error($ch)));    //日志
-                }
-                curl_close($ch);
-
-
-                // $file_contents = curl_exec($ch);
-                // //获取错误编码
-                // $curlErrno = curl_errno($ch);
-                // if($curlErrno){
-                //     log_place_order($this->code . '_qunfaSql', "curlcode", $curlErrno);    //日志
-                //     log_place_order($this->code . '_qunfaSql', "curlErrno", str_replace([$this->token, $this->webhookSecret], '[REDACTED]', curl_error($ch)));    //日志
-                // }
-                // curl_close($ch);
-
-                // $result = $this->curlPost($url, $data);
-                return true;
+                // 使用接收 Webhook 的同一版本和配置发送，避免内部 HTTP 请求命中旧版。
+                return $this->runBroadcast($data);
             }
             return true;
         }
@@ -722,7 +673,7 @@ class ApiNewController extends Controller
         // Telegram 消息可能带有不可见格式字符，只在解析命令和货币时忽略它们。
         if (preg_match('/\A([A-Za-z](?:\p{Cf}*[A-Za-z]){2})(?:[\s\p{Cf}]+|\z)(.*)\z/us', $body, $matches)) {
             $currency = strtoupper(preg_replace('/\p{Cf}/u', '', $matches[1]));
-            if (!M('Country')->where(array('currency' => $currency))->find()) {
+            if (!M('Country')->master(true)->where(array('currency' => $currency))->find()) {
                 throw new \InvalidArgumentException('未找到国家货币：' . $currency . '，未执行群发。');
             }
             $data['currency'] = $currency;
@@ -741,7 +692,7 @@ class ApiNewController extends Controller
             if (!is_string($request['currency']) || !preg_match('/^[A-Za-z]{3}$/D', $request['currency'])) {
                 throw new \InvalidArgumentException('国家货币参数无效');
             }
-            $countries = M('Country')->where(array('currency' => strtoupper($request['currency'])))->select();
+            $countries = M('Country')->master(true)->where(array('currency' => strtoupper($request['currency'])))->select();
             $ids = array();
             foreach ((array)$countries as $country) {
                 if ((int)$country['id'] > 0) {
@@ -757,28 +708,32 @@ class ApiNewController extends Controller
     }
 
     //执行群发操作：同一批并发，避免逐群等待和递归 HTTP 调用。
-    public function qunfa()
+    protected function runBroadcast($request)
     {
-        $this->requireInternalBroadcast();
-        $text = isset($_REQUEST['text']) ? trim((string)$_REQUEST['text']) : '';
+        $text = isset($request['text']) ? trim((string)$request['text']) : '';
         if ($text === '') {
             return true;
         }
-        $photo = isset($_REQUEST['photo']) && $_REQUEST['photo'] == 1;
-        $fileId = isset($_REQUEST['file_id']) ? (string)$_REQUEST['file_id'] : '';
+        $photo = isset($request['photo']) && $request['photo'] == 1;
+        $fileId = isset($request['file_id']) ? (string)$request['file_id'] : '';
         if ($photo && $fileId === '') {
             log_place_order($this->code . '_qunfa', '群发失败', '缺少 file_id');
             return false;
         }
         // 兼容原有 row 参数（原来每页 10 个商户）。
-        $row = isset($_REQUEST['row']) ? max(0, (int)$_REQUEST['row']) : 0;
+        $row = isset($request['row']) ? max(0, (int)$request['row']) : 0;
         try {
-            $where = $this->broadcastMemberFilter($_REQUEST);
+            $where = $this->broadcastMemberFilter($request);
         } catch (\InvalidArgumentException $e) {
             log_place_order($this->code . '_qunfa', '群发失败', $e->getMessage());
             return false;
         }
-        $members = M('Member')->field('telegram_id')->where($where)->order('id asc')->select();
+        // 从主库读取绑定，避免副本延迟选中刚修改国家或群绑定的商户。
+        $members = M('Member')->master(true)->field('telegram_id')->where($where)->order('id asc')->select();
+        if ($members === false) {
+            log_place_order($this->code . '_qunfa', '群发失败', '读取商户群绑定失败');
+            return false;
+        }
         $members = array_slice((array)$members, $row * 10);
         $pending = array();
         foreach ($members as $member) {
@@ -794,9 +749,9 @@ class ApiNewController extends Controller
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
-        // PHP-FPM 下先结束内部 HTTP 请求，再继续发送，避免 webhook 等待超时。
+        // PHP-FPM 下先确认 Telegram 回调，再继续发送，避免群发期间 Telegram 重试。
         if (function_exists('fastcgi_finish_request')) {
-            echo 'OK';
+            $this->acknowledgeWebhook();
             fastcgi_finish_request();
         }
         $started = microtime(true);
@@ -846,7 +801,8 @@ class ApiNewController extends Controller
             }
         }
         $summary['seconds'] = round(microtime(true) - $started, 2);
-        $summary['currency'] = isset($where['country_id']) ? strtoupper($_REQUEST['currency']) : null;
+        $summary['currency'] = isset($where['country_id']) ? strtoupper($request['currency']) : null;
+        $summary['country_ids'] = $where['country_id'][1] ?? array();
         log_place_order($this->code . '_qunfa', '群发完成', json_encode($summary, JSON_UNESCAPED_UNICODE));
         return true;
     }
