@@ -537,7 +537,7 @@ class ApiNewController extends Controller
             return;
         }
 
-        if (strpos($text, '/qunfa') !== false) {
+        if (preg_match('/^\/qunfa(?:\s|$)/u', trim($text))) {
             $where=[];
             $where['telegram_id'] = $chat_id;
             $where['is_open'] = 1;
@@ -546,8 +546,12 @@ class ApiNewController extends Controller
             // log_place_order($this->code . '_qunfaSql', "sql", M('TelegramApi')->getLastSql());    //日志
             // log_place_order($this->code . '_qunfaSql', "re", json_encode($is_re, JSON_UNESCAPED_UNICODE));    //日志
             if($is_re){
-                $text = str_replace('/qunfa', "", $text);
-                $data['text'] = $text;
+                try {
+                    $data = $this->parseBroadcastCommand($text);
+                } catch (\InvalidArgumentException $e) {
+                    $this->sendMessage($chat_id, $e->getMessage());
+                    return true;
+                }
                 $url = 'https://' . C('DOMAIN') . '/Telegram_' . $this->code . '_qunfa.html';
 
                 if($photo && !empty($photo)){
@@ -708,6 +712,47 @@ class ApiNewController extends Controller
         return;
     }
 
+    // 首个三位英文字母参数作为货币代码，未知代码拒绝发送，避免误发全体。
+    protected function parseBroadcastCommand($text)
+    {
+        $body = trim(preg_replace('/^\/qunfa(?:\s+|$)/u', '', trim($text), 1));
+        $data = array('text' => $body);
+        if (preg_match('/^([A-Za-z]{3})(?:\s+|$)(.*)$/us', $body, $matches)) {
+            $currency = strtoupper($matches[1]);
+            if (!M('Country')->where(array('currency' => $currency))->find()) {
+                throw new \InvalidArgumentException('未找到国家货币：' . $currency . '，未执行群发。');
+            }
+            $data['currency'] = $currency;
+            $data['text'] = trim($matches[2]);
+        }
+        if ($data['text'] === '') {
+            throw new \InvalidArgumentException('请输入群发内容：/qunfa [国家货币] 内容');
+        }
+        return $data;
+    }
+
+    protected function broadcastMemberFilter($request)
+    {
+        $where = array('telegram_id' => array('neq', ''));
+        if (isset($request['currency']) && $request['currency'] !== '') {
+            if (!is_string($request['currency']) || !preg_match('/^[A-Za-z]{3}$/D', $request['currency'])) {
+                throw new \InvalidArgumentException('国家货币参数无效');
+            }
+            $countries = M('Country')->where(array('currency' => strtoupper($request['currency'])))->select();
+            $ids = array();
+            foreach ((array)$countries as $country) {
+                if ((int)$country['id'] > 0) {
+                    $ids[] = (int)$country['id'];
+                }
+            }
+            if (!$ids) {
+                throw new \InvalidArgumentException('未找到国家货币，未执行群发');
+            }
+            $where['country_id'] = array('in', $ids);
+        }
+        return $where;
+    }
+
     //执行群发操作：同一批并发，避免逐群等待和递归 HTTP 调用。
     public function qunfa()
     {
@@ -724,10 +769,13 @@ class ApiNewController extends Controller
         }
         // 兼容原有 row 参数（原来每页 10 个商户）。
         $row = isset($_REQUEST['row']) ? max(0, (int)$_REQUEST['row']) : 0;
-        $members = M('Member')->field('telegram_id')->where(array(
-            'telegram_id' => array('neq', ''),
-            'country_id' => 1
-        ))->order('id asc')->select();
+        try {
+            $where = $this->broadcastMemberFilter($_REQUEST);
+        } catch (\InvalidArgumentException $e) {
+            log_place_order($this->code . '_qunfa', '群发失败', $e->getMessage());
+            return false;
+        }
+        $members = M('Member')->field('telegram_id')->where($where)->order('id asc')->select();
         $members = array_slice((array)$members, $row * 10);
         $pending = array();
         foreach ($members as $member) {
