@@ -79,6 +79,13 @@ class IndexController extends Controller
                 || empty($db['DB_USER']) || empty($db['DB_PREFIX'])) {
                 $this->error('请填写完整的数据库配置');
             } else {
+                // 数据库名和表前缀会用作 SQL 标识符，不能接收 SQL 语法。
+                if (!is_string($db['DB_NAME']) || !preg_match('/\A[A-Za-z0-9_]+\z/', $db['DB_NAME'])
+                    || !is_string($db['DB_PREFIX']) || !preg_match('/\A[A-Za-z_][A-Za-z0-9_]*\z/', $db['DB_PREFIX'])
+                    || !is_string($db['DB_TYPE']) || strtolower($db['DB_TYPE']) !== 'mysql') {
+                    $this->error('数据库名或表前缀格式错误，仅支持 MySQL');
+                    return;
+                }
                 //缓存数据库配置
                 session('db_config', $db);
 
@@ -140,7 +147,12 @@ class IndexController extends Controller
         $conf = write_config($db_config);
 
         //根据加密字符串更新admin密码的加密结果
-        $db_instance->execute("UPDATE `".$db_config['DB_PREFIX']."websiteconfig` SET `domain`='".$_SERVER['HTTP_HOST']."' WHERE `id` = 1;");
+        $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
+        if (!preg_match('/\A[A-Za-z0-9.-]+(?::[0-9]{1,5})?\z/', $host)) {
+            $this->error('域名格式错误');
+            return;
+        }
+        $db_instance->execute("UPDATE `".$db_config['DB_PREFIX']."websiteconfig` SET `domain`='".$host."' WHERE `id` = 1;");
         $db_instance->execute("UPDATE `".$db_config['DB_PREFIX']."member` SET `password`='".md5('adminadmin'.C('DATA_AUTH_KEY'))."' WHERE `id` = 1;");
 
         if (session('error')) {

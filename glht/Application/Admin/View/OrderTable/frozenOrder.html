@@ -38,7 +38,7 @@
           <div class="layui-form-item layui-inline">
             <label class="layui-form-label">下游订单号</label>
             <div class="layui-input-inline">
-              <input type="text" name="orderid" value="<if condition="$memberid gt 0"><{$orderid}></if>" placeholder="请输入下游订单号" class="layui-input">
+              <input type="text" name="orderid" value="<if condition="$memberid gt 0"><{$orderid|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></if>" placeholder="请输入下游订单号" class="layui-input">
             </div>
           </div>
           <div class="layui-form-item layui-inline">
@@ -68,7 +68,7 @@
                 <option value="">全部通道</option>
                 <volist name="tongdaolist" id="vo">
                   <option <if condition="$tongdao eq $vo['id']">selected</if>
-                  value="<{$vo.id}>"><{$vo.title}></option>
+                  value="<{$vo.id}>"><{$vo.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></option>
                 </volist>
               </select>
             </div>
@@ -118,7 +118,7 @@
             <tbody>
             <volist name="list" id="vo">
               <tr>
-                <td><{$vo.id}><br><{$vo.pay_bankname}><br><{$vo.pay_zh_tongdao}></td>
+                <td><{$vo.id}><br><{$vo.pay_bankname|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}><br><{$vo.pay_zh_tongdao|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                 <td>
                   <switch name="vo[ddlx]">
                     <case value="1">充值</case>
@@ -126,9 +126,9 @@
                   </switch>
                   <br><{$vo.pay_memberid}>
                 </td>
-                <td style="text-align:center; color:#090;"><{$vo[pay_orderid]}>
+                <td style="text-align:center; color:#090;"><{$vo[pay_orderid]|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>
                   <br>
-                  <{$vo[out_trade_id]?$vo[out_trade_id]:$vo[pay_orderid]}>
+                  <{$vo[out_trade_id]?$vo[out_trade_id]:$vo[pay_orderid]|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>
                   <if condition="$vo.del == 1">
                     <span style="color: #f00;">×</span>
                   </if>
@@ -137,16 +137,16 @@
                 <td style="text-align:center; color:#666"><{$vo.pay_poundage}></td>
                 <td style="text-align:center; color:#C00"><{$vo.pay_actualamount}></td>
                 <td style="text-align:center;"><{$vo.pay_applydate|date='Y-m-d H:i:s',###}><br><if condition="$vo[pay_successdate]"><{$vo.pay_successdate|date='Y-m-d H:i:s',###}><else/> --- </if></td>
-                <td style="text-align:center;"><{$vo.pay_zh_tongdao}></td>
+                <td style="text-align:center;"><{$vo.pay_zh_tongdao|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                 <td style="text-align:center;"><{$vo.memberid}></td>
-                <td style="text-align:center;"><{$vo.pay_productname}></td>
+                <td style="text-align:center;"><{$vo.pay_productname|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                 <td style="text-align:center; color:#369"><eq name="vo.lock_status" value="1">
                   冻结中
                   <else/>
                   已解冻
                 </eq></td>
                 <td>
-                  <button class="layui-btn layui-btn-small" onclick="order_view('系统订单号:<{$vo.pay_orderid}>','<{:U('Admin/Order/show',['oid'=>$vo[id]])}>',600,400)">查看</button>
+                  <button class="layui-btn layui-btn-small" onclick="order_view('系统订单号:<{$vo.pay_orderid|security_js_html}>','<{:U('Admin/Order/show',['oid'=>$vo[id]])}>',600,400)">查看</button>
                   <eq name="vo.lock_status" value="1">
                   <button class="layui-btn layui-btn-small layui-btn-danger" onclick="forzenOrder(this,'<{$vo.id}>')">解冻</button>
                   </eq>

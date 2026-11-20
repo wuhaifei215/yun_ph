@@ -25,26 +25,26 @@ class JavaHTController extends BaseController
         $redis->connect('150.109.127.17', '6379');        //连接 Redis 服务
         $redis->auth('cooljava!@#89.');        //密码验证
 
-        $where = '1=1';
+        $where = [];
         $size = 15;
         $rows = I('get.rows', $size, 'intval');
         if (!$rows) {
             $rows = $size;
         }
-        $page = I('get.p', 1);
+        $page = max(1, I('get.p', 1, 'intval'));
+        $rows = max(1, min(200, $rows));
         $pagesize = ($page - 1) * $rows;
-        $id = I('get.id');
+        $id = I('get.id', 0, 'intval');
         if ($id) {
-            $where .= ' and id=' . $id;
+            $where['id'] = $id;
         }
         $limit = ' limit ' . $pagesize . ',' . $rows;
         $channel_account = M('channel_account')->field('mch_id,title')->where(['channel_id' => '213'])->select();
         foreach ($channel_account as $cv) {
             $account[$cv['mch_id']] = $cv['title'];
         }
-        $a = $this->user->query('SELECT count(id) as count FROM `payUser`');
-        $list = $this->user->query('SELECT * FROM `payUser` WHERE ' . $where . ' ORDER BY id desc' . $limit);
-        $count = $a[0]['count'];
+        $count = $this->user->where($where)->count();
+        $list = $this->user->where($where)->order('id desc')->limit($pagesize, $rows)->select();
         foreach ($list as $lk => $lv) {
             if ($account[$lv['userid']] != '') {
                 $list[$lk]['online'] = $redis->get('auth_token_' . $lv['authtoken']);
@@ -85,6 +85,16 @@ class JavaHTController extends BaseController
                 $this->ajaxReturn(['status' => 0, 'msg' => 'Denied']);
             }
             $data = I("post.");
+            foreach (['userid', 'authtoken', 'expiredate'] as $field) {
+                if (!isset($data[$field]) || !is_string($data[$field])) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '参数格式错误']);
+                    return;
+                }
+            }
+            if (isset($data['notifyaddress']) && !is_string($data['notifyaddress'])) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '通知地址格式错误']);
+                return;
+            }
             if (!$data["userid"]) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '请输入客户端Id!']);
             }
@@ -95,23 +105,28 @@ class JavaHTController extends BaseController
                 $this->ajaxReturn(['status' => 0, 'msg' => '请输入授权码过期时间']);
             }
 
-            if ($this->user->query('SELECT id FROM `payUser` WHERE userid=' . $data["userid"])) {
+            if ($this->user->where(['userid' => $data['userid']])->getField('id')) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '客户端已存在！']);
             }
-            if ($this->user->query('SELECT id FROM `payUser` WHERE authtoken=' . $data["authtoken"])) {
+            if ($this->user->where(['authtoken' => $data['authtoken']])->getField('id')) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '授权码已存在！']);
             }
 
-            //插入商户设备表 `payUser` 数据
-            $insert_sql = 'insert into `payUser` (userid,authtoken,expiredate,notifyaddress) VALUES ("';
-            $insert_sql .= $data["userid"] . '","';
-            $insert_sql .= $data["authtoken"] . '","';
-            $insert_sql .= $data["expiredate"] . '","';
-            $insert_sql .= $data["notifyaddress"] . '")';
-            $this->user->query($insert_sql);
-            //插入商户表 `merchantUser` 数据
-            $merchant_sql = 'insert into `merchantUser` (userid,effectivenesstype) VALUES ("' . $data["userid"] . '","1")';
-            $this->merchant->query($merchant_sql);
+            // 所有字段均使用模型绑定；只接受此功能实际需要的字段。
+            $client = array_intersect_key($data, array_flip(['userid', 'authtoken', 'expiredate', 'notifyaddress']));
+            $client += ['notifyaddress' => ''];
+            try {
+                $this->user->startTrans();
+                if (!$this->user->add($client)
+                    || !$this->merchant->add(['userid' => $data['userid'], 'effectivenesstype' => 1])) {
+                    throw new \RuntimeException('Client creation failed');
+                }
+                $this->user->commit();
+            } catch (\Throwable $error) {
+                $this->user->rollback();
+                $this->ajaxReturn(['status' => 0, 'msg' => '添加客户端失败']);
+                return;
+            }
 
             $this->ajaxReturn(['status' => true]);
         }
@@ -125,6 +140,16 @@ class JavaHTController extends BaseController
                 $this->ajaxReturn(['status' => 0, 'msg' => 'Denied']);
             }
             $data = I("post.");
+            foreach (['userid', 'authtoken', 'expiredate'] as $field) {
+                if (!isset($data[$field]) || !is_string($data[$field])) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '参数格式错误']);
+                    return;
+                }
+            }
+            if (isset($data['notifyaddress']) && !is_string($data['notifyaddress'])) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '通知地址格式错误']);
+                return;
+            }
             if (!$data["userid"]) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '请输入客户端Id!']);
             }
@@ -134,19 +159,19 @@ class JavaHTController extends BaseController
             if (!$data["expiredate"]) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '请输入授权码过期时间']);
             }
-            //修改商户设备表 `payUser` 数据
-            $update_sql = 'UPDATE `payUser` SET userid="' . $data["userid"];
-            $update_sql .= '",authtoken = "' . $data["authtoken"];
-            $update_sql .= '",expiredate = "' . $data["expiredate"];
-            $update_sql .= '",notifyaddress = "' . $data["notifyaddress"];
-            $update_sql .= '" WHERE id=' . $data["id"];
-            $change_result = $this->user->execute($update_sql);
+            $id = I('post.id', 0, 'intval');
+            if ($id <= 0) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '客户端Id无效']);
+                return;
+            }
+            $client = array_intersect_key($data, array_flip(['userid', 'authtoken', 'expiredate', 'notifyaddress']));
+            $change_result = $this->user->where(['id' => $id])->save($client);
             $this->ajaxReturn(['status' => $change_result]);
 
         } else {
             $id = I('id', 0, 'intval');
-            $admin_info = $this->user->query('SELECT * FROM `payUser` WHERE id=' . $id);
-            $this->assign('admin_info', $admin_info[0]);
+            $admin_info = $this->user->where(['id' => $id])->find();
+            $this->assign('admin_info', $admin_info);
             $this->display();
         }
     }
@@ -157,18 +182,16 @@ class JavaHTController extends BaseController
             $this->ajaxReturn(['status' => 0, 'msg' => 'Denied']);
         }
         $id = I('id', 0, 'intval');
-        $admin = $this->user->query('SELECT id,userid FROM `payUser` WHERE id=' . $id);
+        $admin = $this->user->where(['id' => $id])->field('id,userid')->find();
         if (!$admin) {
             $this->ajaxReturn(['status' => 0, 'msg' => '客户端不存在!']);
         }
 
         //删除商户设备表 `payUser` 数据
-        $del_user_sql = 'DELETE FROM `payUser` WHERE id=' . $id;
-        $change_result = $this->user->execute($del_user_sql);
+        $change_result = $this->user->where(['id' => $id])->delete();
         if ($change_result) {
             //删除商户表 `merchantUser` 数据
-            $del_merchant_sql = 'DELETE FROM `merchantUser` WHERE userid=' . $admin[0]['userid'];
-            $this->merchant->execute($del_merchant_sql);
+            $this->merchant->where(['userid' => $admin['userid']])->delete();
         }
         $this->ajaxReturn(['status' => $change_result]);
     }

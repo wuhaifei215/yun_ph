@@ -21,7 +21,7 @@
             <div class="col-sm-12">
 				<p class="text-danger" style="padding: 15px;">注：费率为千分位，例如：千分之三则填0.003</p>
 			<form class="layui-form" action="" id="rate">
-				<input type="hidden" name="userid" value="<{$_GET['uid']}>">
+                <input type="hidden" name="userid" value="<{$_GET['uid']|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>">
 				<!--产品列表-->
 				<table class="layui-table" lay-even="" lay-skin="line">
 				<thead>

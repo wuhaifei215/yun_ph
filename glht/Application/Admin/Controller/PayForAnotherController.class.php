@@ -293,7 +293,7 @@ class PayForAnotherController extends BaseController{
             $this->ajaxReturn(['status' => $res,'tab' => $tab]);
         }else{
             $id = I('id', 1, 'intval');
-            $configs = M("Tikuanconfig")->where("channel=" . $id)->find();
+            $configs = M("Tikuanconfig")->where(['channel' => $id])->find();
             $this->assign("configs", $configs);
             $this->assign('verifysms', $verifysms);
             $this->assign('verifyGoogle', $verifyGoogle);

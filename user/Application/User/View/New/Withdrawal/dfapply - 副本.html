@@ -65,7 +65,7 @@
                                         <select name="item[1][bank]" class="layui-select df_item" lay-search>
                                         <option value="">请直接选择或搜索选择</option>
                                         <volist class="layui-input" name="bankcards" id="b">
-                                            <option value="<{$b.id}>">【<{$b.accountname}>】<{$b.bankname}>(<{$b.cardnumber}>)<{$b.alias}></option>
+                                            <option value="<{$b.id}>">【<{$b.accountname}>】<{$b.bankname|security_js_html}>(<{$b.cardnumber}>)<{$b.alias|security_js_html}></option>
                                         </volist>
                                         </select>
                                     </td>
@@ -132,7 +132,7 @@
             '<input type="text" name="item['+rowCount+'][tkmoney]" lay-verify=""  autocomplete="off" class="layui-input df_item" style="width:150px"></td><td>'+ '<select name="item['+rowCount+'][bank]" class="layui-select df_item">'+
             '<option value=""></option>';
             <volist class="layui-input" name="bankcards" id="b">
-            newRow+='<option value="<{$b.id}>"><{$b.bankname}>(<{$b.cardnumber|substr=###,'-4'}>)<{$b.alias}></option>';
+            newRow+='<option value="<{$b.id}>"><{$b.bankname|security_js_html}>(<{$b.cardnumber|substr=###,'-4'}>)<{$b.alias|security_js_html}></option>';
              </volist>
         newRow+='</select></td>';
         <volist name="extend_fields" k="key" id="vo">

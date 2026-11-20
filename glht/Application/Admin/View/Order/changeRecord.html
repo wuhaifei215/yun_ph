@@ -42,7 +42,7 @@
                     <div class="layui-form-item layui-inline">
                         <label class="layui-form-label">订单号</label>
                         <div class="layui-input-inline">
-                            <input type="text" name="orderid" value="<{$orderid}>" placeholder="请输入订单号" class="layui-input">
+                            <input type="text" name="orderid" value="<{$orderid|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" placeholder="请输入订单号" class="layui-input">
                         </div>
                     </div>
                     <br>
@@ -135,7 +135,7 @@
                                 <{$vo["userid"]|shanghubianhao}>
                             </td>
                             <td style="text-align:center; color:#090;">
-                                <{$vo["userid"]|getParentName=###,1}>
+                                <{$vo["userid"]|getParentName=###,1|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>
                             </td>
                             <td style="text-align:center;">
                                 <switch name="vo.lx">
@@ -161,7 +161,7 @@
                                 </switch>
                             </td>
                             <td style="text-align:center; color:#060">
-                                <{$vo["tcuserid"]|getParentName=###,1}>
+                                <{$vo["tcuserid"]|getParentName=###,1|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>
                             </td>
                             <td style="text-align:center; color:#666"><{$vo.tcdengji}>&nbsp;</td>
                             <td style="text-align:center;"><{$vo.ymoney}></td>
@@ -181,7 +181,7 @@
                                 <if condition="$vo.lx == 1 or $vo.lx == 9">
                                     <{:huoquddlx($vo.transid)}>
                                     <else />
-                                    <{$vo['contentstr']}>
+                                    <{$vo['contentstr']|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>
                                 </if>
                             </td>
                         </tr>
@@ -260,7 +260,7 @@
         var currency = $('select[name=currency]').val();
         var where = {
             'memberid': memberid,
-            // 'orderid': "<{$_GET['orderid']}>",
+            // 'orderid': "<{$_GET['orderid']|security_js_string}>",
             'createtime': createtime,
             'bank': bank,
             'currency':currency,

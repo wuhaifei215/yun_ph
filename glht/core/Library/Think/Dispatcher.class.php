@@ -255,6 +255,7 @@ class Dispatcher {
      */
     static private function getSpace($var,$urlCase) {
         $space  =   !empty($_GET[$var])?strip_tags($_GET[$var]):'';
+        if ($space !== '') { \YunPh\Security\InjectionSecurity::routeName($space, true); }
         unset($_GET[$var]);
         return $space;
     }
@@ -264,6 +265,7 @@ class Dispatcher {
      */
     static private function getController($var,$urlCase) {
         $controller = (!empty($_GET[$var])? $_GET[$var]:C('DEFAULT_CONTROLLER'));
+        \YunPh\Security\InjectionSecurity::routeName($controller, true);
         unset($_GET[$var]);
         if($maps = C('URL_CONTROLLER_MAP')) {
             if(isset($maps[strtolower($controller)])) {
@@ -291,6 +293,7 @@ class Dispatcher {
         $action   = !empty($_POST[$var]) ?
             $_POST[$var] :
             (!empty($_GET[$var])?$_GET[$var]:C('DEFAULT_ACTION'));
+        \YunPh\Security\InjectionSecurity::routeName($action);
         unset($_POST[$var],$_GET[$var]);
         if($maps = C('URL_ACTION_MAP')) {
             if(isset($maps[strtolower(CONTROLLER_NAME)])) {
@@ -321,6 +324,7 @@ class Dispatcher {
      */
     static private function getModule($var) {
         $module   = (!empty($_GET[$var])?$_GET[$var]:C('DEFAULT_MODULE'));
+        \YunPh\Security\InjectionSecurity::routeName($module);
         unset($_GET[$var]);
         if($maps = C('URL_MODULE_MAP')) {
             if(isset($maps[strtolower($module)])) {

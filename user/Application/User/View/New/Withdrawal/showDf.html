@@ -1,9 +1,9 @@
 <include file="Public/header"/>
       <div class="ibox-content">
         <table class="layui-table">
-          <tr><td>订单号：</td><td><strong class="text-danger"><{$order.out_trade_no}></strong></td></tr>
+          <tr><td>订单号：</td><td><strong class="text-danger"><{$order.out_trade_no|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></strong></td></tr>
           <tr><td>金额：</td><td><strong class=""><{$order.money}></strong></td></tr>
-          <tr><td>银行名称：</td><td><strong class="text-success"><{$order.bankname}></strong></td></tr>
+          <tr><td>银行名称：</td><td><strong class="text-success"><{$order.bankname|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></strong></td></tr>
           <tr><td>支行名称：</td><td><strong class="text-success"><{$order.subbranch}></strong></td></tr>
           <tr><td>开户名：</td><td><strong class="text-success"><{$order.accountname}></strong></td></tr>
           <tr><td>银行卡号：</td><td><strong class="text-success"><{$order.cardnumber}></strong></td></tr>
@@ -37,7 +37,7 @@
           </td></tr>
           </neq>
             <neq name="order.memo" value="">
-            <tr><td>代付备注：</td><td><strong class="text-warning"><{$order.memo}></strong></td></tr>
+            <tr><td>代付备注：</td><td><strong class="text-warning"><{$order.memo|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></strong></td></tr>
             </neq>
         </table>
       </div>

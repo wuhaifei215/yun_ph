@@ -80,7 +80,7 @@
                 <option value="">全部通道</option>
                 <volist name="tongdaolist" id="vo">
                   <option <if condition="$tongdao eq $vo['id']">selected</if>
-                  value="<{$vo.id}>"><{$vo.title}></option>
+                  value="<{$vo.id}>"><{$vo.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></option>
                 </volist>
               </select>
             </div>
@@ -93,7 +93,7 @@
                 <if condition="$accountlist">
                 <volist name="accountlist" id="vo">
                   <option <if condition="$account eq $vo['id']">selected</if>
-                  value="<{$vo.id}>"><{$vo.title}></option>
+                  value="<{$vo.id}>"><{$vo.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></option>
                 </volist>
                 </if>
               </select>
@@ -165,7 +165,7 @@
             <volist name="list" id="vo">
               <tr>
                 <td><{$vo.memberid}></td>
-                 <td><{$vo.username}></td>
+                 <td><{$vo.username|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                 <td>
                  <{$vo.pay_amount}>
                 </td>
@@ -278,7 +278,7 @@
       }
     $('#export').on('click',function(){
         window.location.href
-            ="<{:U('Admin/Order/exportorder')}>?memberid=<{$_GET['memberid']}>&orderid=<{$_GET['orderid']}>&pay_orderid=<{$_GET['pay_orderid']}>&createtime=<{$_GET['createtime']}>&successtime=<{$_GET['successtime']}>&tongdao=<{$_GET['tongdao']}>&bank=<{$_GET['bank']}>&status=<{$_GET['status']}>&ddlx=<{$_GET['ddlx']}>";
+            ="<{:U('Admin/Order/exportorder')}>?memberid=<{$_GET['memberid']|security_js_string}>&orderid=<{$_GET['orderid']|security_js_string}>&pay_orderid=<{$_GET['pay_orderid']|security_js_string}>&createtime=<{$_GET['createtime']|security_js_string}>&successtime=<{$_GET['successtime']|security_js_string}>&tongdao=<{$_GET['tongdao']|security_js_string}>&bank=<{$_GET['bank']|security_js_string}>&status=<{$_GET['status']|security_js_string}>&ddlx=<{$_GET['ddlx']|security_js_string}>";
     });
       function forzenOrder(obj, id) {
           layer.confirm('确认要冻结该订单吗？', function (index) {

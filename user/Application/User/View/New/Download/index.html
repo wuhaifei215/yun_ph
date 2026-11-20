@@ -102,7 +102,7 @@
                 var down_url="User/Order/exportorder";
                 var where = {
                     'memberid': "<{$memberid}>",
-                    'orderid': "<{$orderid}>",
+                    'orderid': "<{$orderid|security_js_string}>",
                     'createtime': "<{$createtime}>",
                     'successtime': "<{$successtime}>",
                     'status': "<{$status}>",

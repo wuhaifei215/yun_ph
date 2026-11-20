@@ -16,7 +16,7 @@
 </div>
 <include file="Public/footer"/>
 <script>
-var mobile = "<{$mobile}>";
+var mobile = "<{$mobile|security_js_string}>";
 layui.use(['laydate', 'layer', 'form', 'element'], function() {
     var layer = layui.layer //弹层
         ,form = layui.form //弹层

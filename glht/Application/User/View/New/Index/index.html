@@ -81,7 +81,7 @@
               <!-- ============================================================== -->
               <volist name="announces" id="vo">
               <li class="nav-item hidden-xs-down">
-                <a href="<{:U("Index/showcontent",["id"=>$vo["id"]])}>" target="iframe0"><i class="mdi mdi-bell-outline"></i> <{$vo.title}></a>
+                <a href="<{:U("Index/showcontent",["id"=>$vo["id"]])}>" target="iframe0"><i class="mdi mdi-bell-outline"></i> <{$vo.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></a>
               </li>
               </volist>
             </ul>
@@ -100,7 +100,7 @@
               </li>
               <li class="nav-item dropdown u-pro">
                 <a class="nav-link dropdown-toggle waves-effect waves-dark" href="" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                  <{$fans.username}>[<switch name="fans[authorized]"><case value="0">未认证</case><case value="1">已认证</case><case value="2">等待审核</case><default /></switch>]</a>
+                  <{$fans.username|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>[<switch name="fans[authorized]"><case value="0">未认证</case><case value="1">已认证</case><case value="2">等待审核</case><default /></switch>]</a>
                 <div class="dropdown-menu dropdown-menu-right animated fadeIn">
                   <ul class="dropdown-user">
                     <!--<li><a href="<{:U("Account/profile")}>" target="iframe0"><i class="fas fa-user mr-1"></i> 资料设置</a></li>-->

@@ -7,7 +7,7 @@
                 <label class="layui-form-label">用户名：</label>
                 <div class="layui-input-inline">
                   <input type="text" name="u[username]" lay-verify="required" autocomplete="off"
-                         value="<{$u.username}>"
+                         value="<{$u.username|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>"
                          placeholder="用户名"
                          class="layui-input"
                          <if condition="$u.id gt 0">disabled="disabled"</if>
@@ -18,7 +18,7 @@
                 <label class="layui-form-label">姓名：</label>
                 <div class="layui-input-inline">
                   <input type="text" name="u[realname]" lay-verify="required" autocomplete="off"
-                         value="<{$u.realname}>"
+                         value="<{$u.realname|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>"
                          placeholder="姓名"
                          class="layui-input">
                 </div>
@@ -50,14 +50,14 @@
               <!--<div class="layui-form-item">-->
               <!--  <label class="layui-form-label">手机号码：</label>-->
               <!--  <div class="layui-input-inline">-->
-              <!--    <input type="text" name="u[mobile]" lay-verify="required" autocomplete="off" value="<{$u.mobile}>" placeholder="手机号码" class="layui-input">-->
+              <!--    <input type="text" name="u[mobile]" lay-verify="required" autocomplete="off" value="<{$u.mobile|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" placeholder="手机号码" class="layui-input">-->
               <!--  </div>-->
               <!--</div>-->
               
               <!--<div class="layui-form-item">-->
               <!--  <label class="layui-form-label">联系QQ：</label>-->
               <!--  <div class="layui-input-inline">-->
-              <!--    <input type="text" name="u[qq]" autocomplete="off" value="<{$u.qq}>" placeholder="联系QQ"-->
+              <!--    <input type="text" name="u[qq]" autocomplete="off" value="<{$u.qq|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" placeholder="联系QQ"-->
               <!--           class="layui-input">-->
               <!--  </div>-->
               <!--</div>-->
@@ -65,7 +65,7 @@
               <div class="layui-form-item">
                 <label class="layui-form-label">Email：</label>
                 <div class="layui-input-inline">
-                  <input type="text" name="u[email]" lay-verify="required" autocomplete="off" value="<{$u.email}>" placeholder="Email" class="layui-input">
+                  <input type="text" name="u[email]" lay-verify="required" autocomplete="off" value="<{$u.email|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" placeholder="Email" class="layui-input">
                 </div>
               </div>
               

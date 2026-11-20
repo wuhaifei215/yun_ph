@@ -20,7 +20,7 @@ class PayForAnotherModel extends BaseModel
     public function editAllDefault($id){
         $where['id'] = [ 'neq', $id ];
         
-        $paytype = $this->where('id=' . $id)->getField('paytype');
+        $paytype = $this->where(['id' => $id])->getField('paytype');
         $where['paytype'] = [ 'eq', $paytype ];
         
         $result = $this->where($where)->save(['is_default'=>0]);

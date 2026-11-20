@@ -30,8 +30,8 @@
 						<label class="layui-form-label">认证图片：</label>
 						<div class="layui-input-block">
 							<volist name="u['images']" id="img">
-								<a class="fancybox" href="<{$img.path}>" title="">
-									<img alt="image" src="<{$img.path}>" data-src="holder.js/100x100" class="img-thumbnail" alt="140x140" style="width: 100px; height: 100px;""/>
+								<a class="fancybox" href="<{$img.path|security_html_url}>" title="">
+									<img alt="image" src="<{$img.path|security_html_url}>" data-src="holder.js/100x100" class="img-thumbnail" alt="140x140" style="width: 100px; height: 100px;""/>
 								</a>
 							</volist>
 						</div>

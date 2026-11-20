@@ -20,7 +20,7 @@
 					<select name="u[country_id]" lay-verify="" lay-search="">
 						<option value=""></option>
 						<foreach name="country" item="v" key="k">
-							<option <if condition="$u['country_id'] eq $v['id']">selected</if> value="<{$v['id']}>"><{$v['title']}>(<{$v['code']}>)</option>
+                            <option <if condition="$u['country_id'] eq $v['id']">selected</if> value="<{$v['id']}>"><{$v['title']|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>(<{$v['code']}>)</option>
 						</foreach>
 					</select>
 				</div>
@@ -32,7 +32,7 @@
 						<option value=""></option>
 						<foreach name="agent" item="v" key="k">
 							<option <if condition="$u['parentid'] eq $v['id']">selected</if>
-							value="<{$v['id']}>"><{$v['username']}></option>
+                            value="<{$v['id']}>"><{$v['username']|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></option>
 						</foreach>
 
 					</select>
@@ -218,7 +218,7 @@
 							   placeholder="请输入短信验证码" class="layui-input" value="">
 					</div>
 					<div class="layui-input-inline">
-						<a href="javascript:;" id="sendBtn" data-mobile="<{$mobile}>" class="layui-btn">发送验证码</a>
+                        <a href="javascript:;" id="sendBtn" data-mobile="<{$mobile|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" class="layui-btn">发送验证码</a>
 					</div>
 				</div>
 				</eq>

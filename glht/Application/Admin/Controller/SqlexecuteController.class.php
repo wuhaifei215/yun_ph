@@ -246,7 +246,7 @@ class SqlexecuteController extends BaseController
         $Model = M();
         
         foreach ($Payapiconfiglist as $Payapiconfigkey) {
-            $zh_payname = $Payapi->where("id=" . $Payapiconfigkey["payapiid"])->getField("zh_payname");
+            $zh_payname = $Payapi->where(['id' => $Payapiconfigkey["payapiid"]])->getField("zh_payname");
             foreach ($Systembanklist as $Systembankkey) {
                 $sqlstr = "insert into " . C('DB_PREFIX') . "payapibank(payapiconfigid,systembankid) values(" . $Payapiconfigkey["id"] . "," . $Systembankkey["id"] . ");";
                 $returnnumber = $Model->execute($sqlstr);

@@ -39,14 +39,14 @@
                     <div class="layui-form-item layui-inline">
                         <label class="layui-form-label">系统订单号</label>
                         <div class="layui-input-inline">
-                            <input type="text" name="orderid" value="<{$orderid}>" placeholder="请输入系统订单号" class="layui-input">
+                            <input type="text" name="orderid" value="<{$orderid|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" placeholder="请输入系统订单号" class="layui-input">
                         </div>
                     </div>
 					<div class="layui-form-item layui-inline">
                         <label class="layui-form-label">外部订单号</label>
 						<div class="layui-input-inline">
 							<input type="text" name="outtradeno" autocomplete="off" placeholder="请输入外部订单号"
-								   class="layui-input" value="<{$out_trade_no}>">
+                                   class="layui-input" value="<{$out_trade_no|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>">
 						</div>
 					</div>
                     <div class="layui-form-item layui-inline">
@@ -89,7 +89,7 @@
                                 <option value="">全部代付通道</option>
                                 <volist name="df_list" id="vo">
                                     <option <if condition="$dfid eq $vo[id]">selected</if>
-                                    value="<{$vo.id}>"><{$vo.title}></option>
+                                    value="<{$vo.id}>"><{$vo.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></option>
                                 </volist>
                             </select>
                         </div>
@@ -130,7 +130,7 @@
                     <div class="layui-form-item layui-inline">
                         <label class="layui-form-label">开户名</label>
                         <div class="layui-input-inline">
-                            <input type="text" name="bankfullname" value="<{$bankfullname}>" placeholder="请输入开户名" class="layui-input">
+                            <input type="text" name="bankfullname" value="<{$bankfullname|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" placeholder="请输入开户名" class="layui-input">
                         </div>
                     </div>
                     <div class="layui-form-item layui-inline">
@@ -142,7 +142,7 @@
                     <div class="layui-form-item layui-inline">
                         <label class="layui-form-label">备注</label>
                         <div class="layui-input-inline">
-                            <input type="text" name="memo" value="<{$memo}>" placeholder="请输入备注" class="layui-input">
+                            <input type="text" name="memo" value="<{$memo|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" placeholder="请输入备注" class="layui-input">
                         </div>
                     </div>
 
@@ -189,12 +189,12 @@
                         <tr>
                             <td><input type="checkbox"  title="" value="<{$vo.id}>" class='checkIds' lay-skin="primary"></td>
                             <td><{$vo.id}></td>
-                            <td><{$vo["userid"]+10000}><br><{$vo.bankcode}></td>
-                            <td><{$vo.orderid}><br><{$vo.out_trade_no}></td>
+                            <td><{$vo["userid"]+10000}><br><{$vo.bankcode|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
+                            <td><{$vo.orderid|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}><br><{$vo.out_trade_no|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                             <td><{$vo["tkmoney"]}></td>
                             <td><{$vo["sxfmoney"]}></td>
                             <td><{$vo["money"]}></td>
-                            <td><{$vo.bankfullname}><br><{$vo.banknumber}><br><{$vo.type}></td>
+                            <td><{$vo.bankfullname|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}><br><{$vo.banknumber|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}><br><{$vo.type}></td>
                             <!--<td><{$vo.sheng}><br><{$vo.shi}></td>-->
                             <td><{$vo.sqdatetime}><br><{$vo.cldatetime}></td>
                             <!--<td><{$vo["channel_mch_id"]}></td>-->
@@ -210,32 +210,32 @@
                                     <default />
                                 </switch>
                             </td>
-                            <td><{$vo.memo}></td>
+                            <td><{$vo.memo|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                             <td >
                                 <if condition="$vo['status'] eq 0">
                                     <if condition="$vo['df_id'] neq ''">
                                         <select lay-ignore=''  style="height: 30px;">
                                             <option>请选择</option>
                                             <foreach name="pfa_lists" item="v">
-                                                <option value="<{$v.id}>" <if condition="$v[id] eq $vo[df_id]">selected</if> ><{$v.title}></option>
+                                                <option value="<{$v.id}>" <if condition="$v[id] eq $vo[df_id]">selected</if> ><{$v.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></option>
                                             </foreach>
                                         </select>
                                     <else / >
                                         <select lay-ignore=''  style="height: 30px;">
                                             <option>请选择</option>
                                             <foreach name="pfa_lists" item="v">
-                                                <option value="<{$v.id}>" <if condition="$v[is_default] eq 1">selected</if> ><{$v.title}></option>
+                                                <option value="<{$v.id}>" <if condition="$v[is_default] eq 1">selected</if> ><{$v.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></option>
                                             </foreach>
                                         </select>
                                     </if>
                                 <else / >
-                                    <{$vo.df_name}>
+                                    <{$vo.df_name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>
                                 </if>
                             </td>
                             <td class="layui-input-inline">
-                                <button class="layui-btn layui-btn-small" onclick="set_wtop('系统订单号:<{$vo.orderid}>','<{:U('Admin/Withdrawal/showLog',['orderid'=>$vo[orderid]])}>',1000,600)">日志</button>
+                                <button class="layui-btn layui-btn-small" onclick="set_wtop('系统订单号:<{$vo.orderid|security_js_html}>','<{:U('Admin/Withdrawal/showLog',['orderid'=>$vo[orderid]])}>',1000,600)">日志</button>
                                 <if condition="$vo['status'] eq 0 or 1">
-                                    <a class="layui-btn layui-btn-warm layui-btn-small" onclick="set_wtop('修改订单状态:<{$vo.orderid}>','<{:U('Admin/Withdrawal/editwtStatus',['id'=>$vo[id]])}>',510,360)">设置</a>
+                                    <a class="layui-btn layui-btn-warm layui-btn-small" onclick="set_wtop('修改订单状态:<{$vo.orderid|security_js_html}>','<{:U('Admin/Withdrawal/editwtStatus',['id'=>$vo[id]])}>',510,360)">设置</a>
                                 </if>
                                 <if condition="$vo['status'] eq 0">
                                     <a class="layui-btn layui-btn-warm layui-btn-small" onclick="submitPayment(this, '<{$vo[id]}>','exec')" >提交代付</a>
@@ -244,10 +244,10 @@
                                     <a class="layui-btn layui-btn-warm layui-btn-small" onclick="submitPayment(this, '<{$vo[id]}>','query')">代付查询</a>
                                 </if>
                                 <if condition="$vo['status'] eq 2 or $vo['status'] eq 4 or $vo['status'] eq 3 or $vo['status'] eq 5">
-                                    <a class="layui-btn layui-btn-warm layui-btn-small" onclick="submitnotify(this, '<{$vo[orderid]}>','notify')">补发通知</a>
+                                    <a class="layui-btn layui-btn-warm layui-btn-small" onclick="submitnotify(this, '<{$vo[orderid]|security_js_string}>','notify')">补发通知</a>
                                 </if>
                                 <if condition="$vo['status'] eq 2 or $vo['status'] eq 3">
-                                    <a class="layui-btn layui-btn-danger layui-btn-small" onclick="set_wtop('退款:<{$vo.orderid}>','<{:U('Admin/Withdrawal/refund',['orderid'=>$vo[orderid]])}>',510,360)">退款</a>
+                                    <a class="layui-btn layui-btn-danger layui-btn-small" onclick="set_wtop('退款:<{$vo.orderid|security_js_html}>','<{:U('Admin/Withdrawal/refund',['orderid'=>$vo[orderid]])}>',510,360)">退款</a>
                                 </if>
                             </td>
                         </tr>
@@ -340,14 +340,14 @@
         var down_url="Admin/Withdrawal/exportweituo";
         var where = {
             'memberid': memberid,
-            'orderid' : "<{$orderid}>",
-            'out_trade_no' : "<{$out_trade_no}>",
+            'orderid' : "<{$orderid|security_js_string}>",
+            'out_trade_no' : "<{$out_trade_no|security_js_string}>",
             'createtime': createtime,
             'successtime': successtime,
             'tongdao': tongdao,
             'bankcode' : bankcode,
             'status': status,
-            'memo' : "<{$memo}>",
+            'memo' : "<{$memo|security_js_string}>",
         };
         layer.confirm('确认下载后，请到“下载中心”查询，请勿重复下载', function (index) {
             $.ajax({

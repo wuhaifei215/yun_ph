@@ -50,7 +50,7 @@
                                     <?php $k1 = $key; $k2 = $key+1; $k3 = $key+2?>
                                     <if condition="$list[$k1][title] neq ''">
                                         <td><{$k1+1}></td>
-                                        <td><{$list.$k1.title}></td>
+                                        <td><{$list.$k1.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                                         <td><if condition="$list[$k1]['online'] neq ''">在线<else/><strong style="color: red;">不在线</strong></if></td>
                                         <td><{$list.$k1.day_amount}></td>
                                         <td><{$list.$k1.money}></td>
@@ -58,7 +58,7 @@
                                     </if>
                                     <if condition="$list[$k2][title] neq ''">
                                         <td><{$k2+1}></td>
-                                        <td><{$list.$k2.title}></td>
+                                        <td><{$list.$k2.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                                         <td><if condition="$list[$k2]['online'] neq ''">在线<else/><strong style="color: red;">不在线</strong></if></td>
                                         <td><{$list.$k2.day_amount}></td>
                                         <td><{$list.$k2.money}></td>
@@ -66,7 +66,7 @@
                                     </if>
                                     <if condition="$list[$k3][title] neq ''">
                                         <td><{$k3+1}></td>
-                                        <td><{$list.$k3.title}></td>
+                                        <td><{$list.$k3.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                                         <td><if condition="$list[$k3]['online'] neq ''">在线<else/><strong style="color: red;">不在线</strong></if></td>
                                         <td><{$list.$k3.day_amount}></td>
                                         <td><{$list.$k3.money}></td>

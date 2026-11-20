@@ -93,6 +93,19 @@ abstract class Driver
      * 连接数据库方法
      * @access public
      */
+    protected function connectionOptions($config)
+    {
+        $options = $this->options;
+        if (strtolower(isset($config['type']) ? $config['type'] : '') === 'mysql'
+            || (isset($config['dsn']) && stripos($config['dsn'], 'mysql:') === 0)) {
+            // Defense in depth: no stacked statements or client-side file import.
+            $options[PDO::MYSQL_ATTR_MULTI_STATEMENTS] = false;
+            $options[PDO::MYSQL_ATTR_LOCAL_INFILE] = false;
+            $options[PDO::ATTR_EMULATE_PREPARES] = false;
+        }
+        return $options;
+    }
+
     public function connect($config = '', $linkNum = 0, $autoConnection = false)
     {
         if (!isset($this->linkID[$linkNum])) {
@@ -108,13 +121,13 @@ abstract class Driver
                     // 禁用模拟预处理语句
                     $this->options[PDO::ATTR_EMULATE_PREPARES] = false;
                 }
-                $this->linkID[$linkNum] = new PDO($config['dsn'], $config['username'], $config['password'], $this->options);
+                $this->linkID[$linkNum] = new PDO($config['dsn'], $config['username'], $config['password'], $this->connectionOptions($config));
             } catch (\PDOException $e) {
                 if ($autoConnection) {
                     trace($e->getMessage(), '', 'ERR');
                     return $this->connect($autoConnection, $linkNum);
                 } elseif ($config['debug']) {
-                    E($e->getMessage());
+                    E(PHP_SAPI === 'cli' ? $e->getMessage() : 'Database connection failed');
                 }
             }
         }
@@ -391,7 +404,7 @@ abstract class Driver
         trace($this->error, '', 'ERR');
         if ($this->config['debug']) {
             // 开启数据库调试模式
-            E($this->error);
+            E(PHP_SAPI === 'cli' ? $this->error : 'Database operation failed');
         } else {
             return $this->error;
         }

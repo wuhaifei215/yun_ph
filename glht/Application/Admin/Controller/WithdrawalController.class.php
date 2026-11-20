@@ -1034,7 +1034,7 @@ class WithdrawalController extends BaseController
             $Wttklist = D('Wttklist');
             $tables = $Wttklist->getTables();
             foreach ($tables as $v){
-                $withdraw = $Wttklist->table($v)->where('id='.$id)->find();
+                $withdraw = $Wttklist->table($v)->where(['id' => $id])->find();
                 if(!empty($withdraw)){
                     $tableName = $v;
                     break;
@@ -1613,7 +1613,7 @@ class WithdrawalController extends BaseController
                 try {
                     if (intval($iv)) {
                         foreach ($tables as $v){
-                            $withdraw = $Wttklist->table($v)->where('id='.$iv)->find();
+                            $withdraw = $Wttklist->table($v)->where(['id' => $iv])->find();
                             if(!empty($withdraw)){
                                 $tableName = $v;
                                 break;

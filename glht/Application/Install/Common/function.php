@@ -244,7 +244,11 @@ function write_config($config)
         $conf = file_get_contents(MODULE_PATH . 'Data/config.tpl');
         //替换配置项
         foreach ($config as $name => $value) {
-            $conf = str_replace("[{$name}]", $value, $conf);
+            if (!is_scalar($value)) {
+                continue;
+            }
+            // 替换完整的 PHP 字符串字面量，密码中的引号不能逃出配置值。
+            $conf = str_replace("'[{$name}]'", var_export((string) $value, true), $conf);
         }
         //写入应用配置文件
         if (file_put_contents(CONF_PATH . './db.php', $conf)) {

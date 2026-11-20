@@ -18,7 +18,7 @@ class SystemBankController extends BaseController
             ->field('id,code,title,paytype,status')
             ->select();
         $this->assign('channels', $channels);
-        $this->assign('channellist', json_encode($channels));
+        $this->assign('channellist', security_json($channels));
     }
 
     //供应商接口列表

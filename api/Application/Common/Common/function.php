@@ -245,8 +245,9 @@ function getParentName($uid, $s = 0)
         return "总管理员";
     } else {
         if ($s == 0) {
-            return '<a href="' . U('Admin/User/index', ['username' => $find['username']]) . '">' . $find["username"] .
-                '</a>';
+            $url = htmlspecialchars(U('Admin/User/index', ['username' => $find['username']]), ENT_QUOTES, 'UTF-8');
+            $name = htmlspecialchars($find['username'], ENT_QUOTES, 'UTF-8');
+            return '<a href="' . $url . '">' . $name . '</a>';
         } else {
             return $find["username"];
         }

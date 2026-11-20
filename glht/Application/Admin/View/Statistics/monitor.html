@@ -32,7 +32,7 @@
                         <volist name="stat.lastUser" id="uo" key="k">
                             <tr class="layui-table channel_tr">
                                 <td style="width:80px;"><{$uo.id|shanghubianhao=###}></td>
-                                <td style="width:150px;"><{$uo.username}></td>
+                                <td style="width:150px;"><{$uo.username|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                                 <td style="width:150px;color: red;font-weight: 600;"><{$uo.balance_php}></td>
                             <tr/>
                         </volist>
@@ -53,7 +53,7 @@
                             <tr/>
                         <volist name="stat.PayForAnother" id="vo" key="k">
                             <tr class="layui-table channel_tr">
-                                <td style="width:200px;"><{$vo.title}></td>
+                                <td style="width:200px;"><{$vo.title|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                                 <td><span style="color: red;font-weight: 600;"><{$vo.balance}></span></td>
                             <tr/>
                         </volist>

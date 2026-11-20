@@ -22,7 +22,7 @@
                         <div class="layui-inline">
                             <div class="layui-input-inline">
                                 <input type="text" name="out_trade_no" autocomplete="off" placeholder="请输入订单号"
-                                       class="layui-input" value="<{$out_trade_no}>">
+                                       class="layui-input" value="<{$out_trade_no|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>">
                             </div>
                             <div class="layui-input-inline">
                                 <input type="text" name="accountname" autocomplete="off" placeholder="请输入开户名"
@@ -98,9 +98,9 @@
                     <volist name="list" id="vo">
                         <tr>
                             <td><input type="checkbox"  title="" value="<{$vo.id}>" class='checkIds' lay-skin="primary"></td>
-                            <td><{$vo.out_trade_no}></td>
+                            <td><{$vo.out_trade_no|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                             <td><{$vo.money}> </td>
-                            <td><{$vo.bankname}></td>
+                            <td><{$vo.bankname|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                             <td><{$vo.subbranch}></td>
                             <td><{$vo.accountname}></td>
                             <td><switch name="vo[check_status]">
@@ -122,14 +122,14 @@
                             </td>
                             <td><if condition="$vo[check_time] gt 0"><{$vo.check_time|date='Y-m-d H:i:s',###}></if></td>
                             <td><{$vo.create_time|date='Y-m-d H:i:s',###}></td>
-                            <td><{$vo.memo}></td>
+                            <td><{$vo.memo|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                             <td class="layui-input-inline">
-                                <a class="layui-btn layui-btn-mini" onclick="javascript:order_view('代付订单号:<{$vo.out_trade_no}>','<{:U('User/Withdrawal/showDf',['id'=>$vo[id]])}>',600,400)"" >查看</a>
+                                <a class="layui-btn layui-btn-mini" onclick="javascript:order_view('代付订单号:<{$vo.out_trade_no|security_js_html}>','<{:U('User/Withdrawal/showDf',['id'=>$vo[id]])}>',600,400)"" >查看</a>
                                 <if condition="$vo['check_status'] eq 0">
-                                <a class="layui-btn layui-btn-warm layui-btn-mini"  onclick="df_op('代付订单号:<{$vo.out_trade_no}>','<{:U('User/Withdrawal/dfPass',['id'=>$vo[id]])}>',510,280)">审核通过</a>
+                                <a class="layui-btn layui-btn-warm layui-btn-mini"  onclick="df_op('代付订单号:<{$vo.out_trade_no|security_js_html}>','<{:U('User/Withdrawal/dfPass',['id'=>$vo[id]])}>',510,280)">审核通过</a>
                                 </if>
                                  <if condition="$vo['check_status'] eq 0 OR ($vo['check_status'] eq 1 and $vo['status'] eq 0)">
-                                <a class="layui-btn layui-btn-danger layui-btn-mini"  onclick="df_op('代付订单号:<{$vo.out_trade_no}>','<{:U('User/Withdrawal/dfReject',['id'=>$vo[id]])}>',510,280)">审核驳回</a>
+                                <a class="layui-btn layui-btn-danger layui-btn-mini"  onclick="df_op('代付订单号:<{$vo.out_trade_no|security_js_html}>','<{:U('User/Withdrawal/dfReject',['id'=>$vo[id]])}>',510,280)">审核驳回</a>
                                 </if>
                             </td>
                         </tr>

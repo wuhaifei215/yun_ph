@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 3) . '/shared/InjectionSecurity.php';
 // +----------------------------------------------------------------------
 // | ThinkPHP [ WE CAN DO IT JUST THINK IT ]
 // +----------------------------------------------------------------------
@@ -372,6 +373,11 @@ function I($name, $default = '', $filter = null, $datas = null)
             break;
         default:
             return null;
+    }
+    if (in_array(strtolower($method), array('param', 'get', 'post', 'put', 'request', 'path', 'cookie'), true)) {
+        \YunPh\Security\InjectionSecurity::assertRequestShape(
+            $name === '' ? $input : (isset($input[$name]) ? $input[$name] : null)
+        );
     }
     if ('' == $name) {
         // 获取全部变量
