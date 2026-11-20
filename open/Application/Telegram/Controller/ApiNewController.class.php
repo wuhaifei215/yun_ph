@@ -14,6 +14,8 @@ require_once __DIR__ . '/TelegramSecurityTrait.class.php';
 class ApiNewController extends Controller
 {
     use TelegramSecurityTrait;
+
+    private const BROADCAST_COMMAND = '/\A[\s\p{Cf}]*\/qunfa(?:[\s\p{Cf}]+|\z)/u';
     protected $code = '';
     protected $bot_name = 'YUNpay3_Intl_Bot';
     protected $token = '';
@@ -537,7 +539,7 @@ class ApiNewController extends Controller
             return;
         }
 
-        if (preg_match('/^\/qunfa(?:\s|$)/u', trim($text))) {
+        if (preg_match(self::BROADCAST_COMMAND, $text)) {
             $where=[];
             $where['telegram_id'] = $chat_id;
             $where['is_open'] = 1;
@@ -715,10 +717,11 @@ class ApiNewController extends Controller
     // 首个三位英文字母参数作为货币代码，未知代码拒绝发送，避免误发全体。
     protected function parseBroadcastCommand($text)
     {
-        $body = trim(preg_replace('/^\/qunfa(?:\s+|$)/u', '', trim($text), 1));
+        $body = trim(preg_replace(self::BROADCAST_COMMAND, '', $text, 1));
         $data = array('text' => $body);
-        if (preg_match('/^([A-Za-z]{3})(?:\s+|$)(.*)$/us', $body, $matches)) {
-            $currency = strtoupper($matches[1]);
+        // Telegram 消息可能带有不可见格式字符，只在解析命令和货币时忽略它们。
+        if (preg_match('/\A([A-Za-z](?:\p{Cf}*[A-Za-z]){2})(?:[\s\p{Cf}]+|\z)(.*)\z/us', $body, $matches)) {
+            $currency = strtoupper(preg_replace('/\p{Cf}/u', '', $matches[1]));
             if (!M('Country')->where(array('currency' => $currency))->find()) {
                 throw new \InvalidArgumentException('未找到国家货币：' . $currency . '，未执行群发。');
             }
@@ -843,6 +846,7 @@ class ApiNewController extends Controller
             }
         }
         $summary['seconds'] = round(microtime(true) - $started, 2);
+        $summary['currency'] = isset($where['country_id']) ? strtoupper($_REQUEST['currency']) : null;
         log_place_order($this->code . '_qunfa', '群发完成', json_encode($summary, JSON_UNESCAPED_UNICODE));
         return true;
     }

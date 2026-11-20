@@ -62,7 +62,7 @@ namespace Telegram\Controller {
             $where = $this->where;
             return array_values(array_filter(BroadcastFixture::$members, function ($member) use ($where) {
                 return $member['telegram_id'] !== ''
-                    && (!isset($where['country_id']) || (int) $member['country_id'] === (int) $where['country_id']);
+                    && (!isset($where['country_id']) || in_array($member['country_id'], $where['country_id'][1], true));
             }));
         }
         public function save($data)
@@ -79,8 +79,23 @@ namespace Telegram\Controller {
         }
     }
 
+    class FakeCountryModel
+    {
+        private $currency;
+
+        public function where($where) { $this->currency = $where['currency']; return $this; }
+        public function find() { return $this->select()[0] ?? null; }
+        public function select()
+        {
+            return $this->currency === 'PKR' ? array(array('id' => 3)) : array();
+        }
+    }
+
     function M($name)
     {
+        if ($name === 'Country') {
+            return new FakeCountryModel();
+        }
         if ($name !== 'Member') {
             throw new \RuntimeException('Unexpected database table: ' . $name);
         }
@@ -191,6 +206,10 @@ namespace {
         {
             return parent::sendBroadcastBatch($batch, $text, $photo, $fileId);
         }
+        public function parseCommand($text)
+        {
+            return $this->parseBroadcastCommand($text);
+        }
     }
 
     function same($expected, $actual, $message)
@@ -249,16 +268,44 @@ namespace {
     }
 
     $tests = array();
-    $tests['country one filtering excludes bound groups in other countries'] = function () {
-        list($controller) = broadcast(array(
+    $tests['multiline PKR command targets only PKR with invisible separators'] = function () {
+        $controller = new TestBroadcastController();
+        $message = "🇵🇰 巴基斯坦通道状态:\n\n各位老板，请注意！\n\n👩\u{200D}💻 代收正常";
+        $members = array(
             array('telegram_id' => '-1', 'country_id' => 1),
-            array('telegram_id' => '-2', 'country_id' => 2),
-            array('telegram_id' => '-3', 'country_id' => 1),
-            array('telegram_id' => '-4', 'country_id' => 3)
-        ));
-        same(array('-1', '-3'), array_column(attempts($controller), 'chat_id'), 'only country one groups receive broadcast');
-        same(1, Fixture::$queries[0]['country_id'], 'recipient query preserves country condition');
-        counts(2, 2, 0, 0);
+            array('telegram_id' => '-2', 'country_id' => 3),
+            array('telegram_id' => '-3', 'country_id' => 3),
+            array('telegram_id' => '-4', 'country_id' => 2)
+        );
+        foreach (array(' ', "\u{200B}", "\u{200E} ", "\u{FEFF} ", "\u{00A0}", "\n") as $separator) {
+            $command = "/qunfa pkr" . $separator . $message;
+            $request = $controller->parseCommand($command);
+            same(array('text' => $message, 'currency' => 'PKR'), $request, 'extract currency, preserve message');
+            list($recipientController) = broadcast($members, $request);
+            same(array('-2', '-3'), array_column(attempts($recipientController), 'chat_id'), 'PKR groups receive broadcast');
+            same(array('in', array(3)), Fixture::$queries[0]['country_id'], 'recipient query filters by country ID');
+            same($message, $recipientController->batches[0]['text'], 'sent text omits currency prefix');
+            same('PKR', summary()['currency'], 'log records currency for verification');
+        }
+        same(array('text' => $message, 'currency' => 'PKR'),
+            $controller->parseCommand("\u{FEFF}/qunfa\u{200B}P\u{200E}KR " . $message),
+            'ignore hidden formatting inside command prefix and currency');
+        list($recipientController) = broadcast($members, $controller->parseCommand('/qunfa ' . $message));
+        same(array('-1', '-2', '-3', '-4'), array_column(attempts($recipientController), 'chat_id'), 'no currency sends to all bound groups');
+        same(null, summary()['currency'], 'log records no country filter');
+    };
+    $tests['unknown currency cannot trigger a broadcast to all groups'] = function () {
+        $controller = new TestBroadcastController();
+        try {
+            $controller->parseCommand("/qunfa XYZ\u{200B} 通知");
+            throw new \RuntimeException('expected validation to reject unknown currency');
+        } catch (\InvalidArgumentException $e) {
+            same(true, strpos($e->getMessage(), 'XYZ') !== false, 'validation identifies unknown currency');
+        }
+        list($controller, $result) = broadcast(array('-1'), array('text' => '通知', 'currency' => 'XYZ'));
+        same(false, $result, 'unknown worker currency fails');
+        same(0, Fixture::$selects, 'worker never queries all recipients');
+        same(array(), $controller->batches, 'unknown currency sends nothing');
     };
     $tests['1001 unique groups, deduplication and ten requests per second'] = function () {
         list($controller, $result) = broadcast(array_merge(ids(1001), array(' -1 ', '-1001', '', '   ')));
