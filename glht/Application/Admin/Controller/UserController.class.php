@@ -1224,6 +1224,10 @@ class UserController extends BaseController
                 if (!isset($u['password']) || !$u['password']) {
                     $this->ajaxReturn(array("status" => 0, "msg" => '请输入登录密码'));
                 }
+                $u['username'] = trim($u['username']);
+                if ($u['username'] === '') {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '用户名不能为空']);
+                }
                 $member = M('Member');
                 if ($member->where(['username' => $u['username']])->getField('id')) {
                     $this->ajaxReturn(['status' => 0, 'msg' => '用户名已存在']);

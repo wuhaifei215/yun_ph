@@ -1013,6 +1013,10 @@ class AgentController extends BaseController
             if ($userid) {
                 $res = M('Member')->where(['id' => $userid])->save($u);
             } else {
+                $u['username'] = trim($u['username']);
+                if ($u['username'] === '') {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '用户名不能为空']);
+                }
                 $member = M('Member');
                 if ($member->where(['username' => $u['username']])->getField('id')) {
                     $this->ajaxReturn(['status' => 0, 'msg' => '用户名已存在']);
