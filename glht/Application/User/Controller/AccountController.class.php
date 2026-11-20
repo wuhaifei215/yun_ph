@@ -68,8 +68,20 @@ class AccountController extends UserController
                 }
             }
             $p = I('post.');
+            // 金额只能是普通正十进制字符串，不能作为 SQL 表达式执行。
+            $bgmoney = isset($p['money']) ? $p['money'] : null;
+            if (!is_string($bgmoney)
+                || !preg_match('/\A(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,4})?\z/', $bgmoney)
+                || bccomp($bgmoney, '0', 4) <= 0) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '转账金额格式错误']);
+                return;
+            }
+            if (!isset($p['toUsername']) || !is_string($p['toUsername']) || $p['toUsername'] === '') {
+                $this->ajaxReturn(['status' => 0, 'msg' => '请填写目标商户']);
+                return;
+            }
 
-            if(strtolower($p['fromUsername']) == strtolower($p['toUsername'])){
+            if(strtolower($this->fans['username']) == strtolower($p['toUsername'])){
                 UserLogService::write(3, '商户内转', '原因：转出商户与目标商户相同');
                 $this->ajaxReturn(['status' => 0, 'msg' => "转出商户与目标商户相同"]);
             }
@@ -102,72 +114,93 @@ class AccountController extends UserController
 
                 }
             }
-            M()->startTrans();
-            $bgmoney = $p['money'];
-            $info = M("Member")->where(["id" => $userid])->lock(true)->find();
-            $info2 = M("Member")->where(["id" => $toUserid])->lock(true)->find();
-            if (empty($info)) {
-                M()->rollback();
-                UserLogService::write(3, '商户内转', '原因：商户不存在');
-                $this->ajaxReturn(['status' => 0, 'msg' => '商户不存在']);
+            if ((int) $userid === (int) $toUserid) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '转出商户与目标商户相同']);
+                return;
             }
-            if (empty($info2)) {
-                M()->rollback();
-                UserLogService::write(3, '商户内转', '原因：目标商户不存在');
-                $this->ajaxReturn(['status' => 0, 'msg' => '目标商户不存在']);
-            }
-            if (($info['balance_php'] - $bgmoney) < 0) {
-                M()->rollback();
-                UserLogService::write(3, '商户内转', '原因：商户余额不足');
-                $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "，不能完成减金操作"]);
-            }
-            $where['id'] = $userid;
-            $data["balance_php"] = array('exp', "balance_php-" . $bgmoney);
-            $gmoney = $info['balance_php'] - $bgmoney;
-            $res1 = M('Member')->where($where)->save($data);
-            UserLogService::write(3, '商户内转', '减少商户(' . $userid . ')可用余额');
+            try {
+                M()->startTrans();
+                // 固定加锁顺序，避免两个账户互相转账时交叉等待。
+                $locked = [];
+                $lockIds = [(int) $userid, (int) $toUserid];
+                sort($lockIds, SORT_NUMERIC);
+                foreach ($lockIds as $lockId) {
+                    $locked[$lockId] = M('Member')->where(['id' => $lockId])->lock(true)->find();
+                }
+                $info = $locked[(int) $userid];
+                $info2 = $locked[(int) $toUserid];
+                if (empty($info)) {
+                    M()->rollback();
+                    UserLogService::write(3, '商户内转', '原因：商户不存在');
+                    $this->ajaxReturn(['status' => 0, 'msg' => '商户不存在']);
+                }
+                if (empty($info2)) {
+                    M()->rollback();
+                    UserLogService::write(3, '商户内转', '原因：目标商户不存在');
+                    $this->ajaxReturn(['status' => 0, 'msg' => '目标商户不存在']);
+                }
+                if (bccomp($info['balance_php'], $bgmoney, 4) < 0) {
+                    M()->rollback();
+                    UserLogService::write(3, '商户内转', '原因：商户余额不足');
+                    $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "，不能完成减金操作"]);
+                }
+                $where['id'] = $userid;
+                $gmoney = bcsub($info['balance_php'], $bgmoney, 4);
+                // 普通字段值由 ThinkPHP 参数绑定，禁止使用 exp 拼接输入。
+                $data['balance_php'] = $gmoney;
+                $res1 = M('Member')->where($where)->save($data);
+                UserLogService::write(3, '商户内转', '减少商户(' . $userid . ')可用余额');
 
-            $where['id'] = $toUserid;
-            $data2["balance_php"] = array('exp', "balance_php+" . $bgmoney);
-            $gmoney2 = $info2['balance_php'] + $bgmoney;
-            $res2 = M('Member')->where($where)->save($data2);
-            UserLogService::write(3, '商户内转', '增加商户(' . $userid . ')可用余额');
+                $where['id'] = $toUserid;
+                $gmoney2 = bcadd($info2['balance_php'], $bgmoney, 4);
+                if (bccomp($gmoney2, '99999999999.9999', 4) > 0) {
+                    throw new \RuntimeException('Recipient balance overflow');
+                }
+                $data2['balance_php'] = $gmoney2;
+                $res2 = M('Member')->where($where)->save($data2);
+                UserLogService::write(3, '商户内转', '增加商户(' . $userid . ')可用余额');
 
-            $orderid = $userid . 'TO' . $toUserid . date("YmdHis");
-            //2,记录流水订单号
-            $arrayField = array(
-                "userid" => $userid,
-                "ymoney" => $info['balance_php'],
-                "money" => $bgmoney,
-                "gmoney" => $gmoney,
-                "datetime" => date("Y-m-d H:i:s"),
-                "tongdao" => '',
-                "transid" => $orderid,
-                "orderid" => $orderid,
-                "lx" => 20,
-                'contentstr' => '商户内转，向商户(' . $toUserid+10000 . ')' . $info2['username'] . '转出',
-            );
-            $res3 = moneychangeadd($arrayField);
-            //2,记录流水订单号
-            $arrayField2 = array(
-                "userid" => $toUserid,
-                "ymoney" => $info2['balance_php'],
-                "money" => $bgmoney,
-                "gmoney" => $gmoney2,
-                "datetime" => date("Y-m-d H:i:s"),
-                "tongdao" => '',
-                "transid" => $orderid,
-                "orderid" => $orderid,
-                "lx" => 20,
-                'contentstr' => '商户内转，由商户(' . $userid+10000 . ')' . $info['username'] . '转入',
-            );
-            $res4 = moneychangeadd($arrayField2);
-            if (!$res1 || !$res2 || !$res3 || !$res4) {
+                $orderid = $userid . 'TO' . $toUserid . date("YmdHis");
+                //2,记录流水订单号
+                $arrayField = array(
+                    "userid" => $userid,
+                    "ymoney" => $info['balance_php'],
+                    "money" => $bgmoney,
+                    "gmoney" => $gmoney,
+                    "datetime" => date("Y-m-d H:i:s"),
+                    "tongdao" => '',
+                    "transid" => $orderid,
+                    "orderid" => $orderid,
+                    "lx" => 20,
+                    'contentstr' => '商户内转，向商户(' . ($toUserid + 10000) . ')' . $info2['username'] . '转出',
+                );
+                $res3 = moneychangeadd($arrayField);
+                //2,记录流水订单号
+                $arrayField2 = array(
+                    "userid" => $toUserid,
+                    "ymoney" => $info2['balance_php'],
+                    "money" => $bgmoney,
+                    "gmoney" => $gmoney2,
+                    "datetime" => date("Y-m-d H:i:s"),
+                    "tongdao" => '',
+                    "transid" => $orderid,
+                    "orderid" => $orderid,
+                    "lx" => 20,
+                    'contentstr' => '商户内转，由商户(' . ($userid + 10000) . ')' . $info['username'] . '转入',
+                );
+                $res4 = moneychangeadd($arrayField2);
+                if (!$res1 || !$res2 || !$res3 || !$res4) {
+                    M()->rollback();
+                    UserLogService::write(3, '商户内转', '转账失败');
+                    $this->ajaxReturn(['status' => 0, 'msg' => '转账失败']);
+                }
+                M()->commit();
+            } catch (\Throwable $error) {
                 M()->rollback();
-                UserLogService::write(3, '商户内转', '转账失败');
-                $this->ajaxReturn(['status' => 0, 'msg' => '转账失败']);
+                \Think\Log::write('Merchant transfer failed: ' . get_class($error), 'ERR');
+                $this->ajaxReturn(['status' => 0, 'msg' => '转账失败，请稍后重试']);
+                return;
             }
-            M()->commit();
             UserLogService::write(3, '商户内转', '转账成功');
 
             $this->sendTelegramForMoneyChange($info['telegram_id'], $bgmoney, ($info2['id'] + 10000) . '-' . $info2['username'], 1);     //转出
@@ -194,6 +227,22 @@ class AccountController extends UserController
             $userid = session('user_auth.uid');
 
             $p = I('post.');
+            // 金额只能是普通正十进制字符串，不能作为 SQL 表达式执行。
+            $bgmoney = isset($p['money']) ? $p['money'] : null;
+            if (!is_string($bgmoney)
+                || !preg_match('/\A(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,4})?\z/', $bgmoney)
+                || bccomp($bgmoney, '0', 4) <= 0) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '转账金额格式错误']);
+                return;
+            }
+            if (!isset($p['toUsername']) || !is_string($p['toUsername']) || $p['toUsername'] === '') {
+                $this->ajaxReturn(['status' => 0, 'msg' => '请填写目标商户']);
+                return;
+            }
+            if (!isset($p['fromUsername']) || !is_string($p['fromUsername']) || $p['fromUsername'] === '') {
+                $this->ajaxReturn(['status' => 0, 'msg' => '请填写转出商户']);
+                return;
+            }
             if(strtolower($p['fromUsername']) == strtolower($p['toUsername'])){
                 UserLogService::write(3, '商户内转', '原因：转出商户与目标商户相同');
                 $this->ajaxReturn(['status' => 0, 'msg' => "转出商户与目标商户相同"]);
@@ -261,74 +310,95 @@ class AccountController extends UserController
 
             }
 
-            M()->startTrans();
-            $bgmoney = $p['money'];
-            $info = M("Member")->where(["id" => $fromUserid])->lock(true)->find();
-            $info2 = M("Member")->where(["id" => $toUserid])->lock(true)->find();
-            if (empty($info)) {
-                M()->rollback();
-                UserLogService::write(3, '商户内转', '原因：商户不存在');
-                $this->ajaxReturn(['status' => 0, 'msg' => '商户不存在']);
+            if ((int) $fromUserid === (int) $toUserid) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '转出商户与目标商户相同']);
+                return;
             }
-            if (empty($info2)) {
-                M()->rollback();
-                UserLogService::write(3, '商户内转', '原因：目标商户不存在');
-                $this->ajaxReturn(['status' => 0, 'msg' => '目标商户不存在']);
-            }
-            if (($info['balance_php'] - $bgmoney) < 0) {
-                M()->rollback();
-                UserLogService::write(3, '商户内转', '原因：商户余额不足');
-                $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "，不能完成减金操作"]);
-            }
-            $where['id'] = $fromUserid;
-            $data["balance_php"] = array('exp', "balance_php-" . $bgmoney);
-            $gmoney = $info['balance_php'] - $bgmoney;
-            $res1 = M('Member')->where($where)->save($data);
-            UserLogService::write(3, '商户内转', '减少商户 (' . $fromUserid . ') 可用余额');
+            try {
+                M()->startTrans();
+                // 固定加锁顺序，避免两个账户互相转账时交叉等待。
+                $locked = [];
+                $lockIds = [(int) $fromUserid, (int) $toUserid];
+                sort($lockIds, SORT_NUMERIC);
+                foreach ($lockIds as $lockId) {
+                    $locked[$lockId] = M('Member')->where(['id' => $lockId])->lock(true)->find();
+                }
+                $info = $locked[(int) $fromUserid];
+                $info2 = $locked[(int) $toUserid];
+                if (empty($info)) {
+                    M()->rollback();
+                    UserLogService::write(3, '商户内转', '原因：商户不存在');
+                    $this->ajaxReturn(['status' => 0, 'msg' => '商户不存在']);
+                }
+                if (empty($info2)) {
+                    M()->rollback();
+                    UserLogService::write(3, '商户内转', '原因：目标商户不存在');
+                    $this->ajaxReturn(['status' => 0, 'msg' => '目标商户不存在']);
+                }
+                if (bccomp($info['balance_php'], $bgmoney, 4) < 0) {
+                    M()->rollback();
+                    UserLogService::write(3, '商户内转', '原因：商户余额不足');
+                    $this->ajaxReturn(['status' => 0, 'msg' => "账上余额不足" . $bgmoney . "，不能完成减金操作"]);
+                }
+                $where['id'] = $fromUserid;
+                $gmoney = bcsub($info['balance_php'], $bgmoney, 4);
+                // 普通字段值由 ThinkPHP 参数绑定，禁止使用 exp 拼接输入。
+                $data['balance_php'] = $gmoney;
+                $res1 = M('Member')->where($where)->save($data);
+                UserLogService::write(3, '商户内转', '减少商户 (' . $fromUserid . ') 可用余额');
 
-            $where['id'] = $toUserid;
-            $data2["balance_php"] = array('exp', "balance_php+" . $bgmoney);
-            $gmoney2 = $info2['balance_php'] + $bgmoney;
-            $res2 = M('Member')->where($where)->save($data2);
-            UserLogService::write(3, '商户内转', '增加商户 (' . $toUserid . ') 可用余额');
+                $where['id'] = $toUserid;
+                $gmoney2 = bcadd($info2['balance_php'], $bgmoney, 4);
+                if (bccomp($gmoney2, '99999999999.9999', 4) > 0) {
+                    throw new \RuntimeException('Recipient balance overflow');
+                }
+                $data2['balance_php'] = $gmoney2;
+                $res2 = M('Member')->where($where)->save($data2);
+                UserLogService::write(3, '商户内转', '增加商户 (' . $toUserid . ') 可用余额');
 
-            $orderid = $fromUserid . 'TO' . $toUserid . date("YmdHis");
-            $fromUid = 10000 + $fromUserid;
-            $touid = 10000 + $toUserid;
-            //2,记录流水订单号
-            $arrayField = array(
-                "userid" => $fromUserid,
-                "ymoney" => $info['balance_php'],
-                "money" => $bgmoney,
-                "gmoney" => $gmoney,
-                "datetime" => date("Y-m-d H:i:s"),
-                "tongdao" => '',
-                "transid" => $orderid,
-                "orderid" => $orderid,
-                "lx" => 20,
-                'contentstr' => '商户内转，向商户(' . $touid . ')' . $info2['username'] . ' 转出',
-            );
-            $res3 = moneychangeadd($arrayField);
-            //2,记录流水订单号
-            $arrayField2 = array(
-                "userid" => $toUserid,
-                "ymoney" => $info2['balance_php'],
-                "money" => $bgmoney,
-                "gmoney" => $gmoney2,
-                "datetime" => date("Y-m-d H:i:s"),
-                "tongdao" => '',
-                "transid" => $orderid,
-                "orderid" => $orderid,
-                "lx" => 20,
-                'contentstr' => '商户内转，由商户(' . $fromUid . ') ' . $info['username'] . ' 转入',
-            );
-            $res4 = moneychangeadd($arrayField2);
-            if (!$res1 || !$res2 || !$res3 || !$res4) {
+                $orderid = $fromUserid . 'TO' . $toUserid . date("YmdHis");
+                $fromUid = 10000 + $fromUserid;
+                $touid = 10000 + $toUserid;
+                //2,记录流水订单号
+                $arrayField = array(
+                    "userid" => $fromUserid,
+                    "ymoney" => $info['balance_php'],
+                    "money" => $bgmoney,
+                    "gmoney" => $gmoney,
+                    "datetime" => date("Y-m-d H:i:s"),
+                    "tongdao" => '',
+                    "transid" => $orderid,
+                    "orderid" => $orderid,
+                    "lx" => 20,
+                    'contentstr' => '商户内转，向商户(' . $touid . ')' . $info2['username'] . ' 转出',
+                );
+                $res3 = moneychangeadd($arrayField);
+                //2,记录流水订单号
+                $arrayField2 = array(
+                    "userid" => $toUserid,
+                    "ymoney" => $info2['balance_php'],
+                    "money" => $bgmoney,
+                    "gmoney" => $gmoney2,
+                    "datetime" => date("Y-m-d H:i:s"),
+                    "tongdao" => '',
+                    "transid" => $orderid,
+                    "orderid" => $orderid,
+                    "lx" => 20,
+                    'contentstr' => '商户内转，由商户(' . $fromUid . ') ' . $info['username'] . ' 转入',
+                );
+                $res4 = moneychangeadd($arrayField2);
+                if (!$res1 || !$res2 || !$res3 || !$res4) {
+                    M()->rollback();
+                    UserLogService::write(3, '商户内转', '转账失败');
+                    $this->ajaxReturn(['status' => 0, 'msg' => '转账失败']);
+                }
+                M()->commit();
+            } catch (\Throwable $error) {
                 M()->rollback();
-                UserLogService::write(3, '商户内转', '转账失败');
-                $this->ajaxReturn(['status' => 0, 'msg' => '转账失败']);
+                \Think\Log::write('Merchant transfer failed: ' . get_class($error), 'ERR');
+                $this->ajaxReturn(['status' => 0, 'msg' => '转账失败，请稍后重试']);
+                return;
             }
-            M()->commit();
             UserLogService::write(3, '商户内转', '转账成功');
 
             $this->sendTelegramForMoneyChange($info['telegram_id'], $bgmoney, ($info2['id'] + 10000) . '-' . $info2['username'], 1);     //转出
