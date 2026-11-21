@@ -970,15 +970,54 @@ class StatisticsController extends BaseController
         return $money;
     }
 
-    public function analysis() {
-
-        $date = urldecode(I("request.date", '' , 'string,strip_tags,htmlspecialchars'));
-        if(!$date) {//默认今日
-            $date = date('Y-m-d');
+    private function parseAnalysisDate($value)
+    {
+        if (!preg_match('/\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/', $value, $parts)
+            || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+            return null;
         }
-        $this->assign('date', $date);
-        $startTime = strtotime($date);
-        $endTime = $startTime+60*60*24-1;
+        return \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    }
+
+    public function analysis() {
+        $date = I('request.date', '', false);
+        $dateRange = I('request.dateRange', '', false);
+        if (!is_string($date) || !is_string($dateRange)) {
+            $this->error('日期格式错误');
+        }
+
+        $today = new \DateTimeImmutable('today');
+        $date = trim($date);
+        $day = $date === '' ? $today : $this->parseAnalysisDate($date);
+        if ($day === null) {
+            $this->error('日期格式错误');
+        }
+
+        $dateRange = trim($dateRange);
+        if ($dateRange === '') {
+            $rangeStart = $today->modify('-30 days');
+            $rangeEnd = $today;
+        } else {
+            $dates = array_map('trim', explode('|', $dateRange));
+            if (count($dates) !== 2) {
+                $this->error('日期范围错误');
+            }
+            $rangeStart = $this->parseAnalysisDate($dates[0]);
+            $rangeEnd = $this->parseAnalysisDate($dates[1]);
+            if ($rangeStart === null || $rangeEnd === null || $rangeStart >= $rangeEnd) {
+                $this->error('日期范围错误');
+            }
+            if ($rangeStart->diff($rangeEnd)->days > 30) {
+                $this->error('日期相隔天数不得大于30天');
+            }
+        }
+
+        $firstday = $rangeStart->format('Y-m-d');
+        $lastday = $rangeEnd->format('Y-m-d');
+        $this->assign('date', $day->format('Y-m-d'));
+        $this->assign('dateRange', $firstday . ' | ' . $lastday);
+        $startTime = $day->getTimestamp();
+        $endTime = $startTime + 86400 - 1;
         //订单金额
         $total_success_amount = M('order')->where(['pay_status'=>['in', '1,2'], 'pay_applydate' => ['between', [$startTime, $endTime]]])->sum('pay_amount');
 
@@ -1101,27 +1140,12 @@ class StatisticsController extends BaseController
         }
 
         //30天订单曲线图
-        $dateRange = urldecode(I("request.dateRange", '', 'trim,string,strip_tags,htmlspecialchars'));
-        if ($dateRange) {
-            list($firstday, $lastday)  = explode('|', $dateRange);
-            $time_diff = strtotime($lastday) - strtotime($firstday);
-            if($time_diff <=0) {
-                $this->error('日期范围错误');
-            }
-            if($time_diff/86400>30) {
-                $this->error('日期相隔天数不得大于30天');
-            }
-        }
-        if(!isset($firstday) || !$firstday) {
-            $firstday = date('Y-m-d', strtotime("-30 day"));
-            $lastday = date('Y-m-d');
-            $dateRange = $firstday.' | '.$lastday;
-        }
-        $this->assign('dateRange', $dateRange);
-        $sql = "SELECT SUM( pay_actualamount ) AS total, FROM_UNIXTIME( pay_applydate,  '%Y-%m-%d' ) AS DATETIME
-        FROM pay_order WHERE pay_applydate >= UNIX_TIMESTAMP(  '".$firstday."' ) AND pay_applydate <= UNIX_TIMESTAMP(  '".
-            $lastday."' ) AND pay_status>=1  GROUP BY DATETIME";
-        $ordertotal = M('Order')->query($sql);
+        $ordertotal = M('Order')
+            ->field(array('SUM(pay_actualamount) AS total', "FROM_UNIXTIME(pay_applydate, '%Y-%m-%d') AS datetime"))
+            ->where('pay_applydate >= UNIX_TIMESTAMP(:range_start) AND pay_applydate <= UNIX_TIMESTAMP(:range_end) AND pay_status >= 1')
+            ->bind(array(':range_start' => $firstday, ':range_end' => $lastday))
+            ->group('datetime')
+            ->select();
         $chartData = $category ='';
         foreach($ordertotal as $k => $v) {
             $category .= date('Ymd',strtotime($v['datetime'])). ',';
