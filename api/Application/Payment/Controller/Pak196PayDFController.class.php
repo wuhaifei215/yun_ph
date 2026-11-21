@@ -74,17 +74,10 @@ class Pak196PayDFController extends PaymentController
         }catch (\Exception $e) {
             // var_dump($e);
         }
-        // log_place_order($this->code, $data['orderid'] . "----状态：", $result['status']);    //日志
-        switch ($result['code']) {
-            case 0:
-                $return = ['status' => 1, 'msg' => '申请正常'];
-                break;
-            default:
-                $return = ['status' => 0, 'msg' => $result['msg']];
-//                $return = ['status' => 3, 'msg' => '申请失败--'. $result['msg']];
-                break;
+        if (in_array($result['code'] ?? null, [0, '0'], true)) {
+            return ['status' => 1, 'msg' => '申请正常'];
         }
-        return $return;
+        return ['status' => 0, 'msg' => $result['msg'] ?? '上游提交结果未确认'];
     }
 
     public function notifyurl()
