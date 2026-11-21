@@ -2586,7 +2586,7 @@ class WithdrawalController extends UserController
                         $data["cldatetime"] = date("Y-m-d H:i:s");
                         $data["memo"]       = $reject_reason;
                         //修改代付的数据
-                        $res = M('wttklist')->where(['id' => $withdraw['df_id'], 'status' => 0])->save($data);
+                        $res = M('wttklist')->where(['id' => $withdraw['df_id'], 'status' => ['eq', '0']])->save($data);
                         if ($res) {
                             M()->commit();
                             UserLogService::write(3, '驳回商户代付成功', 'ID：'.$id);

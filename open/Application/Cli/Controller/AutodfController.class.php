@@ -322,7 +322,7 @@ class AutodfController extends Controller
     //查询
     private function doQuery() {
 
-        $lists = M('Wttklist')->where(['status' => 1])->order('id asc, auto_query_num asc')->limit(0,10)->select();
+        $lists = M('Wttklist')->where(['status' => ['eq', '1']])->order('id asc, auto_query_num asc')->limit(0,10)->select();
         Log::record("本次计划任务查询\n".count($lists).'个订单', Log::INFO);
         echo "本次计划任务查询".count($lists).'个订单';
         $success = 0;

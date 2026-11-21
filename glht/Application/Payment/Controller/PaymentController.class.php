@@ -193,28 +193,32 @@ class PaymentController extends Controller
     public function changeStatus($id, $status = 1, $return,$table='Wttklist'){
         $redis = $this->redis_connect();
         if($redis->get('changestatus' . $status . $id)){
-            return;
+            return false;
         }
         $redis->set('changestatus' . $status . $id,'1',120);
         
-        $where = ['id'=>$id, 'status'=>['in', '0,1']];
+        $where = ['id' => $id, 'status' => ['in', ['0', '1']]];
 	    //处理成功返回的数据
         $Wttklist = D('Wttklist');
-        $withdraw = $Wttklist->table($table)->where($where)->find();
+        $withdraw = $Wttklist->table($table)->master(true)->where($where)->find();
         if(!$withdraw || empty($withdraw)){
-            return;
+            return false;
         }
-        $memo = $withdraw['memo'];
         $data = array();
+        if (in_array((string) $status, ['1', '2', '3'], true)) {
+            $data = array_intersect_key($return, array_flip([
+                'df_id', 'code', 'df_name', 'channel_mch_id', 'cost_rate', 'cost', 'rate_type',
+            ]));
+        }
 		switch($status){
 			case 1:
 				//提交代付成功
-			   $data['status'] = 1;
+			   $data['status'] = '1';
 			   $data['memo']  = '申请成功！-'. $return['memo']. date('Y-m-d H:i:s');
 			   break;
 			case 2:
 				 //支付成功
-			   $data['status'] = 2;
+			   $data['status'] = '2';
 			   $data['cldatetime'] = date('Y-m-d H:i:s', time());
 			   $data['memo']  = '代付成功！';
 			   break;
@@ -223,14 +227,24 @@ class PaymentController extends Controller
 			     try {
 			        $contentstr = '失败';
                     M()->startTrans();
+                    $withdraw = $Wttklist->table($table)->master(true)->where($where)->lock(true)->find();
+                    if (!$withdraw) {
+                        M()->rollback();
+                        return false;
+                    }
     				 //各种失败未返回 并退回金额
                     $Member     = M('Member');
                     $memberInfo = $Member->where(['id' => $withdraw['userid']])->lock(true)->find();
-                    if(getPaytypeCurrency($withdraw['paytype']) ==='PHP'){        //菲律宾余额
+                    $currency = getPaytypeCurrency($withdraw['paytype']);
+                    if (!$memberInfo || !in_array($currency, ['PHP', 'INR'], true)) {
+                        M()->rollback();
+                        return false;
+                    }
+                    if($currency === 'PHP'){        //菲律宾余额
                         $res1 = $Member->where(['id' => $withdraw['userid']])->save(['balance_php' => array('exp', "balance_php+{$withdraw['tkmoney']}")]);
                         $ymoney = $memberInfo['balance_php'];
                     }
-                    if(getPaytypeCurrency($withdraw['paytype']) ==='INR'){        //菲律宾余额
+                    if($currency === 'INR'){        //菲律宾余额
                         $res1 = $Member->where(['id' => $withdraw['userid']])->save(['balance_inr' => array('exp', "balance_inr+{$withdraw['tkmoney']}")]);
                         $ymoney = $memberInfo['balance_inr'];
                     }
@@ -255,10 +269,10 @@ class PaymentController extends Controller
                     $sxf_re = true;
                     //代付驳回退回手续费
                     if ($withdraw['df_charge_type'] && $withdraw['sxfmoney']>0) {
-                        if(getPaytypeCurrency($withdraw['paytype']) ==='PHP'){        //菲律宾余额
+                        if($currency === 'PHP'){        //菲律宾余额
                             $res3 = $Member->where(['id' => $withdraw['userid']])->save(['balance_php' => array('exp', "balance_php+{$withdraw['sxfmoney']}")]);
                         }
-                        if(getPaytypeCurrency($withdraw['paytype']) ==='INR'){        //菲律宾余额
+                        if($currency === 'INR'){        //菲律宾余额
                             $res3 = $Member->where(['id' => $withdraw['userid']])->save(['balance_inr' => array('exp', "balance_inr+{$withdraw['sxfmoney']}")]);
                         }
                         if (!$res3) {
@@ -285,40 +299,45 @@ class PaymentController extends Controller
                     }
     				$message = isset($return['memo'])?$return['memo']:'代付失败！';
     				
-    			    $data['status'] = 4;
+                    $data['status'] = '4';
     			    $data['cldatetime'] = date('Y-m-d H:i:s', time());
     			    $data['memo']  = $message;
     			 //   log_place_order( 'DFadd_error', $withdraw['orderid'], '$res1:' . $res1);    //日志
     			 //   log_place_order( 'DFadd_error', $withdraw['orderid'], '$res2:' . $res2);    //日志
     			 //   log_place_order( 'DFadd_error', $withdraw['orderid'], '$sxf_re:' . $sxf_re);    //日志
     			    
-                    if($res1 && $res2 && $sxf_re === true){
+                    if ($res1 && $res2 && $sxf_re === true && $Wttklist->table($table)->where($where)->save($data)) {
                     // log_place_order( 'DFadd_error', $withdraw['orderid'],   11111);    //日志
-            		    M()->commit();
+                        $ad = M()->commit();
             		}else{
                         log_place_order( 'DFadd_error', $withdraw['orderid'],   '数据回滚了');    //日志
             		    M()->rollback();
+                        return false;
             		}
-			    } catch (\Exception $e) {
+			    } catch (\Throwable $e) {
+                    M()->rollback();
                     log_place_order( 'DFadd_error', $withdraw['orderid'] . '$e',  $e);    //日志
+                    return false;
                 }
 			    break;
 			default:
 				 //订单状态不改变
-				 $sta = $Wttklist->table($table)->where(['id' => $id])->getField('status');
-				 $data['status'] = $sta;
 				 $data['memo']  = '状态不改变！-'. $return['memo']. date('Y-m-d H:i:s');
 				 break;
 		}
-        $ad = $Wttklist->table($table)->where($where)->save($data);
+        if ($status != 3) {
+            $ad = $Wttklist->table($table)->where($where)->save($data);
+        }
+        if (!$ad) {
+            return false;
+        }
         if($status == 2 || $status == 3){
-            $withdraw['memo'] = $data['memo'];
-            $withdraw['status'] = $data['status'];
+            $withdraw = array_replace($withdraw, $data);
             $redis->set($withdraw['orderid'],json_encode($withdraw),3600 * 2);
             // $redis->rPush('notifyList_DF', $withdraw['orderid']);
             Automatic_Notify($withdraw['orderid']);
         }
-        return;
+        return true;
 	}
     // protected function handle($id, $status = 1, $return, $tableName = ''){
     //     $redis = $redis_connect();

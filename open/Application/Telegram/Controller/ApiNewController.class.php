@@ -241,7 +241,7 @@ class ApiNewController extends Controller
                 $date = date('Ymd', strtotime(substr($str[1], 1, 8)));  //获取订单日期
                 $table = $Wttklist->getRealTableName($date);
                 //确认该订单为未处理订单
-                $wttkData = $Wttklist->table($table)->where(['orderid'=>$str[1], 'status'=>'0'])->find();
+                $wttkData = $Wttklist->table($table)->where(['orderid' => $str[1], 'status' => ['eq', '0']])->find();
                 if(empty($wttkData) || !$wttkData){
                     log_place_order($this->code . '_callback_query', "订单状态异常", $str[1]);    //日志
                     log_place_order($this->code . '_callback_query', "sql", $Wttklist->table($table)->getLastSql());    //日志

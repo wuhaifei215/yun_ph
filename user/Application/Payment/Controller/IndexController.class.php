@@ -31,13 +31,14 @@ class IndexController extends PaymentController{
 
         //根据操作查询不同状态的订单
         if ($post_data['opt'] == 'exec') {
-            $status = 0;
+            // status 是 ENUM，用字符串匹配状态值。
+            $status = ['eq', '0'];
         } else {
-            $status = ['in', '1, 4'];
+            $status = ['in', ['1', '4']];
         }
         $where = ['id'=>['in', $post_data['id']], 'status'=>$status];
 
-        $tableName ='Wttklist';
+        $wttk_lists = [];
         $Wttklistmodel = D('Wttklist');
         $tables = $Wttklistmodel->getTables();
         foreach ($tables as $v){
@@ -47,7 +48,14 @@ class IndexController extends PaymentController{
                 break;
             }
         }
-        // $wttk_lists = $this->selectOrder($where);
+        if (empty($wttk_lists)) {
+            $message = '未找到符合当前操作状态的代付订单，请刷新列表并核对订单状态。';
+            if ($post_data['opt'] == 'exec') {
+                session('admin_submit_df', null);
+                $this->ajaxReturn(['status' => 0, 'msg' => $message]);
+            }
+            showError($message);
+        }
 
         $post_data['code'] = $post_data['opt'] == 'exec'?$post_data['code']:$wttk_lists[0]['df_id'];
         //获取要代付的通道信息
@@ -67,7 +75,9 @@ class IndexController extends PaymentController{
         //解锁锁定时间超过5分钟的代付（提交失败导致不解锁的）
         $expire_time = time()-300;
 
-        $Wttklistmodel->table($tableName)->where('`df_lock`=1 AND `status`=0 AND `lock_time`>0 AND `lock_time`<'.$expire_time)->setField('df_lock', 0);
+        $Wttklistmodel->table($tableName)
+            ->where(['df_lock' => 1, 'status' => ['eq', '0'], 'lock_time' => [['gt', 0], ['lt', $expire_time]]])
+            ->setField('df_lock', 0);
         if( count($wttk_lists)<= 15){
             $fp = fopen($file, "r");
             foreach($wttk_lists as $k => $v){
@@ -76,7 +86,9 @@ class IndexController extends PaymentController{
                     if (flock($fp, LOCK_EX)) {
                         if ($opt == 'Exec') {
                             //加锁防止重复提交
-                            $res = $Wttklistmodel->table($tableName)->where(['id' => $v['id'], 'df_lock' => 0])->save(['df_lock' => 1, 'lock_time' => time()]);
+                            $res = $Wttklistmodel->table($tableName)
+                                ->where(['id' => $v['id'], 'status' => ['eq', '0'], 'df_lock' => 0])
+                                ->save(['df_lock' => 1, 'lock_time' => time()]);
                             if (!$res) {
                                 Log::record("ID：".$v['id']."加锁失败", Log::INFO);
                                 continue;
@@ -134,7 +146,7 @@ class IndexController extends PaymentController{
 
     //定时任务-查询上游代付订单
     public function evenQuery(){
-        $where = ['status'=>1];
+        $where = ['status' => ['eq', '1']];
         $tableName ='';
         $Wttklistmodel = D('Wttklist');
         $tables = $Wttklistmodel->getTables();
@@ -145,7 +157,9 @@ class IndexController extends PaymentController{
                 break;
             }
         }
-        // $wttk_lists = $this->selectOrder($where);
+        if (empty($wttk_lists)) {
+            return;
+        }
         foreach($wttk_lists as $k => $v){
             $file = APP_PATH . 'Payment/Controller/' . $v['code'] . 'Controller.class.php';
             if( is_file($file) ){

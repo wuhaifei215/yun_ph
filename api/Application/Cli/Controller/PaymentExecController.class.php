@@ -45,13 +45,14 @@ class PaymentExecController extends Controller
         $date = date('Ymd', strtotime(substr($orderKey, 1, 8)));  //获取订单日期
         $talbe = $WttklistModel->getRealTableName($date);
         
-        $wttklist = $WttklistModel->table($talbe)->where(['orderid' => $orderKey,'status'=>'0'])->find();
+        $where = ['orderid' => $orderKey, 'status' => ['eq', '0']];
+        $wttklist = $WttklistModel->table($talbe)->where($where)->find();
         if(!$wttklist || $wttklist == '' || empty($wttklist)){
             log_place_order($this->code, $orderKey, '不需要处理1' . json_encode($wttklist));    //日志
             log_place_order($this->code, $orderKey, 'sql1:' . $WttklistModel->table($talbe)->getLastSql());    //日志
             
             sleep(1);
-            $wttklist = $WttklistModel->table($talbe)->where(['orderid' => $orderKey,'status'=>'0'])->find();
+            $wttklist = $WttklistModel->table($talbe)->where($where)->find();
             if(!$wttklist || $wttklist == '' || empty($wttklist)){
                 log_place_order($this->code, $orderKey, '不需要处理2' . json_encode($wttklist));    //日志
                 log_place_order($this->code, $orderKey, 'sql2:' . $WttklistModel->table($talbe)->getLastSql());    //日志
@@ -61,7 +62,9 @@ class PaymentExecController extends Controller
         }
         try {
             //加锁防止重复提交
-            $res = $WttklistModel->table($talbe)->where(['id' => $wttklist['id'], 'df_lock'=>0])->save(['df_lock' => 1, 'lock_time' => time()]);
+            $res = $WttklistModel->table($talbe)
+                ->where(['id' => $wttklist['id'], 'status' => ['eq', '0'], 'df_lock' => 0])
+                ->save(['df_lock' => 1, 'lock_time' => time()]);
             if(!$res) {
                 //加锁失败
                 log_place_order($this->code, $orderKey, '加锁失败');    //日志

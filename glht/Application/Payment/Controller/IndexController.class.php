@@ -81,6 +81,7 @@ class IndexController extends PaymentController{
         if( count($wttk_lists)<= 15){
             $fp = fopen($file, "r");
             $attemptedChannelRequest = false;
+            $requiresChannelCheck = false;
             foreach($wttk_lists as $k => $v){
                 try {
                     //开启文件锁防止多人操作重复提交
@@ -104,10 +105,10 @@ class IndexController extends PaymentController{
                             }
                             Log::record("ID：".$v['id']."服务器请求失败", Log::INFO);
                         }
-                        if (is_array($result)) {
+                        if (is_array($result) && in_array((string) ($result['status'] ?? ''), ['1', '2', '3'], true)) {
                             $cost = $pfa_list['rate_type'] ? bcmul($v['tkmoney'], $pfa_list['cost_rate'], 4) : $pfa_list['cost_rate'];
                             $data = [
-                                'memo' => $result['msg'],
+                                'memo' => $result['msg'] ?? '',
                                 'df_id' => $pfa_list['id'],
                                 'code' => $pfa_list['code'],
                                 'df_name' => $pfa_list['title'],
@@ -116,9 +117,13 @@ class IndexController extends PaymentController{
                                 'cost' => $cost,
                                 'rate_type' => $pfa_list['rate_type'],
                             ];
-                            $this->handle($v['id'], $result['status'], $data, $tableName);
+                            if (!$this->changeStatus($v['id'], $result['status'], $data, $tableName)) {
+                                $requiresChannelCheck = true;
+                                Log::record("ID：" . $v['id'] . "上游结果未写入订单", Log::INFO);
+                            }
                         } else {
-                            Log::record("ID：".$v['id']."返回值异常：".$result, Log::INFO);
+                            $requiresChannelCheck = true;
+                            Log::record("ID：" . $v['id'] . "上游结果未确认", Log::INFO);
                         }
                     }
                     if ($opt == 'Exec') {
@@ -126,6 +131,7 @@ class IndexController extends PaymentController{
                     }
                     flock($fp, LOCK_UN);
                 } catch (\Exception $e) {
+                    $requiresChannelCheck = true;
                     if ($opt == 'Exec') {
                         $Wttklistmodel->table($tableName)->where(['id' => $v['id']])->setField('df_lock', 0);
                     }
@@ -133,6 +139,14 @@ class IndexController extends PaymentController{
                 }
             }
             fclose($fp);
+            if ($requiresChannelCheck) {
+                $message = '部分订单结果未确认，请先在原渠道查单，避免重复提交。';
+                if ($opt == 'Exec') {
+                    session('admin_submit_df', null);
+                    $this->ajaxReturn(['status' => 0, 'msg' => $message]);
+                }
+                showError($message);
+            }
             if($opt == 'Query') {
                 showSuccess($result['msg']);
             } else {
@@ -140,7 +154,7 @@ class IndexController extends PaymentController{
                     session('admin_submit_df', null);
                     $this->ajaxReturn(['status' => 0, 'msg' => '未提交代付，请刷新列表并核对订单状态。']);
                 }
-                showSuccess('请求成功！');
+                showSuccess('请求已处理，请刷新查看代付状态。');
             }
             exit;
         }
@@ -152,7 +166,7 @@ class IndexController extends PaymentController{
 
     //定时任务-查询上游代付订单
     public function evenQuery(){
-        $where = ['status'=>1];
+        $where = ['status' => ['eq', '1']];
         $tableName ='';
         $Wttklistmodel = D('Wttklist');
         $tables = $Wttklistmodel->getTables();
@@ -163,21 +177,23 @@ class IndexController extends PaymentController{
                 break;
             }
         }
-        // $wttk_lists = $this->selectOrder($where);
+        if (empty($wttk_lists)) {
+            return;
+        }
         foreach($wttk_lists as $k => $v){
             $file = APP_PATH . 'Payment/Controller/' . $v['code'] . 'Controller.class.php';
             if( is_file($file) ){
                 $pfa_list = $this->findPaymentType($v['df_id']);
                 $result = R('Payment/'.$v['code'].'/PaymentQuery', [$v, $pfa_list]);
                 $result!==FALSE || showError('服务器请求失败！');
-                if(is_array($result)){
+                if (is_array($result) && in_array((string) ($result['status'] ?? ''), ['1', '2', '3'], true)) {
                     $data = [
-                        'msg'       => $result['msg'],
+                        'memo'      => $result['msg'] ?? '',
                         'df_id'     => $pfa_list['id'],
                         'code'      => $pfa_list['code'],
                         'df_name'   => $pfa_list['title'],
                     ];
-                    $this->handle($v['id'], $result['status'], $data, $tableName);
+                    $this->changeStatus($v['id'], $result['status'], $data, $tableName);
                 }
             }
             sleep(3);
@@ -206,7 +222,9 @@ class IndexController extends PaymentController{
                 break;
             }
         }
-        // $wttk_lists = M('Wttklist')->where($where)->select();
+        if (empty($wttk_lists)) {
+            showError('未找到可查询的代付订单！');
+        }
         $success = 0;
         foreach($wttk_lists as $k => $v){
             if($v['status'] != 1 && $v['status'] != 4) {
@@ -225,15 +243,16 @@ class IndexController extends PaymentController{
                 if(FALSE === $result) {
                     continue;
                 } else {
-                    if(is_array($result)){
-                        $success++;
+                    if (is_array($result) && in_array((string) ($result['status'] ?? ''), ['1', '2', '3'], true)) {
                         $data = [
-                            'msg'       => $result['msg'],
+                            'memo'      => $result['msg'] ?? '',
                             'df_id'     => $pfa_list['id'],
                             'code'      => $pfa_list['code'],
                             'df_name'   => $pfa_list['title'],
                         ];
-                        $this->handle($v['id'], $result['status'], $data, $tableName);
+                        if ($this->changeStatus($v['id'], $result['status'], $data, $tableName)) {
+                            $success++;
+                        }
                     }
                 }
             } else {
