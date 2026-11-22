@@ -506,10 +506,19 @@ class AgentController extends UserController
     //下级流水
     public function childord()
     {
-        $userid = I('get.userid', 0, 'intval');
-        if (!$userid) {
-            $this->error('缺少参数！');
+        $userid = I('get.userid', '', false);
+        if (!in_array((int) $this->fans['groupid'], [5, 6, 7], true)
+            || !is_string($userid) || !ctype_digit($userid) || (int) $userid <= 0) {
+            $this->error('商户不存在或无权查看');
+            return;
         }
+        $userid = (int) $userid;
+        $child = M('Member')->where(['id' => $userid, 'parentid' => (int) $this->fans['uid']])->getField('id');
+        if (!$child) {
+            $this->error('商户不存在或无权查看');
+            return;
+        }
+
         //绑定的产品和通道
         $Product_user = M('Product_user')->join('LEFT JOIN __PRODUCT__ ON __PRODUCT__.id = __PRODUCT_USER__.pid')->where(['pay_product_user.userid' => $userid, 'pay_product.isdisplay' => 1])->select();
         $this->assign("banklist", $Product_user);
@@ -518,24 +527,11 @@ class AgentController extends UserController
         $tongdaolist = M("Channel")->field('id,code,title')->select();
         $this->assign("tongdaolist", $tongdaolist);
 
-
-        $member = M('Member')->where(['id' => $userid])->find();
-        if (empty($member)) {
-            $this->error('用户不存在！');
-        }
-        if ($member['parentid'] != $this->fans['uid']) {
-            $this->error('您没有权限查看该用户信息！');
-        }
         UserLogService::write(1, '访问下级商户流水页面', 'ID：' . $userid);
         $userid = $userid + 10000;
         $data = array();
 
         $where = array('pay_memberid' => $userid);
-        //商户号
-        $memberid = I("request.memberid");
-        if ($memberid) {
-            $where['pay_memberid'] = $memberid;
-        }
 
         $tongdao = I("request.tongdao", '', 'trim,string,strip_tags,htmlspecialchars');
         if ($tongdao) {
@@ -588,7 +584,7 @@ class AgentController extends UserController
         $where_lv = $where;
         unset($where_lv['pay_status']);
         $all_count = M('Order')->where($where_lv)->count();
-        $sucees_lv = sprintf("%.2f", ($count / $all_count));
+        $sucees_lv = sprintf("%.2f", $all_count > 0 ? $count / $all_count : 0);
 
         $Page = new Page($count, 10);
         $data = M('Order')->join('LEFT JOIN __MEMBER__ ON __MEMBER__.id+10000 = __ORDER__.pay_memberid')->where($where)->field('pay_order.*, pay_member.username')->limit($Page->firstRow . ',' . $Page->listRows)->order(['id' => 'desc'])->select();
@@ -1737,19 +1733,26 @@ class AgentController extends UserController
 
     public function show()
     {
-        $orderid = I("get.oid", '');
-        if ($orderid) {
-            $m_Order    = D("Order");
-            $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-            $order = $m_Order->table($m_Order->getRealTableName($date))
-            ->alias('as pay_order')
-            ->join('LEFT JOIN pay_member ON (pay_member.id + 10000) = pay_order.pay_memberid')
-            ->field('pay_member.id as userid,pay_member.username,pay_member.realname,pay_order.*')
-            ->where(['pay_order.pay_orderid' => $orderid])
-            ->find();
-            $this->assign('order', $order);
+        $orderid = I('get.oid', '', false);
+        if (!in_array((int) $this->fans['groupid'], [5, 6, 7], true)
+            || !is_string($orderid) || trim($orderid) === '') {
+            $this->error('订单不存在或无权查看');
+            return;
         }
-        $this->display();
+
+        $order = D('Order')->alias('scoped_order')
+            ->join('INNER JOIN __MEMBER__ AS merchant ON merchant.id + 10000 = scoped_order.pay_memberid')
+            ->findByOrderId($orderid, 'scoped_order.*,merchant.username', [
+                'merchant.parentid' => (int) $this->fans['uid'],
+                'scoped_order.pay_status' => ['in', [1, 2]],
+            ]);
+        if (!$order) {
+            $this->error('订单不存在或无权查看');
+            return;
+        }
+        UserLogService::write(1, '查看下级商户订单', '查看下级商户订单，orderID：' . $order['pay_orderid']);
+        $this->assign('order', $order);
+        $this->display(is_file(T('Agent/show')) ? '' : 'Order/show');
     }
 
     /*

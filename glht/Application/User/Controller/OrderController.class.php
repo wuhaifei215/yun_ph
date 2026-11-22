@@ -104,6 +104,14 @@ class OrderController extends UserController
 
         //通道代理商户
         if ($this->fans['groupid'] == 8) {
+            $channels = M('ProductUser')
+                ->where(['userid' => $this->fans['uid'], 'status' => 1, 'channel' => ['gt', 0]])
+                ->getField('channel', true);
+            if (empty($channels)) {
+                $this->error('账号未配置收款通道');
+                return;
+            }
+            $where['channel_id'] = ['in', array_map('intval', $channels)];
             $where['pay_status'] = ['between', [1, 2]];
 
             if ($orderid) {
@@ -138,6 +146,7 @@ class OrderController extends UserController
                 ->where(['pay_product_user.userid' => $this->fans['uid'], 'pay_product_user.status' => 1, 'pay_product.isdisplay' => 1])
                 ->field('pay_product.name,pay_product.id,pay_product.t0defaultrate,pay_product.t0fengding,pay_product.defaultrate,pay_product.fengding')
                 ->select();
+            $feilv = 0;
             if (!empty($list)) {
                 foreach ($list as $key => $item) {
                     $_userrate = M('Userrate')->where(['userid' => $this->fans['uid'], 'payapiid' => $item['id']])->find();
@@ -422,34 +431,21 @@ class OrderController extends UserController
      */
     public function show()
     {
-        $orderid = I("get.oid", '');
-        if ($orderid) {
-            $m_Order    = D("Order");
-            $date = date('Ymd',strtotime(substr($orderid, 0, 8)));  //获取订单日期
-            $order = $m_Order->table($m_Order->getRealTableName($date))
-                ->alias('as pay_order')
-                ->join('LEFT JOIN pay_member ON (pay_member.id + 10000) = pay_order.pay_memberid')
-                ->field('pay_member.id as userid,pay_member.username,pay_member.realname,pay_order.*')
-                ->where(['pay_order.pay_orderid' => $orderid])
-                ->find();
-
-            // $order = M('Order')
-            //     ->where(['id' => $id])
-            //     ->find();
-            // $OrderModel = D('Order');
-            // $tables = $OrderModel->getTables();
-            // foreach ($tables as $v){
-            //     $order = $OrderModel->table($v)->alias('as pay_order')
-            //     ->join('LEFT JOIN __MEMBER__ ON (__MEMBER__.id + 10000) = __ORDER__.pay_memberid')
-            //     ->field('pay_member.id as userid,pay_member.username,pay_member.realname,pay_order.*')
-            //     ->where(['pay_order.id' => $id])
-            //     ->find();
-            //     //  echo $OrderModel->getLastSql();
-            //     if(!empty($order)) break;
-            // }
+        $orderid = I('get.oid', '', false);
+        if ((int) $this->fans['groupid'] === 8 || !is_string($orderid) || trim($orderid) === '') {
+            $this->error('订单不存在或无权查看');
+            return;
         }
 
-        UserLogService::write(1, '查看订单', '查看订单，orderID：' . $orderid);
+        $order = D('Order')->findByOrderId($orderid, '*', [
+            'pay_memberid' => (int) $this->fans['memberid'],
+            'isdel' => 0,
+        ]);
+        if (!$order) {
+            $this->error('订单不存在或无权查看');
+            return;
+        }
+        UserLogService::write(1, '查看订单', '查看订单，orderID：' . $order['pay_orderid']);
         $this->assign('order', $order);
         $this->display();
     }
