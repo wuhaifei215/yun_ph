@@ -386,8 +386,8 @@ class StrategyController extends BaseController
      */
     public function assignMember()
     {
-        // 国家列表
-        $country = M('Country')->where(['status' => 1])->select();
+        $countries = (array) M('Country')->where(['status' => 1])->select();
+        $countriesById = array_column($countries, null, 'id');
         if (IS_POST) {
             $userid = I('post.userid', 0, 'intval');
             $strategyId = I('post.strategyid', 0, 'intval');
@@ -414,14 +414,8 @@ class StrategyController extends BaseController
                     $this->ajaxReturn(['status' => 0, 'msg' => '策略类型不匹配']);
                 }
 
-                foreach ($country as $k => $v){
-                    if($member['country_id'] === $v['id']){
-                        $member['currency'] = $v['currency'];
-                    }
-                }
-
-                // 国家校验
-                if ($strategy['currency'] !== $member['currency']) {
+                $currency = $countriesById[$member['country_id'] ?? '']['currency'] ?? '';
+                if ($currency === '' || $strategy['currency'] !== $currency) {
                     $this->ajaxReturn(['status' => 0, 'msg' => '策略国家与商户不匹配']);
                 }
             }
@@ -467,14 +461,11 @@ class StrategyController extends BaseController
                 $this->error('商户不存在');
             }
 
-            foreach ($country as $k => $v){
-                if($member['country_id'] === $v['id']){
-                    $member['currency'] = $v['currency'];
-                }
+            $member['currency'] = $countriesById[$member['country_id'] ?? '']['currency'] ?? '';
+            $strategys = [];
+            if ($member['currency'] !== '') {
+                $strategys = M('Strategy')->where(['type' => $type, 'status' => 1, 'currency' => $member['currency']])->select();
             }
-
-            // 获取可用的策略列表（仅显示与商户同国家的策略）
-            $strategys = M('Strategy')->where(['type' => $type, 'status' => 1, 'currency' => $member['currency']])->select();
 
             // 获取当前配置
             $current = M('MemberStrategy')->where(['userid' => $userid, 'type' => $type])->find();
@@ -505,7 +496,8 @@ class StrategyController extends BaseController
     {
         UserLogService::HTwrite(1, '查看商户策略列表', '查看商户策略列表');
         // 国家列表
-        $country = M('Country')->where(['status' => 1])->select();
+        $country = (array) M('Country')->where(['status' => 1])->select();
+        $countriesById = array_column($country, null, 'id');
         $this->assign('country', $country);
 
         $type = I('get.type', 1, 'intval');
@@ -575,11 +567,7 @@ class StrategyController extends BaseController
                 $members[$uk]['strategy_status'] = 0;
             }
 
-            foreach ($country as $k => $v){
-                if($uv['country_id'] === $v['id']){
-                    $members[$uk]['currency'] = $v['title'];
-                }
-            }
+            $members[$uk]['currency'] = $countriesById[$uv['country_id'] ?? '']['title'] ?? '';
         }
 
 
@@ -598,7 +586,8 @@ class StrategyController extends BaseController
     public function batchAssign()
     {
         // 国家列表
-        $country = M('Country')->where(['status' => 1])->select();
+        $country = (array) M('Country')->where(['status' => 1])->select();
+        $countriesById = array_column($country, null, 'id');
 
         $type = I('get.type', 1, 'intval');
         $currency = I('get.currency', C('DEFAULT_COUNTRY'), 'trim,string,strip_tags,htmlspecialchars');
@@ -616,12 +605,8 @@ class StrategyController extends BaseController
         }
         $this->assign('currency', $currency);
         $userList = M('Member')->where($where)->order('id desc')->select();
-        foreach ($userList as $uk => $uv){
-            foreach ($country as $k => $v){
-                if($uv['country_id'] === $v['id']){
-                    $userList[$uk]['currency'] = $v['title'];
-                }
-            }
+        foreach ($userList as $uk => $uv) {
+            $userList[$uk]['currency'] = $countriesById[$uv['country_id'] ?? '']['title'] ?? '';
         }
 
         // 获取策略列表
