@@ -6,7 +6,7 @@ class MCBPayPakEPController extends PayController
 {
     private const CREATE_PATH = '/api/xd/collectionOrder';
     private const QUERY_PATH = '/api/xd/queryDsOrder';
-    private const TRANSACTION_TYPE = '0002';
+    private const TRANSACTION_TYPE = '0005';
 
     private $code = 'MCBPayPakEP';
 

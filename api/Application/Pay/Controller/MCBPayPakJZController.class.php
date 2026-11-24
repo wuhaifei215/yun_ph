@@ -6,7 +6,7 @@ class MCBPayPakJZController extends PayController
 {
     private const CREATE_PATH = '/api/xd/collectionOrder';
     private const QUERY_PATH = '/api/xd/queryDsOrder';
-    private const TRANSACTION_TYPE = '0001';
+    private const TRANSACTION_TYPE = '0004';
 
     private $code = 'MCBPayPakJZ';
 
