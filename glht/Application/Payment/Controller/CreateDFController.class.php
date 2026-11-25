@@ -4,6 +4,9 @@
  */
 namespace Payment\Controller;
 
+require_once dirname(__DIR__, 4) . '/shared/ChannelConfigCache.php';
+use YunPh\Cache\ChannelConfigCache;
+
 use Think\Controller;
 
 class CreateDFController extends Controller
@@ -219,14 +222,7 @@ class CreateDFController extends Controller
             $this->showmessage('bankcode error');
         }
         $userid = $this->memberid - 10000;
-        $userPayForAnother_redis = $this->redis->get('UserPayForAnother_'. $this->bankcode . '_' . $userid);
-        $userPayForAnother = json_decode($userPayForAnother_redis,true);
-        if(!$userPayForAnother_redis || empty($userPayForAnother)){
-            $userPayForAnother = M('UserPayForAnother')->where(['pid' => $this->bankcode, 'userid' => $userid, 'status' => 1])->find();
-            // echo M('UserPayForAnother')->getLastSql();
-            $this->redis->set('UserPayForAnother_'. $this->bankcode . '_' . $userid, json_encode($userPayForAnother, JSON_UNESCAPED_UNICODE));
-            $this->redis->expire('UserPayForAnother_'. $this->bankcode . '_' . $userid, 60);
-        }
+        $userPayForAnother = ChannelConfigCache::get($this->redis, 'UserPayForAnother', ['pid' => $this->bankcode, 'userid' => $userid]);
         $this->userPayForAnother = $userPayForAnother;
         //用户未分配
         if (!$this->userPayForAnother) {
@@ -248,13 +244,7 @@ class CreateDFController extends Controller
         foreach ($channels as $channelKey){
             //进入支付
             if ($channelKey!='' && $channelKey!='0') {
-                $info_redis = $this->redis->get('PayForAnother_'. $channelKey);
-                $info = json_decode($info_redis,true);
-                if(!$info_redis || empty($info)){
-                    $info = M('PayForAnother')->where(['id' => $channelKey, 'status' => 1])->find();
-                    $this->redis->set('PayForAnother_'. $channelKey, json_encode($info, JSON_UNESCAPED_UNICODE));
-                    $this->redis->expire('PayForAnother_'. $channelKey , 60);
-                }
+                $info = ChannelConfigCache::get($this->redis, 'PayForAnother', ['id' => $channelKey]);
             }
             if($channelKey === $channelId){
                 $channelInfo = $info;

@@ -8,6 +8,9 @@
 
 namespace Admin\Controller;
 
+require_once dirname(__DIR__, 4) . '/shared/ChannelConfigCache.php';
+use YunPh\Cache\ChannelConfigCache;
+
 require_once dirname(__DIR__, 4) . '/shared/ExportTask.php';
 use YunPh\Security\ExportTask;
 
@@ -183,6 +186,18 @@ class BaseController extends Controller{
         }
     }
     
+    // 配置保存成功后刷新缓存，失败写入不触碰缓存。
+    protected function refreshChannelConfig($result, $table, array $where)
+    {
+        if ($result !== false) {
+            try {
+                ChannelConfigCache::refresh($this->redis_connect(), $table, $where);
+            } catch (\Exception $e) {
+                \Think\Log::record('通道配置缓存连接失败：' . $table, 'ERR');
+            }
+        }
+    }
+
     protected function ajaxerror($msg){
         $this->ajaxReturn(['status'=>0,'msg'=>$msg]);
     }

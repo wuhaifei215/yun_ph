@@ -1169,6 +1169,9 @@ class AgentController extends BaseController
         if (IS_POST) {
             $userid = I('post.userid', 0, 'intval');
             $u      = I('post.u/a');
+            $u = is_array($u) ? $u : [];
+            $data_insert = [];
+            $data_update = [];
             foreach ($u as $key => $item) {
                 $weightStr = '';
                 $status    = $item['status'] ? $item['status'] : 0;
@@ -1186,8 +1189,15 @@ class AgentController extends BaseController
                     $data_update[] = ['userid' => $userid, 'pid' => $key, 'status' => $status, 'polling' => $item['polling'], 'channel' => $item['channel'], 'weight' => trim($weightStr, '|')];
                 }
             }
-            M('Product_user')->addAll($data_insert, [], true);
-            M('Product_user')->addAll($data_update, [], true);
+            if ($data_insert) {
+                M('Product_user')->addAll($data_insert, [], true);
+            }
+            if ($data_update) {
+                M('Product_user')->addAll($data_update, [], true);
+            }
+            foreach ($u as $pid => $item) {
+                $this->refreshChannelConfig(true, 'ProductUser', ['pid' => $pid, 'userid' => $userid]);
+            }
             $this->ajaxReturn(['status' => 1]);
         }
     }

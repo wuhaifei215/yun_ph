@@ -9,6 +9,9 @@
 
 namespace Common\Service;
 
+require_once dirname(__DIR__, 4) . '/shared/ChannelConfigCache.php';
+use YunPh\Cache\ChannelConfigCache;
+
 use Think\Model;
 
 class StrategyRouteService
@@ -303,25 +306,7 @@ class StrategyRouteService
      */
     private function getChannelInfo($channelId, $type = 1)
     {
-        $cacheKey = 'ChannelInfo_' . $channelId;
-        $cached = $this->redis->get($cacheKey);
-
-        if ($cached) {
-            $data = json_decode($cached, true);
-            if (!empty($data)) {
-                return $data;
-            }
-        }
-
-        $data = M('Channel')
-            ->where(['id' => $channelId, 'status' => 1])
-            ->find();
-
-        if ($data) {
-            $this->redis->set($cacheKey, json_encode($data, JSON_UNESCAPED_UNICODE), $this->cacheExpire);
-        }
-
-        return $data ?: null;
+        return ChannelConfigCache::get($this->redis, 'Channel', ['id' => $channelId]) ?: null;
     }
 
     /**
@@ -331,25 +316,7 @@ class StrategyRouteService
      */
     private function getPayForAnotherInfo($channelId)
     {
-        $cacheKey = 'PayForAnotherInfo_' . $channelId;
-        $cached = $this->redis->get($cacheKey);
-
-        if ($cached) {
-            $data = json_decode($cached, true);
-            if (!empty($data)) {
-                return $data;
-            }
-        }
-
-        $data = M('PayForAnother')
-            ->where(['id' => $channelId, 'status' => 1])
-            ->find();
-
-        if ($data) {
-            $this->redis->set($cacheKey, json_encode($data, JSON_UNESCAPED_UNICODE), $this->cacheExpire);
-        }
-
-        return $data ?: null;
+        return ChannelConfigCache::get($this->redis, 'PayForAnother', ['id' => $channelId]) ?: null;
     }
 
     /**

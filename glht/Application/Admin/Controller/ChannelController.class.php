@@ -73,10 +73,12 @@ class ChannelController extends BaseController
             if ($id) {
                 //更新
                 $res = M('Channel')->where(array('id' => $id))->save($_request);
+                $this->refreshChannelConfig($res, 'Channel', ['id' => $id]);
                 UserLogService::HTwrite(3, '保存供应商信息成功', '保存供应商（' . $id . '）信息成功（费率：' . $_request['rate'] . '%）');
             } else {
                 //添加
                 $res = M('Channel')->add($_request);
+                $this->refreshChannelConfig($res, 'Channel', ['id' => $res]);
                 UserLogService::HTwrite(3, '添加供应商信息成功', '添加供应商（' . $res . '）信息成功（费率：' . $_request['rate'] . '%）');
             }
             $this->ajaxReturn(['status' => $res]);
@@ -91,6 +93,7 @@ class ChannelController extends BaseController
             $pid = intval(I('post.pid'));
             $isopen = I('post.isopen') ? I('post.isopen') : 0;
             $res = M('Channel')->where(['id' => $pid])->save(['status' => $isopen]);
+            $this->refreshChannelConfig($res, 'Channel', ['id' => $pid]);
             if (I('post.isopen')) {
                 UserLogService::HTwrite(3, '开启供应商接口', '开启供应商接口');
             } else {
@@ -126,6 +129,7 @@ class ChannelController extends BaseController
             // 删除子账号
             M('channel_account')->where(['channel_id' => $pid])->delete();
             $res = M('Channel')->where(['id' => $pid])->delete();
+            $this->refreshChannelConfig($res, 'Channel', ['id' => $pid]);
             UserLogService::HTwrite(4, '删除供应商接口', '删除供应商接口（' . $pid . '）');
             $this->ajaxReturn(['status' => $res]);
         }
@@ -140,6 +144,7 @@ class ChannelController extends BaseController
             $pid = I('post.pid', 0, 'intval');
             if ($pid) {
                 $res = M('Channel')->where(['id' => $pid])->save($pa);
+                $this->refreshChannelConfig($res, 'Channel', ['id' => $pid]);
                 UserLogService::HTwrite(3, '编辑费率成功', '成功编辑费率（' . $pid . '）');
                 $pa['pid'] = $pid;
                 $this->ajaxReturn(['status' => $res, 'data' => $pa]);
@@ -173,6 +178,7 @@ class ChannelController extends BaseController
             $colum = I('post.k');
             $value = I('post.v');
             $res = M('Product')->where(['id' => $id])->save([$colum => $value]);
+            $this->refreshChannelConfig($res, 'Product', ['id' => $id]);
             if ($id == 1) {
                 UserLogService::HTwrite(3, '打开产品状态', '打开产品状态');
             } else {
@@ -191,6 +197,7 @@ class ChannelController extends BaseController
             $colum = I('post.k');
             $value = I('post.v');
             $res = M('Product')->where(['id' => $id])->save([$colum => $value]);
+            $this->refreshChannelConfig($res, 'Product', ['id' => $id]);
             if ($id == 1) {
                 UserLogService::HTwrite(3, '打开用户显示', '打开用户显示');
             } else {
@@ -319,9 +326,11 @@ class ChannelController extends BaseController
             //保存
             if ($id) {
                 $res = M('Product')->where(['id' => $id])->save($rows);
+                $this->refreshChannelConfig($res, 'Product', ['id' => $id]);
                 UserLogService::HTwrite(3, '修改产品成功', '成功保存产品--' . $id);
             } else {
                 $res = M('Product')->add($rows);
+                $this->refreshChannelConfig($res, 'Product', ['id' => $res]);
                 UserLogService::HTwrite(3, '添加产品成功', '成功添加产品--' . $res);
             }
             if(FALSE !== $res) {
@@ -339,6 +348,7 @@ class ChannelController extends BaseController
         if (IS_POST) {
             $id  = I('post.pid', 0, 'intval');
             $res = M('Product')->where(['id' => $id])->delete();
+            $this->refreshChannelConfig($res, 'Product', ['id' => $id]);
             UserLogService::HTwrite(3, '成功删除产品', '成功删除产品--' . $id);
             $this->ajaxReturn(['status' => $res]);
         }
@@ -573,6 +583,7 @@ class ChannelController extends BaseController
                 }
             }
             $res = M('Channel')->where(['id' => $data['id']])->save($data);
+            $this->refreshChannelConfig($res, 'Channel', ['id' => $data['id']]);
             UserLogService::HTwrite(3, '成功保存供应商风控', '成功保存供应商(' . $data['id'] . ')风控');
             $this->ajaxReturn(['status' => $res]);
         } else {

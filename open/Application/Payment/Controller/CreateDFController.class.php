@@ -4,6 +4,9 @@
  */
 namespace Payment\Controller;
 
+require_once dirname(__DIR__, 4) . '/shared/ChannelConfigCache.php';
+use YunPh\Cache\ChannelConfigCache;
+
 use Think\Controller;
 
 class CreateDFController extends Controller
@@ -77,13 +80,7 @@ class CreateDFController extends Controller
             $this->showmessage('代付通道编码不能为空！');
         }
         $userid = $this->memberid - 10000;
-        $userPayForAnother_redis = $this->redis->get('UserPayForAnother_'. $this->bankcode . '_' . $userid);
-        $userPayForAnother = json_decode($userPayForAnother_redis,true);
-        if(!$userPayForAnother_redis || empty($userPayForAnother)){
-            $userPayForAnother = M('UserPayForAnother')->where(['pid' => $this->bankcode, 'userid' => $userid, 'status' => 1])->find();
-            $this->redis->set('UserPayForAnother_'. $this->bankcode . '_' . $userid, json_encode($userPayForAnother, JSON_UNESCAPED_UNICODE));
-            $this->redis->expire('UserPayForAnother_'. $this->bankcode . '_' . $userid, 60);
-        }
+        $userPayForAnother = ChannelConfigCache::get($this->redis, 'UserPayForAnother', ['pid' => $this->bankcode, 'userid' => $userid]);
         $this->userPayForAnother = $userPayForAnother;
         //用户未分配
         if (!$this->userPayForAnother) {
@@ -92,12 +89,9 @@ class CreateDFController extends Controller
         
         //进入支付
         if ($this->userPayForAnother['channel']) {
-            $info_redis = $this->redis->get('PayForAnother_'. $this->userPayForAnother['channel']);
-            $info = json_decode($info_redis,true);
-            if(!$info_redis || empty($info)){
-                $info = M('PayForAnother')->where(['id' => $this->userPayForAnother['channel'], 'status' => 1])->find();
-                $this->redis->set('PayForAnother_'. $this->userPayForAnother['channel'], json_encode($info, JSON_UNESCAPED_UNICODE));
-                $this->redis->expire('PayForAnother_'. $this->userPayForAnother['channel'] , 60);
+            $info = ChannelConfigCache::get($this->redis, 'PayForAnother', ['id' => $this->userPayForAnother['channel']]);
+            if (!$info) {
+                $this->showmessage('This payment channel has been closed');
             }
             //是否存在通道文件
             if (!is_file(APP_PATH . 'Payment/Controller/' . $info['code'] . 'Controller.class.php')) {

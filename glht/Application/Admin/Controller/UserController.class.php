@@ -1531,6 +1531,9 @@ class UserController extends BaseController
         if (IS_POST) {
             $userid = I('post.userid', 0, 'intval');
             $u = I('post.u/a');
+            $u = is_array($u) ? $u : [];
+            $data_insert = [];
+            $data_update = [];
             foreach ($u as $key => $item) {
                 $weightStr = '';
                 $status = $item['status'] ? $item['status'] : 0;
@@ -1548,10 +1551,13 @@ class UserController extends BaseController
                     $data_update[] = ['userid' => $userid, 'pid' => $key, 'status' => $status, 'polling' => $item['polling'], 'channel' => $item['channel'], 'weight' => trim($weightStr, '|')];
                 }
             }
-            $ins_arr = M('Product_user')->addAll($data_insert, [], true);
+            $ins_arr = ($data_insert ? M('Product_user')->addAll($data_insert, [], true) : 0);
             if ($ins_arr) UserLogService::HTwrite(2, '添加用户通道', '添加用户（' . $userid . '）的通道');
-            $up_arr = M('Product_user')->addAll($data_update, [], true);
+            $up_arr = ($data_update ? M('Product_user')->addAll($data_update, [], true) : 0);
             if ($up_arr) UserLogService::HTwrite(3, '修改用户通道', '修改用户（' . $userid . '）的通道');
+            foreach ($u as $pid => $item) {
+                $this->refreshChannelConfig(true, 'ProductUser', ['pid' => $pid, 'userid' => $userid]);
+            }
             $this->ajaxReturn(['status' => 1]);
         }
     }
@@ -1615,6 +1621,9 @@ class UserController extends BaseController
         if (IS_POST) {
             $userid = I('post.userid', 0, 'intval');
             $u = I('post.u/a');
+            $u = is_array($u) ? $u : [];
+            $data_insert = [];
+            $data_update = [];
             foreach ($u as $key => $item) {
                 $weightStr = '';
                 $status = $item['status'] ? $item['status'] : 0;
@@ -1625,10 +1634,13 @@ class UserController extends BaseController
                     $data_update[] = ['userid' => $userid, 'status' => $status, 'pid' => $key, 'money' => $item['money'], 'channel' => implode(',',$item['channel'])];
                 }
             }
-            $ins_arr = M('User_pay_for_another')->addAll($data_insert, [], true);
+            $ins_arr = ($data_insert ? M('User_pay_for_another')->addAll($data_insert, [], true) : 0);
             if ($ins_arr) UserLogService::HTwrite(2, '添加用户通道', '添加用户（' . $userid . '）的通道');
-            $up_arr = M('User_pay_for_another')->addAll($data_update, [], true);
+            $up_arr = ($data_update ? M('User_pay_for_another')->addAll($data_update, [], true) : 0);
             if ($up_arr) UserLogService::HTwrite(3, '修改用户通道', '修改用户（' . $userid . '）的通道');
+            foreach ($u as $pid => $item) {
+                $this->refreshChannelConfig(true, 'UserPayForAnother', ['pid' => $pid, 'userid' => $userid]);
+            }
             $this->ajaxReturn(['status' => 1]);
         }
     }
@@ -1737,6 +1749,7 @@ class UserController extends BaseController
                         $ins_arr = M('ProductUser')->add($data_update);
                         if ($ins_arr) UserLogService::HTwrite(2, '批量添加用户默认代收通道', '添加用户（' . $v . '）的默认代收通道为：' . $channel);
                     }
+                    $this->refreshChannelConfig(true, 'ProductUser', ['pid' => $product, 'userid' => $v]);
                 }
                 $this->ajaxReturn(['status' => 1]);
             }
@@ -1846,6 +1859,7 @@ class UserController extends BaseController
                         $ins_arr = M('UserPayForAnother')->add($data_update);
                         if ($ins_arr) UserLogService::HTwrite(2, '批量添加用户默认代付通道', '添加用户（' . $v . '）的产品：' . $product . ',代付通道为：' . $channel);
                     }
+                    $this->refreshChannelConfig(true, 'UserPayForAnother', ['pid' => $product, 'userid' => $v]);
                 }
                 $this->ajaxReturn(['status' => 1]);
             }

@@ -60,10 +60,12 @@ class PayForAnotherController extends BaseController{
 				if($data['is_default'] == 1){
 					if($pfa_model->editAllDefault($data['id'])){
 						$pfa_model->commit();
+						$this->refreshPayForAnotherConfigs();
 						$this->ajaxReturn(['status'=>1]);
 					}
 				}else{
 					$pfa_model->commit();
+                    $this->refreshChannelConfig($result, 'PayForAnother', ['id' => $data['id']]);
 					$this->ajaxReturn(['status'=>1]);
 				}
 			}
@@ -78,6 +80,7 @@ class PayForAnotherController extends BaseController{
 		if($id){
 			$pfa_model = D('PayForAnother');
             $res = $pfa_model->where(['id'=>$id])->delete();
+            $this->refreshChannelConfig($res, 'PayForAnother', ['id' => $id]);
             $this->ajaxReturn(['status'=>$res]);
         }
 	}
@@ -85,15 +88,16 @@ class PayForAnotherController extends BaseController{
 	//修改单一字段
 	public function editStatus(){
 		$id = I('post.id',0,'intval');
-		$isopen = I('post.isopen','intval');
+		$isopen = I('post.isopen', 0, 'intval');
 		if($isopen===1){
 	        UserLogService::HTwrite(3, '设置通道(' . $id . ')开启', '设置通道(' . $id . ')开启');
 		}else{
 	        UserLogService::HTwrite(3, '设置通道(' . $id . ')关闭', '设置通道(' . $id . ')关闭');
 		}
-		if($id && $isopen!='' ){
+		if ($id && in_array($isopen, [0, 1], true)) {
 			$pfa_model = D('PayForAnother');
             $reslut = $pfa_model->where(['id'=>$id])->save(['status'=>$isopen]);
+            $this->refreshChannelConfig($reslut, 'PayForAnother', ['id' => $id]);
             if($reslut){
                 UserLogService::HTwrite(3, '设置通道(' . $id . ')成功', '设置通道(' . $id . ')成功');
             }else{
@@ -118,12 +122,22 @@ class PayForAnotherController extends BaseController{
 
         if($reslut){
 			$pfa_model->commit();
+			$this->refreshPayForAnotherConfigs();
 	        $this->ajaxReturn(['status'=>1]);
 	    }else{
 			$pfa_model->rollback();
 			$this->ajaxReturn(['status'=>0]);
 		}
 	}
+
+    // 默认通道切换会同时修改多个供应商，提交后同步刷新全部受影响配置。
+    protected function refreshPayForAnotherConfigs()
+    {
+        $rows = M('PayForAnother')->field('id')->select();
+        foreach ($rows ?: [] as $row) {
+            $this->refreshChannelConfig(true, 'PayForAnother', ['id' => $row['id']]);
+        }
+    }
 
     /**
      * 扩展字段列表
