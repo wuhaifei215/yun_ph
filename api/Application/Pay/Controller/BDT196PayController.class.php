@@ -132,14 +132,25 @@ class BDT196PayController extends PayController
             return;
         }
 
+        $json_result = "OK";
+        $amountError = null;
         $sign = $this->sign($result, $orderList['key']);
         if ($sign == $result["sign"]) {
             if($result['returncode'] == '00'){     //状态 00成功 01失败
-                $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
-                if ($re !== false) {
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
-                }else{
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+                $applyAmount = $result['applyamount'] ?? null;
+                $applyAmount = is_numeric($applyAmount) ? (float) $applyAmount : null;
+                $orderAmount = (float) $orderList['pay_amount'];
+                if ($applyAmount === null || !is_finite($applyAmount) || $applyAmount <= 0 || $applyAmount !== $orderAmount) {
+                    $amountError = "结算金额异常: applyamount=" . ($applyAmount ?? '无效') . ", pay_amount=" . $orderList['pay_amount'];
+                    log_place_order($this->code . '_notifyurl', $orderid . "----结算金额异常", $amountError);
+                    $json_result = "fail";
+                } else {
+                    $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
+                    if ($re !== false) {
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
+                    }else{
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+                    }
                 }
             }else{
                 log_place_order($this->code . '_notifyurl', $orderid . "----订单状态异常", $result['returncode']);    //日志
@@ -147,10 +158,9 @@ class BDT196PayController extends PayController
         } else {
             log_place_order($this->code . '_notifyurl', $orderid . "----签名错误，加密后", $sign);    //日志
         }
-        $json_result = "OK";
         echo $json_result;
         try{
-            logApiAddNotify($orderid, 0, $re_data, $json_result);
+            logApiAddNotify($orderid, 0, $re_data, $amountError ?? $json_result);
         }catch (\Exception $e) {
             // var_dump($e);
         }
