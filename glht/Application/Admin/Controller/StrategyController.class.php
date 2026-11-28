@@ -136,6 +136,7 @@ class StrategyController extends BaseController
             if ($id > 0) {
                 $data['updatetime'] = date('Y-m-d H:i:s');
                 $res = M('Strategy')->where(['id' => $id])->save($data);
+                if ($res !== false) { $this->invalidateStrategyCache($id); }
                 if ($res) {
                     UserLogService::HTwrite(3, '编辑策略', '编辑策略（' . $id . '）：' . $name);
                 }
@@ -191,6 +192,7 @@ class StrategyController extends BaseController
 
             // 删除策略
             $res = M('Strategy')->where(['id' => $id])->delete();
+                if ($res !== false) { $this->invalidateStrategyCache($id); }
             if ($res) {
                 UserLogService::HTwrite(4, '删除策略', '删除策略（' . $id . '）');
                 $this->ajaxReturn(['status' => 1, 'msg' => '删除成功']);
@@ -314,12 +316,14 @@ class StrategyController extends BaseController
             if ($id > 0) {
                 $data['updatetime'] = date('Y-m-d H:i:s');
                 $res = M('StrategyTier')->where(['id' => $id])->save($data);
+                if ($res !== false) { $this->invalidateStrategyCache($strategyId); }
                 if ($res) {
                     UserLogService::HTwrite(3, '编辑策略档位', '编辑策略档位（' . $id . '）：' . $tierName);
                 }
             } else {
                 $data['createtime'] = date('Y-m-d H:i:s');
                 $res = M('StrategyTier')->add($data);
+                if ($res !== false) { $this->invalidateStrategyCache($strategyId); }
                 if ($res) {
                     UserLogService::HTwrite(2, '添加策略档位', '添加策略档位：' . $tierName);
                 }
@@ -371,7 +375,9 @@ class StrategyController extends BaseController
                 $this->ajaxReturn(['status' => 0, 'msg' => '参数错误']);
             }
 
+            $oldTier = M('StrategyTier')->where(['id' => $id])->find();
             $res = M('StrategyTier')->where(['id' => $id])->delete();
+            if ($res !== false && $oldTier) { $this->invalidateStrategyCache($oldTier['strategyid']); }
             if ($res) {
                 UserLogService::HTwrite(4, '删除策略档位', '删除策略档位（' . $id . '）');
                 $this->ajaxReturn(['status' => 1, 'msg' => '删除成功']);
@@ -446,6 +452,7 @@ class StrategyController extends BaseController
                 UserLogService::HTwrite(3, '取消商户策略', '取消商户（' . $member['username'] . '）的策略配置');
             }
 
+            $this->connectRedis()->del('MemberStrategy_' . $userid . '_' . $type);
             $this->ajaxReturn(['status' => $res ? 1 : 0, 'msg' => $res ? '操作成功' : '操作失败']);
         } else {
             $userid = I('get.userid', 0, 'intval');
@@ -735,7 +742,7 @@ class StrategyController extends BaseController
                 }
 
                 // 清除缓存
-                S('MemberStrategy_' . $userid . '_' . $type, null);
+                $this->connectRedis()->del('MemberStrategy_' . $userid . '_' . $type);
             }
 
             $db->commit();
@@ -828,7 +835,7 @@ class StrategyController extends BaseController
                 }
 
                 // 清除缓存
-                S('MemberStrategy_' . $userid . '_' . $type, null);
+                $this->connectRedis()->del('MemberStrategy_' . $userid . '_' . $type);
             }
 
             $db->commit();
@@ -952,6 +959,15 @@ class StrategyController extends BaseController
     /**
      * 连接Redis
      */
+    // 策略类型可能变化，代收和代付的档位缓存都需要失效。
+    private function invalidateStrategyCache($strategyId)
+    {
+        $redis = $this->connectRedis();
+        $redis->del('StrategyInfo_' . intval($strategyId));
+        $redis->del('StrategyTier_' . intval($strategyId) . '_1');
+        $redis->del('StrategyTier_' . intval($strategyId) . '_2');
+    }
+
     private function connectRedis()
     {
         $redis = new \Redis();
