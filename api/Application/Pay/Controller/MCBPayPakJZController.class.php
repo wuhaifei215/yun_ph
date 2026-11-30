@@ -54,7 +54,7 @@ class MCBPayPakJZController extends PayController
             'bankCode' => 'PAY',
             'payCardNo' => $phone,
             'payName' => $payName !== '' ? $payName : 'Customer',
-            'isCashier' => false,
+            'isCashier' => true,
         ];
         $request['sign'] = $this->sign($request, $order['signkey']);
         $gateway = $this->resolveEndpoint($order['gateway'], self::CREATE_PATH);
