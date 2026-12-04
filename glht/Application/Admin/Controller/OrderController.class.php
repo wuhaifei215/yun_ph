@@ -677,7 +677,7 @@ class OrderController extends BaseController
         $fileName = $file_path . $uid . '_change' .time();
         $fileNameArr = array();
 
-        $title = array('订单号', '用户名', '类型', '原金额', '变动金额', '变动后金额', '变动时间', '备注');
+        $title = array('订单号', '商户号', '用户名', '类型', '原金额', '变动金额', '变动后金额', '变动时间', '备注');
         $filed = 'transid,userid,lx,ymoney,money,gmoney,datetime,contentstr';
         // $title = array('订单号', '用户名', '类型', '提成用户名', '提成级别', '原金额', '变动金额', '变动后金额', '变动时间', '通道', '备注');
         // $filed = 'transid,userid,lx,tcuserid,tcdengji,ymoney,money,gmoney,datetime,tongdao,contentstr';
@@ -708,6 +708,7 @@ class OrderController extends BaseController
 
                 foreach ($data as $value) {
                     $list['transid'] = "\t" .$value["transid"];
+                    $list['merchantid'] = "\t" . (10000 + (int)$value['userid']);
                     $list['parentname'] = "\t" .getParentName($value["userid"], 1);
                     switch ($value["lx"]) {
                         case 1:

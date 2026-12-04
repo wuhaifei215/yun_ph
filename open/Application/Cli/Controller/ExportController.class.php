@@ -968,7 +968,7 @@ LUA;
         @chmod($file_path, 0750);
         $fileName = $file_path . $uid . '_change' . $this->exportJob['time'] . '_' . $this->exportTaskToken;
 
-        $title = array('订单号', '外部订单号','用户名', '类型', '原金额', '变动金额', '变动后金额', '变动时间', '备注');
+        $title = array('订单号', '外部订单号', '商户号', '用户名', '类型', '原金额', '变动金额', '变动后金额', '变动时间', '备注');
         foreach ($title as $tk => $tv){
             $title[$tk]=iconv('utf-8','gb2312//ignore',$tv);
         }
@@ -988,6 +988,7 @@ LUA;
                 foreach ($data as $value) {
                     $list['transid'] = "\t" .$value["transid"];
                     $list['orderid'] = "\t" .$value["orderid"];
+                    $list['merchantid'] = "\t" . (10000 + (int)$value['userid']);
                     $list['parentname'] = "\t" .iconv('utf-8','gb2312//ignore',$this->exportMemberName((int)$value["userid"], true));
                     switch ($value["lx"]) {
                         case 1:
