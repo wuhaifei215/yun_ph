@@ -105,8 +105,14 @@ class WithdrawalController extends UserController
         }
         $field = 'id,orderid,out_trade_no,userid,tkmoney,sxfmoney,money,bankfullname,banknumber,bankname,sqdatetime,cldatetime,status,memo,bankcode';
         $Wttklist = D('Wttklist');
-        // 搜索不限制日期跨度，7 天范围限制仅用于导出。
+        require_once dirname(__DIR__, 4) . '/shared/DateRangeGuard.php';
+        $rangeError = \YunPh\Query\DateRangeGuard::validate($where, 7);
+        if ($rangeError !== null) {
+            $this->error($rangeError);
+            return;
+        }
         $onlineQueryOptions = array(
+            'max_days' => 7,
             'max_execution_time' => 30000,
         );
         $cursorToken = I('get.cursor', '', 'trim,string');

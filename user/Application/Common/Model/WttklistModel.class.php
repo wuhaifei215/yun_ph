@@ -367,6 +367,8 @@ class WttklistModel extends DailyPartitionModel {
         $stimestamp = is_numeric($startdate)?$startdate:strtotime($startdate);
         $etimestamp = is_numeric($enddate)?$enddate:strtotime($enddate);
         // 计算日期段内有多少天
+        $stimestamp = strtotime(date('Y-m-d', $stimestamp));
+        $etimestamp = strtotime(date('Y-m-d', $etimestamp));
         $days = floor(($etimestamp - $stimestamp) / 86400);
         // 保存每天日期
         $date = array();
