@@ -45,10 +45,6 @@ class PKRPayPAKDFController extends PaymentController
         } catch (\Exception $exception) {
             log_place_order($this->code, $data['orderid'] . '----日志异常', $exception->getMessage());
         }
-        // HTTP 404 是接口地址异常，不能按下单处理中返回。
-        if ($http['error'] === '' && $http['http'] === 404) {
-            return ['status' => 0, 'msg' => '代付接口返回HTTP 404，请检查网关地址'];
-        }
         $result = isset($response['result']) && is_array($response['result']) ? $response['result'] : [];
         if ($http['error'] === '' && $http['http'] === 200 && isset($response['success'], $response['code'])
             && $response['success'] === true && (string)$response['code'] === '0'
