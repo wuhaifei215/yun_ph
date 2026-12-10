@@ -2,29 +2,26 @@
 
 namespace Payment\Controller;
 
-class DOPayPakDFController extends PaymentController
+class MCBPayPakJCDFController extends PaymentController
 {
     private const CREATE_PATH = '/api/xd/paymentOrder';
     private const QUERY_PATH = '/api/xd/queryDfOrder';
     private const BALANCE_PATH = '/api/xd/balanceQuery';
+    private const TRANSACTION_TYPE = '0001';
 
-    private $code = 'DOPayPakDF';
+    private $code = 'MCBPayPakJCDF';
 
     public function __construct()
     {
         parent::__construct();
     }
 
-    // 代付提交，按SodaPayPAKDF的流程组织，金额使用PKR原单位。
+    // MCBPAY 巴基斯坦 JazzCash 代付，金额使用 PKR 原单位。
     public function PaymentExec($data, $config)
     {
         $bankName = isset($data['bankname']) && is_scalar($data['bankname']) ? strtoupper(trim((string)$data['bankname'])) : '';
-        if (in_array($bankName, ['JAZZCASH', '0001'], true)) {
-            $transactionType = '0001';
-        } elseif (in_array($bankName, ['EASYPAISA', '0002'], true)) {
-            $transactionType = '0002';
-        } else {
-            $return = ['status' => 3, 'msg' => '支付类型错误'];
+        if (!in_array($bankName, ['JAZZCASH', '0001'], true)) {
+            $return = ['status' => 3, 'msg' => '该通道仅支持 JazzCash 钱包'];
             return $return;
         }
 
@@ -48,7 +45,7 @@ class DOPayPakDFController extends PaymentController
             'phone' => $phone,
             'email' => $email,
             'notifyUrl' => $notifyUrl,
-            'transactionType' => $transactionType,
+            'transactionType' => self::TRANSACTION_TYPE,
         ];
         $post_data['sign'] = $this->sign($post_data, $config['signkey']);
         log_place_order($this->code, $data['orderid'] . '----提交', json_encode($post_data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
@@ -68,14 +65,14 @@ class DOPayPakDFController extends PaymentController
         }
         log_place_order($this->code, $data['orderid'] . '----返回', json_encode(is_array($result) ? $result : $http, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
-        // 按DOPAY协议判定：超时、504或非明确失败JSON保持处理中，禁止自动改派。
+        // 按MCBPAY协议判定：超时、504或非明确失败JSON保持处理中，禁止自动改派。
         if ($http['error'] !== '' || $http['http'] !== 200 || !is_array($result)) {
             $return = ['status' => 1, 'msg' => '下单结果未知，请查单或联系上游确认，禁止改派'];
         } elseif (isset($result['code'], $result['success']) && (string)$result['code'] === '200'
             && $result['success'] === true && !empty($result['result']['orderNo'])) {
             $return = ['status' => 1, 'msg' => '申请成功'];
         } elseif (isset($result['code'], $result['success']) && $result['success'] === false && (string)$result['code'] !== '200') {
-            $return = ['status' => 3, 'msg' => isset($result['message']) && is_string($result['message']) ? trim(str_ireplace('DOPAY', '', $result['message'])) : '明确拒绝下单'];
+            $return = ['status' => 3, 'msg' => isset($result['message']) && is_string($result['message']) ? trim(str_ireplace('MCBPAY', '', $result['message'])) : '明确拒绝下单'];
         } else {
             $return = ['status' => 1, 'msg' => '下单结果未知，请查单确认，禁止改派'];
         }
@@ -227,7 +224,7 @@ AAA;
 
     private function validAmount($amount)
     {
-        return is_scalar($amount) && preg_match('/^\d+(?:\.\d{1,2})?$/D', (string)$amount);
+        return is_scalar($amount) && preg_match('/^\d+(?:\.\d{1,2}0*)?$/D', (string)$amount);
     }
 
     private function findOrder($orderid)

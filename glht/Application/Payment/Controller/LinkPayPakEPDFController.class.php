@@ -2,33 +2,30 @@
 
 namespace Payment\Controller;
 
-class LinkPayPakDFController extends PaymentController
+class LinkPayPakEPDFController extends PaymentController
 {
     private const BUSINESS_TYPE = 1;
+    private const BANK_TYPE = 'ep';
     private const CREATE_PATH = '/api/pay/create/order';
     private const QUERY_PATH = '/api/pay/query/order';
     private const BALANCE_PATH = '/api/pay/merchant/balance';
 
-    private $code = 'LinkPayPakDF';
+    private $code = 'LinkPayPakEPDF';
 
     public function __construct()
     {
         parent::__construct();
     }
 
-    // 代付提交，金额使用 PKR 原单位，phone 为实际收款钱包号。
+    // Linkpay 巴基斯坦 Easypaisa 代付，金额使用 PKR 原单位。
     public function PaymentExec($data, $config)
     {
         if ($this->isDirectAction(__FUNCTION__)) {
             return ['status' => 0, 'msg' => '请通过代付入口提交'];
         }
         $bankName = isset($data['bankname']) && is_scalar($data['bankname']) ? strtoupper(trim((string)$data['bankname'])) : '';
-        if ($bankName === 'JAZZCASH') {
-            $bankType = 'jz';
-        } elseif ($bankName === 'EASYPAISA') {
-            $bankType = 'ep';
-        } else {
-            $return = ['status' => 3, 'msg' => '支付类型错误'];
+        if ($bankName !== 'EASYPAISA') {
+            $return = ['status' => 3, 'msg' => '该通道仅支持 Easypaisa 钱包'];
             return $return;
         }
 
@@ -55,7 +52,7 @@ class LinkPayPakDFController extends PaymentController
             'merchantId' => $merchantId,
             'merchantOrderNo' => $orderid,
             'orderAmount' => $amount,
-            'bankType' => $bankType,
+            'bankType' => self::BANK_TYPE,
             'phone' => $phone,
             'accountName' => $accountName,
             'notifyUrl' => $notifyUrl,
