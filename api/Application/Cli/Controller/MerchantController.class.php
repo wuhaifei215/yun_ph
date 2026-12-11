@@ -15,17 +15,6 @@ class MerchantController extends Controller
     {
         $now = time();
         $cutoff = $now - 60 * 86400;
-        $start = date('Y-m-d H:i:s', $cutoff);
-        $end = date('Y-m-d H:i:s', $now);
-        $range = ['between', [$start, $end]];
-        $orderTables = array_unique(array_merge(
-            [M('Order')->getTableName()],
-            D('Order')->getTables(['pay_applydate' => $range])
-        ));
-        $payoutTables = array_unique(array_merge(
-            [M('Wttklist')->getTableName()],
-            D('Wttklist')->getTables(['sqdatetime' => $range])
-        ));
 
         $eligible = [
             'groupid' => 4,
@@ -38,24 +27,27 @@ class MerchantController extends Controller
         $processed = 0;
         $failed = 0;
         while (true) {
+            $batchStartedAt = time();
             $eligible['id'] = ['gt', $lastId];
-            $batch = $member->where($eligible)->field('id')->order('id ASC')->limit(200)->select();
+            $batch = $member->master(true)->where($eligible)->field('id')->order('id ASC')->limit(200)->select();
             if ($batch === false) {
                 throw new \RuntimeException('读取待处理商户失败');
             }
             if (!$batch) {
                 break;
             }
-            foreach ($batch as $row) {
-                $lastId = (int) $row['id'];
-                $eligible['id'] = $lastId;
+            $ids = array_map('intval', array_column($batch, 'id'));
+            $lastId = end($ids);
+            $inactiveIds = $this->excludeMerchantsWithOrders($ids, $cutoff);
+            foreach ($inactiveIds as $id) {
+                $eligible['id'] = $id;
                 $member->startTrans();
                 try {
                     $merchant = $member->where($eligible)->lock(true)->find();
                     if ($merchant === false) {
                         throw new \RuntimeException('复核商户失败');
                     }
-                    if (!$merchant || $this->hasRecentOrders($lastId, $cutoff, $start, $orderTables, $payoutTables)) {
+                    if (!$merchant || !$this->excludeMerchantsWithOrders([$id], $batchStartedAt)) {
                         $member->rollback();
                         continue;
                     }
@@ -67,10 +59,10 @@ class MerchantController extends Controller
                 } catch (\Throwable $error) {
                     $member->rollback();
                     ++$failed;
-                    fwrite(STDERR, "商户 {$lastId} 处置失败\n");
+                    fwrite(STDERR, "商户 {$id} 处置失败\n");
                     continue;
                 }
-                $this->refreshProducts($lastId, $products);
+                $this->refreshProducts($id, $products);
             }
         }
 
@@ -80,25 +72,40 @@ class MerchantController extends Controller
         }
     }
 
-    private function hasRecentOrders($id, $cutoff, $start, array $orderTables, array $payoutTables)
+    private function excludeMerchantsWithOrders(array $ids, $since)
     {
+        $start = date('Y-m-d H:i:s', $since);
+        $range = ['between', [$start, date('Y-m-d H:i:s')]];
+        $orderTables = D('Order')->getTables(['pay_applydate' => $range]);
+        $payoutTables = D('Wttklist')->getTables(['sqdatetime' => $range]);
         $sources = [
-            [$orderTables, ['pay_memberid' => $id + 10000, 'pay_applydate' => ['egt', $cutoff]]],
-            [$payoutTables, ['userid' => $id, 'sqdatetime' => ['egt', $start]]],
-            [[M('DfApiOrder')->getTableName()], ['userid' => $id, 'create_time' => ['egt', $cutoff]]],
+            [array_merge($orderTables, [M('Order')->getTableName()]), 'pay_memberid', 'pay_applydate', $since, 10000],
+            [array_merge($payoutTables, [M('Wttklist')->getTableName()]), 'userid', 'sqdatetime', $start, 0],
+            [[M('DfApiOrder')->getTableName()], 'userid', 'create_time', $since, 0],
         ];
-        foreach ($sources as list($tables, $where)) {
-            foreach ($tables as $table) {
-                $order = M()->table($table)->where($where)->field('id')->find();
-                if ($order === false) {
+        $remaining = array_fill_keys($ids, true);
+        foreach ($sources as list($tables, $merchantField, $timeField, $threshold, $offset)) {
+            foreach (array_unique($tables) as $table) {
+                $orderMerchantIds = [];
+                foreach ($remaining as $id => $unused) {
+                    $orderMerchantIds[] = $id + $offset;
+                }
+                $rows = M()->table($table)->master(true)->where([
+                    $merchantField => ['in', $orderMerchantIds],
+                    $timeField => ['egt', $threshold],
+                ])->field($merchantField)->distinct(true)->select();
+                if ($rows === false) {
                     throw new \RuntimeException('查询商户订单失败');
                 }
-                if ($order) {
-                    return true;
+                foreach ($rows as $row) {
+                    unset($remaining[(int) $row[$merchantField] - $offset]);
+                }
+                if (!$remaining) {
+                    return [];
                 }
             }
         }
-        return false;
+        return array_keys($remaining);
     }
 
     private function disableMerchant(array $merchant, $cutoff)
