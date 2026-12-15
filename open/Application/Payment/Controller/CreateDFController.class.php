@@ -287,6 +287,14 @@ class CreateDFController extends Controller
             M()->startTrans();
             
             $info = M('Member')->where(['id' => $user_id])->lock(true)->find();
+            if (!$info || (int) $info['status'] !== 1) {
+                M()->rollback();
+                $this->showmessage('无效商户，请联系运营！');
+            }
+            if (!$info['df_api']) {
+                M()->rollback();
+                $this->showmessage('商户未开启此功能！');
+            }
             if(getPaytypeCurrency($this->userPayForAnother['paytype']) ==='PHP'){        //菲律宾余额
                 $balance = $info['balance_php'];
             }

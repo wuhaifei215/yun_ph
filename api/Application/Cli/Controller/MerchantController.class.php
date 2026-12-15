@@ -11,6 +11,10 @@ require_once dirname(__DIR__, 4) . '/shared/ChannelConfigCache.php';
 
 class MerchantController extends Controller
 {
+    private const HISTORY_QUERY_PAUSE_US = 10000;
+    private const MERCHANT_PAUSE_US = 50000;
+    private const ORDER_RECHECK_OVERLAP_SECONDS = 300;
+
     public function index()
     {
         $now = time();
@@ -38,8 +42,11 @@ class MerchantController extends Controller
             }
             $ids = array_map('intval', array_column($batch, 'id'));
             $lastId = end($ids);
-            $inactiveIds = $this->excludeMerchantsWithOrders($ids, $cutoff);
+            $inactiveIds = $this->excludeMerchantsWithOrders($ids, $cutoff, self::HISTORY_QUERY_PAUSE_US);
+            // 订单可能在批次开始前取得创建时间，随后才提交。
+            $recheckSince = max($cutoff, $batchStartedAt - self::ORDER_RECHECK_OVERLAP_SECONDS);
             foreach ($inactiveIds as $id) {
+                usleep(self::MERCHANT_PAUSE_US);
                 $eligible['id'] = $id;
                 $member->startTrans();
                 try {
@@ -47,7 +54,7 @@ class MerchantController extends Controller
                     if ($merchant === false) {
                         throw new \RuntimeException('复核商户失败');
                     }
-                    if (!$merchant || !$this->excludeMerchantsWithOrders([$id], $batchStartedAt)) {
+                    if (!$merchant || !$this->excludeMerchantsWithOrders([$id], $recheckSince)) {
                         $member->rollback();
                         continue;
                     }
@@ -72,7 +79,7 @@ class MerchantController extends Controller
         }
     }
 
-    private function excludeMerchantsWithOrders(array $ids, $since)
+    private function excludeMerchantsWithOrders(array $ids, $since, $pauseUs = 0)
     {
         $start = date('Y-m-d H:i:s', $since);
         $range = ['between', [$start, date('Y-m-d H:i:s')]];
@@ -86,6 +93,9 @@ class MerchantController extends Controller
         $remaining = array_fill_keys($ids, true);
         foreach ($sources as list($tables, $merchantField, $timeField, $threshold, $offset)) {
             foreach (array_unique($tables) as $table) {
+                if ($pauseUs > 0) {
+                    usleep($pauseUs);
+                }
                 $orderMerchantIds = [];
                 foreach ($remaining as $id => $unused) {
                     $orderMerchantIds[] = $id + $offset;

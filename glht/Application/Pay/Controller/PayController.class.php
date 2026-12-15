@@ -302,24 +302,35 @@ class PayController extends Controller
             $data['channel_id'] = $this->channel['api'];
             $data['account_id'] = $channel_account['id'];
             $data['t'] = $tikuanconfig['t1zt'];
-            //添加订单
+            // 与闲置商户处置共用商户行锁，事务仅覆盖状态复核和订单写入。
+            $member = M('Member');
             try {
-                $or_add = $Order->table($Order->getRealTableName(date('Y-m-d', $data['pay_applydate'])))->add($data);
-                
-                //下游单号存入缓存，防止重复提交
-                $redis = $this->redis_connect();
-                $redis->set($out_trade_id, $userid ,7200);
-                
-            } catch (\Exception $e) {
+                $member->startTrans();
+                $lockedMerchant = $member->where(['id' => $this->merchants['id'], 'status' => 1])
+                    ->field('id')->lock(true)->find();
+                $or_add = $lockedMerchant && $Order->table(
+                    $Order->getRealTableName(date('Y-m-d', $data['pay_applydate']))
+                )->add($data);
+                if (!$or_add) {
+                    $member->rollback();
+                } elseif (!$member->commit()) {
+                    throw new \RuntimeException('Order commit failed');
+                }
+            } catch (\Throwable $e) {
+                $member->rollback();
                 $this->showmessage('重复订单号');
             }
-            if ($or_add) {
-                $return['datetime'] = date('Y-m-d H:i:s', $data['pay_applydate']);
-                $return["status"] = "success";
-                return $return;
-            } else {
+            if (!$or_add) {
                 $this->showmessage('系统错误');
             }
+
+            //下游单号存入缓存，防止重复提交
+            $redis = $this->redis_connect();
+            $redis->set($out_trade_id, $userid ,7200);
+
+            $return['datetime'] = date('Y-m-d H:i:s', $data['pay_applydate']);
+            $return["status"] = "success";
+            return $return;
         } else {
             $requestarray = array(
                 'pay_memberid' => I('request.pay_memberid', 0, 'intval'),

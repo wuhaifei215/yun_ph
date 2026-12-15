@@ -218,6 +218,20 @@ class DfpayController extends Controller
         //验签
         if ($this->verify($_POST)) {
             M()->startTrans();
+            $merchant = $Member->where(['id' => $user_id])->lock(true)->find();
+            if (!$merchant || (int) $merchant['status'] !== 1) {
+                M()->rollback();
+                $this->showmessage('无效商户，请联系运营！');
+            }
+            if (!$merchant['df_api']) {
+                M()->rollback();
+                $this->showmessage('商户未开启此功能！');
+            }
+            $balance = $merchant['balance'];
+            if ($balance < $money) {
+                M()->rollback();
+                $this->showmessage('金额错误，可用余额不足!');
+            }
             $time = date("Y-m-d H:i:s");
             $orderid = $this->getOrderId();
             $wttkData = [
