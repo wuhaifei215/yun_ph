@@ -351,7 +351,7 @@ class CreateDFController extends Controller
         $user_id = $this->memberid - 10000;
         
         $postData = I('post.');
-        $postData['get_time'] = microtime(TRUE);
+        $beginTime = microtime(TRUE);
         $redis = $this->redis_connect();
         $redis->set('userdfpost_' . $out_trade_no, json_encode($postData, JSON_UNESCAPED_UNICODE), 300);
 
@@ -771,11 +771,6 @@ class CreateDFController extends Controller
         //             }
                     
                 }else{
-                    try{
-                        logApiAddPayment('商户提交', __METHOD__, $wttkData['orderid'], $wttkData['out_trade_no'], '/', $postData, [], '0', '0', '1', '2');
-                    }catch (\Exception $e) {
-                        // var_dump($e);
-                    }
                     $message = '';
                     $message .= "\r\n代付风控提示\r\n\r\n";
                     $message .= "系统订单号：`" . $wttkData['orderid'] . "`\r\n";
@@ -815,6 +810,16 @@ class CreateDFController extends Controller
             header('Content-Type:application/json; charset=utf-8');
             $data = array('status' => 'success', 'msg' => 'Payment application successful', 'transaction_id' => $orderid, 'datetime' => date('Y-m-d', strtotime($wttkData['sqdatetime'])));
             echo json_encode($data);
+
+            try{
+                // 结束并输出执行时间
+                $endTime = microtime(TRUE);
+                $doTime = floor(($endTime-$beginTime)*1000);
+
+                logApiAddPayment('商户提交', __METHOD__, $orderid, $out_trade_no, '/', $postData, $data, $doTime, '0', '1', '2');
+            }catch (\Exception $e) {
+                // var_dump($e);
+            }
             exit;
         } else {
             ksort($_POST);
