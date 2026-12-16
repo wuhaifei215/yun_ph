@@ -51,7 +51,7 @@ class TradeController extends CreateDFController
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-                $this->showmessage('IP地址与报备IP不一致！');
+                $this->showmessage('IP地址与报备IP不一致！当前请求IP：' . $ip);
             }
             $hostname = getHost($referer);//请求来源域名
             $domainIp = gethostbyname($hostname);//域名IP
@@ -168,7 +168,7 @@ class TradeController extends CreateDFController
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-                $this->showmessage('IP地址与报备IP不一致！');
+                $this->showmessage('IP地址与报备IP不一致！当前请求IP：' . $ip);
             }
             $hostname = getHost($referer);//请求来源域名
             $domainIp = gethostbyname($hostname);//域名IP

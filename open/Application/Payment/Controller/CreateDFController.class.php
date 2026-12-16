@@ -150,12 +150,12 @@ class CreateDFController extends Controller
             }
         }
         if ($this->merchants['df_ip'] == '') {
-            $this->showmessage('提交IP地址未报备！');
+            $this->showmessage('提交IP地址未报备！当前请求IP：' . $ip);
         } elseif ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($ip, $this->merchants['df_ip'])) {
                 
                 PaymentLogs( 'DFpay_add_server', $user_id.':'.$ip.'=='. $this->merchants['df_ip']);
-                $this->showmessage('IP地址与报备IP不一致！');
+                $this->showmessage('IP地址与报备IP不一致！当前请求IP：' . $ip);
             }
         }
         

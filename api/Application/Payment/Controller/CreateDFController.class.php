@@ -388,13 +388,13 @@ class CreateDFController extends Controller
         }
 
         if ($this->merchants['df_ip'] == '') {
-            $this->showmessage('The submitted IP address has not been reported!');
+            $this->showmessage('The submitted IP address has not been reported! Request IP: ' . $this->getClientIp());
         } elseif ($this->merchants['df_ip'] != '') {
             $ip = $this->getClientIp();
             if (!checkDfIp($ip, $this->merchants['df_ip'])) {
                 
                 PaymentLogs( 'DFpay_add_server', $user_id.'::'.$ip.'=='. $this->merchants['df_ip']);
-                $this->showmessage('The IP address is inconsistent with the reported IP!');
+                $this->showmessage('The IP address is inconsistent with the reported IP! Request IP: ' . $ip);
             }
         }
         

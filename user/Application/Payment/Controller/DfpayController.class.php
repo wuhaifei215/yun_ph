@@ -70,12 +70,12 @@ class DfpayController extends Controller
             }
         }
         if ($this->merchants['df_ip'] == '') {
-            $this->showmessage('提交IP地址未报备！');
+            $this->showmessage('提交IP地址未报备！当前请求IP：' . $ip);
         } elseif ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($ip, $this->merchants['df_ip'])) {
                 
             // PaymentLogs( 'DFpay_add_server', $user_id.':'.$ip.'=='. $this->merchants['df_ip']);
-                $this->showmessage('IP地址与报备IP不一致！');
+                $this->showmessage('IP地址与报备IP不一致！当前请求IP：' . $ip);
             }
         }
         //判断是否设置了节假日不能提现
@@ -432,7 +432,7 @@ class DfpayController extends Controller
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-                $this->showmessage('IP地址与报备IP不一致！');
+                $this->showmessage('IP地址与报备IP不一致！当前请求IP：' . $ip);
             }
             $hostname = getHost($referer);//请求来源域名
             $domainIp = gethostbyname($hostname);//域名IP
@@ -539,7 +539,7 @@ class DfpayController extends Controller
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($ip, $this->merchants['df_ip'])) {
-                $this->showmessage('IP地址与报备IP不一致！');
+                $this->showmessage('IP地址与报备IP不一致！当前请求IP：' . $ip);
             }
             $hostname = getHost($referer);//请求来源域名
             $domainIp = gethostbyname($hostname);//域名IP

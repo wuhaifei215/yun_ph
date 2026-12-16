@@ -46,7 +46,7 @@ class TradeController extends CreateDFController
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
-                $this->showmessage('The submitted IP address has not been reported!');
+                $this->showmessage('The submitted IP address has not been reported! Request IP: ' . $this->getClientIp());
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -179,7 +179,7 @@ class TradeController extends CreateDFController
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            $this->showmessage('The submitted IP address has not been reported! Request IP: ' . $this->getClientIp());
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -266,7 +266,7 @@ class TradeController extends CreateDFController
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            $this->showmessage('The submitted IP address has not been reported! Request IP: ' . $this->getClientIp());
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -354,7 +354,7 @@ class TradeController extends CreateDFController
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            $this->showmessage('The submitted IP address has not been reported! Request IP: ' . $this->getClientIp());
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -441,7 +441,7 @@ class TradeController extends CreateDFController
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            $this->showmessage('The submitted IP address has not been reported! Request IP: ' . $this->getClientIp());
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -528,7 +528,7 @@ class TradeController extends CreateDFController
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            $this->showmessage('The submitted IP address has not been reported! Request IP: ' . $this->getClientIp());
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
@@ -615,7 +615,7 @@ class TradeController extends CreateDFController
         }
         if ($this->merchants['df_ip'] != '') {
             if (!checkDfIp($this->getClientIp(), $this->merchants['df_ip'])) {
-            $this->showmessage('The submitted IP address has not been reported!');
+            $this->showmessage('The submitted IP address has not been reported! Request IP: ' . $this->getClientIp());
             }
             // $hostname = getHost($referer);//请求来源域名
             // $domainIp = gethostbyname($hostname);//域名IP
