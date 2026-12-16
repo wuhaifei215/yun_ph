@@ -287,12 +287,24 @@ class ApiNewController extends Controller
             return;
         }
 
-        $text = $input['message']['text'] ?? '';
-        $chat_id = $input['message']['chat']['id'];
-        $message_id = $input['message']['message_id'];
-        $photo = $input['message']['photo'] ?? array();
-        $caption = $input['message']['caption'] ?? '';
-        $document = $input['message']['document'] ?? null;
+        $incoming = $input['message'] ?? array();
+        if (empty($incoming['chat']['id']) || empty($incoming['message_id'])) {
+            return;
+        }
+        $text = $incoming['text'] ?? '';
+        $chat_id = $incoming['chat']['id'];
+        $message_id = $incoming['message_id'];
+        $photo = $incoming['photo'] ?? array();
+        $caption = $incoming['caption'] ?? '';
+        $document = $incoming['document'] ?? null;
+        // 图片的订单号取自消息说明，纯文字消息直接取正文。
+        $isImageDocument = strpos($document['mime_type'] ?? '', 'image/') === 0;
+        $autoOrderId = trim(($photo || $isImageDocument) ? $caption : $text);
+        // 斜杠命令走原有分支，其余文本按字符数和是否含汉字判断。
+        if (!empty($incoming['from']['is_bot']) || strpos($autoOrderId, '/') === 0
+            || !preg_match('/\A[^\p{Han}]{10,}\z/u', $autoOrderId)) {
+            $autoOrderId = null;
+        }
         if($photo){
             $text = $caption;
         }
@@ -321,7 +333,7 @@ class ApiNewController extends Controller
         //转发 回复机器人的信息
         if (isset($input['message']['reply_to_message'])) {
             $reply_to_message = $input['message']['reply_to_message'];
-            if($reply_to_message['from']['is_bot'] === true){
+            if (($reply_to_message['from']['is_bot'] ?? false) === true) {
                 $user_check = M('TelegramApiDforder')->where(['message_id2' => $reply_to_message['message_id']])->find();
                 if(!empty($user_check)){
                     if($photo){
@@ -329,19 +341,23 @@ class ApiNewController extends Controller
                     }else{
                         $this->sendMessage($user_check['chat_id'], $text, $user_check['message_id']);
                     }
+                    return;
                 }
             }
-            return;
+            if ($autoOrderId === null) {
+                return;
+            }
         }
 
         //查询显示群组ID
-        if (strpos($text, '/show') !== false || strpos($text, '/show@' . $this->bot_name) !== false) {
+        if ($autoOrderId === null && strpos($text, '/show') !== false) {
             $message='';
 
             $message = "群组ID：" . $chat_id . "\r\n--------------------------------\r\n";
             $message .= $this->title . "，7*24小时服务\r\n 可以帮助您查询余额，收款订单详情、出款订单详情\r\n ";
             $message .= "输入 /show 可查看群组信息及提示，无需再添加其他参数\r\n ";
             $message .= "输入 /balance 可查询当前账户的查询余额，无需再添加其他参数\r\n ";
+            $message .= "单独发送订单号，或把订单号写在图片说明里，可查询今天和昨天的代收、代付订单（至少10个字符，不含中文）\r\n ";
             $message .= "输入 /ds 可查询收款订单详情，格式：/ds 订单号1 订单号2 或 /ds 订单号1\n订单号2（最多10个）；例如:/ds 928271637212 928271637213\r\n ";
             $message .= "输入 /df 可查询出款订单详情，格式：/df 订单号1 订单号2 或 /df 订单号1\n订单号2（最多10个）；例如:/df 928271637212 928271637213\r\n ";
             // $message .= "输入 /pz 可查询出款凭证，后面+空格+订单号；例如:/pz 928271637212\r\n ";
@@ -350,7 +366,7 @@ class ApiNewController extends Controller
         }
 
         //绑定用户
-        if (strpos($text, '/bind') !== false) {
+        if ($autoOrderId === null && strpos($text, '/bind') !== false) {
             if ($str[1]) {
                 $user_check = M('Member')->where(['telegram_id' => $chat_id])->getField('id');
                 if ($user_check) {
@@ -386,12 +402,23 @@ class ApiNewController extends Controller
             return;
         }
 
+        // 群里的普通聊天无需查群绑定或回复。
+        if ($autoOrderId === null && strpos($text, '/') === false) {
+            return;
+        }
+
         //根据群ID 获取用户信息
         $userInfo = self::get_user($chat_id);
         if ($userInfo['status'] !== 1 || !$userInfo['info']['id']) {
             if($chat_id){
                 $this->sendMessage($chat_id, '该群未绑定用户！请联系值班客服', $message_id);
             }
+            return;
+        }
+
+        if ($autoOrderId !== null) {
+            $message = $this->buildAutomaticOrderReply($autoOrderId, $userInfo['info']['id']);
+            $this->sendMessage($chat_id, $message, $message_id);
             return;
         }
 
@@ -935,7 +962,7 @@ class ApiNewController extends Controller
     }
 
     //构建代付消息内容
-    public function buildDFMessage($order_info, $orderid = ''){
+    public function buildDFMessage($order_info, $orderid = '', $includeDetails = true){
         if ($order_info && $order_info['status'] === 1) {
             $info = $order_info['info'];
             $message = '';
@@ -955,7 +982,7 @@ class ApiNewController extends Controller
                 $status_str = "已驳回";
             }
 
-            if($info['status'] == 2 || $info['status'] == 3){
+            if ($includeDetails && ($info['status'] == 2 || $info['status'] == 3)) {
                 $remark = 'https://' . C('DOMAIN') . '/Payment_Index_voucher.html?casOrdNo=' . $info['orderid'];
             }
 
@@ -969,7 +996,10 @@ class ApiNewController extends Controller
             if ($info['cldatetime'] != '') {
                 $message .= "处理时间：" . $info['cldatetime'] . "\r\n";
             }
-            $message .= "订单状态：" . $status_str . "\r\n";
+            $message .= "订单状态：" . ($status_str ?? '未知') . "\r\n";
+            if (!$includeDetails) {
+                return $message;
+            }
             $message .= "备注 ：" . $info['memo'] . "\r\n";
             $message .= "通知次数 ：" . $info['notifycount'] . "\r\n";
             $message .= "最后通知时间：" . date('Y-m-d H:i:s', $info['last_notify_time']) . "\r\n";
@@ -990,7 +1020,7 @@ class ApiNewController extends Controller
     }
 
     //构建代收消息内容
-    public function buildDSMessage($order_info, $orderid = ''){
+    public function buildDSMessage($order_info, $orderid = '', $includeDetails = true){
         if ($order_info && $order_info['status'] === 1) {
             $info = $order_info['info'];
             $message = '';
@@ -1012,7 +1042,10 @@ class ApiNewController extends Controller
             } elseif ($info['pay_status'] == 2) {
                 $status_str = "成功已回调";
             }
-            $message .= "订单状态：" . $status_str . "\r\n";
+            $message .= "订单状态：" . ($status_str ?? '未知') . "\r\n";
+            if (!$includeDetails) {
+                return $message;
+            }
 
             //删除6小时前的记录
             M('TelegramApiOrder')->where(['create_time' => ['elt', (time() - 3600 * 72)]])->delete();
@@ -1068,85 +1101,93 @@ class ApiNewController extends Controller
         return $data;
     }
 
-    //获取订单信息
-    private function get_order($orderid, $uid)
+    private function buildAutomaticOrderReply($orderId, $userId)
     {
-        $info = [];
-        if ($orderid && $uid) {
-            $where=[];
-            $map['pay_orderid']  = ['eq',$orderid];
-            $map['out_trade_id']  = ['eq',$orderid];
-            $map['_logic'] = 'or';
-            $where['_complex'] = $map;
-            $where['pay_memberid'] = ['eq', $uid + 10000];
-
-            $field = 'id,pay_memberid, pay_orderid, pay_amount, pay_poundage, pay_actualamount, pay_applydate ,pay_successdate, pay_bankname, pay_status, out_trade_id';
-            $OrderModel = D('Order');
-            $tables = $OrderModel->getTables();
-            // log_place_order($this->code . '_get_order', "表", json_encode($tables, JSON_UNESCAPED_UNICODE));    //日志
-            foreach ($tables as $v){
-                $order = $OrderModel->table($v)
-                    ->field($field)
-                    ->where($where)
-                    ->select();
-                // log_place_order($this->code . '_get_order', "sql:".$v, $OrderModel->table($v)->getLastSql());    //日志
-                if(!empty($order)) break;
-            }
-            $info = $order[0];
-            // log_place_order($this->code . '_get_order', "sql", M('Order')->getLastSql());    //日志
-            if ($info) {
-                $status = 1;
-            } else {
-                $status = 0;
-            }
-        } else {
-            $status = 0;
+        // 按应用时区查询昨天零点至当前时刻。
+        $now = time();
+        $range = array(strtotime('yesterday', $now), $now);
+        try {
+            $payin = $this->get_order($orderId, $userId, $range);
+            $payout = $this->get_dforder($orderId, $userId, $range);
+        } catch (\Exception $e) {
+            log_place_order($this->code . '_auto_order', '自动查单失败', get_class($e));
+            return '查单失败，请稍后重试';
         }
-        $data = [
-            'status' => $status,
-            'info' => $info,
-        ];
-        // log_place_order($this->code . '_get_order', "返回", json_encode($data, JSON_UNESCAPED_UNICODE));    //日志
-        return $data;
+
+        $messages = array();
+        if ($payin['status'] === 1) {
+            $messages[] = trim($this->buildDSMessage($payin, $orderId, false));
+        }
+        if ($payout['status'] === 1) {
+            $messages[] = trim($this->buildDFMessage($payout, $orderId, false));
+        }
+        return $messages ? implode("\r\n\r\n", $messages) : '订单不存在或超出查找时间范围，请尝试手动查单！';
     }
 
-    //获取订单信息
-    private function get_dforder($orderid, $uid)
+    // 获取代收订单。手动命令沿用原有查单范围。
+    private function get_order($orderid, $uid, array $range = array())
     {
-        $info = [];
-        if ($orderid && $uid) {
-            $where=[];
-            $map['orderid']  = ['eq', $orderid];
-            $map['out_trade_no']  = ['eq', $orderid];
-            $map['_logic'] = 'or';
-            $where['_complex'] = $map;
-            $where['userid'] =['eq', $uid];
-            $field = 'id, userid, orderid, out_trade_no, tkmoney, sxfmoney, money, status, bankname, bankzhiname, banknumber, bankfullname, sqdatetime, cldatetime, memo, notifyurl, notifycount, last_notify_time,df_id, df_name, three_orderid';
-            $Wttklist = D('Wttklist');
-            $tables = $Wttklist->getTables();
-            foreach ($tables as $v){
-                $order = $Wttklist->table($v)
-                    ->field($field)
-                    ->where($where)
-                    ->select();
-                // log_place_order($this->code . '_get_dforder', "sql", $Wttklist->table($v)->getLastSql());    //日志
-                if(!empty($order)) break;
-            }
-            $info = $order[0];
-            if ($info) {
-                $status = 1;
-            } else {
-                $status = 0;
-            }
-        } else {
-            $status = 0;
+        if (!$orderid || !$uid) {
+            return array('status' => 0, 'info' => array());
         }
-        $data = [
-            'status' => $status,
-            'info' => $info,
-        ];
-        // log_place_order($this->code . '_get_dforder', "返回", json_encode($data, JSON_UNESCAPED_UNICODE));    //日志
-        return $data;
+        $where = array(
+            '_complex' => array('pay_orderid' => array('eq', $orderid), 'out_trade_id' => array('eq', $orderid), '_logic' => 'or'),
+            'pay_memberid' => array('eq', $uid + 10000),
+        );
+        $field = 'id,pay_memberid, pay_orderid, pay_amount, pay_poundage, pay_actualamount, pay_applydate, pay_successdate, pay_bankname, pay_status, out_trade_id';
+        return $this->findMerchantOrder(D('Order'), $field, $where, 'pay_applydate', $range);
+    }
+
+    // 代付的申请日期字段存储的是日期时间字符串。
+    private function get_dforder($orderid, $uid, array $range = array())
+    {
+        if (!$orderid || !$uid) {
+            return array('status' => 0, 'info' => array());
+        }
+        $where = array(
+            '_complex' => array('orderid' => array('eq', $orderid), 'out_trade_no' => array('eq', $orderid), '_logic' => 'or'),
+            'userid' => array('eq', $uid),
+        );
+        $field = 'id, userid, orderid, out_trade_no, tkmoney, sxfmoney, money, status, bankname, bankzhiname, banknumber, bankfullname, sqdatetime, cldatetime, memo, notifyurl, notifycount, last_notify_time,df_id, df_name, three_orderid';
+        $dates = $range ? array_map(function ($timestamp) {
+            return date('Y-m-d H:i:s', $timestamp);
+        }, $range) : array();
+        if ($dates) {
+            $field = 'id, userid, orderid, out_trade_no, tkmoney, status, sqdatetime, cldatetime';
+        }
+        return $this->findMerchantOrder(D('Wttklist'), $field, $where, 'sqdatetime', $dates);
+    }
+
+    private function findMerchantOrder($model, $fields, array $where, $dateField, array $range)
+    {
+        $dateFilter = $range ? array($dateField => array('between', $range)) : array();
+        $where += $dateFilter;
+        $bind = array();
+        if ($range) {
+            // 自动查单允许标点，两个订单号字段各自绑定同一个文本值。
+            foreach ($where['_complex'] as $field => $condition) {
+                if ($field === '_logic') {
+                    continue;
+                }
+                $placeholder = ':' . $field;
+                $bind[$placeholder] = $condition[1];
+                $where['_complex'][$field][1] = $placeholder;
+            }
+        }
+        foreach ($model->getTables($dateFilter) as $table) {
+            $query = $model->table($table)->field($fields)->where($where);
+            if ($range) {
+                $query->bind($bind)->order($dateField . ' DESC, id DESC');
+            }
+            $order = $query->find();
+            if ($order) {
+                return array('status' => 1, 'info' => $order);
+            }
+            if ($range && $order === false) {
+                throw new \RuntimeException('Order lookup failed');
+            }
+        }
+        return array('status' => 0, 'info' => array());
     }
 
     //用户当日统计
