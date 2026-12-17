@@ -256,6 +256,9 @@ class PayController extends Controller
 
         //费率
         $_userrate = M('Userrate')->field('feilv')->where(["userid" => $this->channel['userid'], "payapiid" => intval($this->channel['pid'])])->find();
+        if (!$_userrate) {
+            $this->showmessage('Merchant fee rate is not configured');
+        }
         $pay_sxfamount = $pay_amount * $_userrate['feilv']; // 手续费
         $pay_shijiamount = $pay_amount - $pay_sxfamount; // 实际到账金额
         $cost = bcmul($syschannel['rate'], $pay_amount, 4); //计算成本

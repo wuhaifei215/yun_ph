@@ -1409,72 +1409,187 @@ class UserController extends BaseController
     //批量保存费率
     public function saveAllUserRate()
     {
-        if (IS_POST) {
-            UserLogService::HTwrite(3, '批量保存用户费率', '批量保存用户费率');
-            $rows = I('post.u/a');
-            foreach ($rows as $key => $item) {
-                if($item['feilv'] <= 0){
-                    continue;
-                }
-                $product = M('Product')->where(['id' => $key])->find();
-                if (empty($product)) {
-                    $this->ajaxReturn(['status' => 0, 'msg' => '支付产品不存在']);
-                }
-                $rates = M('Userrate')->where(['payapiid' => $key])->delete();     //清楚所有设置
+        if (!IS_POST) {
+            return;
+        }
 
-                $Member_arr = M('Member')->field('id')->select();    //查询所有用户
-                foreach ($Member_arr as $mv){
-                    $productUser = M('Product_user')->where(['userid' => $mv['id'], 'pid' => $key])->find();
-                    if (!empty($productUser)) {
-                        if ($productUser['polling'] == 0 && $productUser['channel'] > 0) {//单独渠道的情况
-                            $channel = M('Channel') ->where(['id' => $productUser['channel'], 'status' => 1]) ->find();
-                            $channel_account_list = M('channel_account')->where(['channel_id' => $productUser['channel'], 'status' => '1', 'custom_rate' => 1])->select();
-                            if (!empty($channel)) {
-                                if (!empty($channel_account_list)) {
-                                    foreach ($channel_account_list as $k => $v) {
-                                        if ($item['feilv'] < $v['rate']) {
-                                            $this->ajaxReturn(['status' => 0, 'msg' => '【' . $channel['title'] . '】T+1运营费率不得低于渠道子账号【' . $v['title'] . '】成本费率：' . ($v['rate'] * 100) . '%']);
-                                        }
-                                    }
-                                } else {
-                                    if ($item['feilv'] < $channel['rate']) {
-                                        $this->ajaxReturn(['status' => 0, 'msg' => '【' . $channel['title'] . '】T+0运营费率不得低于渠道成本费率：' . ($channel['rate'] * 100) . '%']);
-                                    }
-                                }
-                            }
-                        }
-                        if ($productUser['polling'] == 1 && $productUser['weight'] != '') {//渠道轮询的情况
-                            $temp_weights = explode('|', $productUser['weight']);
-                            if (!empty($temp_weights)) {
-                                foreach ($temp_weights as $k => $v) {
-                                    list($pid, $weight) = explode(':', $v);
-                                    $channel = M('channel')->where(['id' => $pid, 'status' => 1])->find();
-                                    $channel_account_list = M('channel_account')->where(['channel_id' => $pid, 'status' => '1', 'custom_rate' => 1])->select();
-                                    if (!empty($channel)) {
-                                        if (!empty($channel_account_list)) {
-                                            foreach ($channel_account_list as $k => $v) {
-                                                if ($item['feilv'] > 0 && $item['feilv'] < $v['rate']) {
-                                                    $this->ajaxReturn(['status' => 0, 'msg' => '【' . $channel['title'] . '】T+1运营费率不得低于渠道子账号【' . $v['title'] . '】成本费率：' . ($v['rate'] * 100) . '%']);
-                                                }
-                                            }
-                                        } else {
-                                            if ($item['feilv'] > 0 && $item['feilv'] < $channel['rate']) {
-                                                $this->ajaxReturn(['status' => 0, 'msg' => '【' . $channel['title'] . '】T+1运营费率不得低于渠道成本费率：' . ($channel['rate'] * 100) . '%']);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+        UserLogService::HTwrite(3, '批量保存用户费率', '批量保存用户费率');
+        $ratesByProduct = array();
+        $decimal = '/^(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/D';
+        foreach ((array) I('post.u/a') as $productId => $item) {
+            if (!is_array($item)) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '费率表单格式不正确']);
+            }
+            $percentage = $item['feilv'] ?? '';
+            if (!is_scalar($percentage)) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '费率表单格式不正确']);
+            }
+            $percentage = trim((string) $percentage);
+            if ($percentage === '') {
+                continue;
+            }
+            if (!ctype_digit((string) $productId) || (int) $productId <= 0) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '支付产品编号不正确']);
+            }
+            if (!preg_match($decimal, $percentage)) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '比例费率必须是非负数字']);
+            }
+
+            // 表单中的比例是百分数，按数据库四位小数统一校验和保存。
+            $ratio = round((float) $percentage / 100, 4);
+            if ($ratio > 999999.9999) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '费率超出可保存范围']);
+            }
+            if ($ratio <= 0) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '请填写有效的比例费率']);
+            }
+
+            $product = M('Product')->master(true)->where(['id' => $productId])->find();
+            if (empty($product)) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '支付产品不存在或暂时无法读取']);
+            }
+            $ratesByProduct[(int) $product['id']] = [
+                'feilv' => number_format($ratio, 4, '.', ''),
+            ];
+        }
+
+        if (!$ratesByProduct) {
+            $this->ajaxReturn(['status' => 0, 'msg' => '请至少填写一项要保存的费率']);
+        }
+
+        $members = M('Member')->master(true)->field('id')->select();
+        if (!$members) {
+            $this->ajaxReturn(['status' => 0, 'msg' => '未读取到商户，费率保存失败']);
+        }
+        $memberScope = ['userid' => ['in', array_column($members, 'id')]];
+
+        $rateRows = array();
+        foreach ($ratesByProduct as $productId => $rate) {
+            foreach ($members as $member) {
+                $productUser = M('Product_user')->master(true)
+                    ->where(['userid' => $member['id'], 'pid' => $productId])->find();
+                if ($productUser === false) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '商户通道配置读取失败']);
+                }
+                $channelIds = array();
+                if ($productUser && $productUser['polling'] == 0 && $productUser['channel'] > 0) {
+                    $channelIds[] = (int) $productUser['channel'];
+                } elseif ($productUser && $productUser['polling'] == 1 && $productUser['weight'] !== '') {
+                    foreach (explode('|', (string) $productUser['weight']) as $entry) {
+                        // 轮询配置里的每项格式为通道 ID:权重。
+                        $channelId = (int) explode(':', $entry, 2)[0];
+                        if ($channelId > 0) {
+                            $channelIds[] = $channelId;
                         }
                     }
-                    $data_update[] = ['userid' => $mv['id'], 'payapiid' => $key, 'feilv' => $item['feilv']/100];
+                }
+                foreach (array_unique($channelIds) as $channelId) {
+                    $channel = M('Channel')->master(true)
+                        ->where(['id' => $channelId, 'status' => 1])->find();
+                    if ($channel === false) {
+                        $this->ajaxReturn(['status' => 0, 'msg' => '通道成本读取失败']);
+                    }
+                    if (!$channel) {
+                        continue;
+                    }
+                    $accounts = M('channel_account')->master(true)
+                        ->where(['channel_id' => $channelId, 'status' => 1, 'custom_rate' => 1])
+                        ->field('title,rate')->select();
+                    if ($accounts === false) {
+                        $this->ajaxReturn(['status' => 0, 'msg' => '通道子账号费率读取失败']);
+                    }
+                    foreach ($accounts as $account) {
+                        if ($rate['feilv'] < $account['rate']) {
+                            $this->ajaxReturn(['status' => 0, 'msg' => '【' . $channel['title'] . '】运营费率不得低于渠道子账号【' . $account['title'] . '】成本费率：' . ($account['rate'] * 100) . '%']);
+                        }
+                    }
+                    if (!$accounts && $rate['feilv'] < $channel['rate']) {
+                        $this->ajaxReturn(['status' => 0, 'msg' => '【' . $channel['title'] . '】运营费率不得低于渠道的成本费率：' . ($channel['rate'] * 100) . '%']);
+                    }
+                }
+                $pair = $productId . ':' . $member['id'];
+                $rateRows[$pair] = ['userid' => $member['id'], 'payapiid' => $productId] + $rate;
+            }
+        }
+
+        // 校验通过后锁定所选产品的费率，保留正常行的 ID，避免已有编辑操作引用失效。
+        $rateModel = M('Userrate');
+        $db = $rateModel->db();
+        $saveError = '批量保存费率失败，请稍后重试';
+        try {
+            if ($db->startTrans() === false) {
+                throw new \RuntimeException('无法开启费率事务');
+            }
+            // 旧安装库可能仍为 MyISAM，涉及的两张配置表须支持事务和行锁。
+            $productTable = M('Product')->getTableName();
+            $rateTable = $rateModel->getTableName();
+            $tableNames = array($productTable, $rateTable);
+            $quotedTables = array();
+            foreach ($tableNames as $tableName) {
+                $quotedTables[] = "'" . $db->escapeString($tableName) . "'";
+            }
+            $tableStatus = $db->query('SHOW TABLE STATUS WHERE Name IN (' . implode(',', $quotedTables) . ')', false, true);
+            $engines = array();
+            foreach ((array) $tableStatus as $table) {
+                $engines[$table['name']] = $table['engine'];
+            }
+            foreach ($tableNames as $tableName) {
+                if (strcasecmp($engines[$tableName] ?? '', 'InnoDB') !== 0) {
+                    $saveError = '费率表和产品表须使用 InnoDB，请先执行费率事务迁移';
+                    throw new \RuntimeException('费率事务需要 InnoDB 表：' . $tableName);
                 }
             }
-            // var_dump($data_update);die;
-            $up_arr = M('Userrate')->addAll($data_update, [], true);
-            if ($up_arr) UserLogService::HTwrite(3, '批量保存用户费率', '批量保存用户费率成功');
-            $this->ajaxReturn(['status' => 1]);
+            $productIds = array_keys($ratesByProduct);
+            // 同一产品的批量操作串行执行，首次配置还没有费率行时也能加锁。
+            $lockedProducts = M('Product')->where(['id' => ['in', $productIds]])
+                ->field('id')->order('id asc')->lock(true)->select();
+            if ($lockedProducts === false || count($lockedProducts) !== count($productIds)) {
+                throw new \RuntimeException('锁定费率产品失败');
+            }
+            $currentRates = $rateModel->where($memberScope + ['payapiid' => ['in', $productIds]])
+                ->field('id,userid,payapiid')->order('id asc')->lock(true)->select();
+            if ($currentRates === false) {
+                throw new \RuntimeException('读取旧费率失败');
+            }
+            $duplicateIds = array();
+            foreach ($currentRates as $currentRate) {
+                $pair = $currentRate['payapiid'] . ':' . $currentRate['userid'];
+                if (isset($rateRows[$pair])) {
+                    unset($rateRows[$pair]);
+                } else {
+                    $duplicateIds[] = $currentRate['id'];
+                }
+            }
+            foreach (array_chunk($duplicateIds, 500) as $ids) {
+                if ($rateModel->where(['id' => ['in', $ids]])->delete() === false) {
+                    throw new \RuntimeException('清理重复费率失败');
+                }
+            }
+            foreach ($ratesByProduct as $productId => $rate) {
+                if ($rateModel->where($memberScope + ['payapiid' => $productId])->save($rate) === false) {
+                    throw new \RuntimeException('更新已有费率失败');
+                }
+            }
+            foreach (array_chunk($rateRows, 500) as $batch) {
+                if ($rateModel->addAll($batch) === false) {
+                    throw new \RuntimeException('写入新费率失败');
+                }
+            }
+            if (!$db->commit()) {
+                throw new \RuntimeException('提交费率事务失败');
+            }
+        } catch (\Throwable $error) {
+            try {
+                $db->rollback();
+            } catch (\Throwable $rollbackError) {
+                \Think\Log::record('批量费率事务回滚失败：' . $rollbackError->getMessage(), 'ERR');
+            }
+            \Think\Log::record('批量保存用户费率失败：' . $error->getMessage(), 'ERR');
+            $this->ajaxReturn(['status' => 0, 'msg' => $saveError]);
         }
+
+        UserLogService::HTwrite(3, '批量保存用户费率', '批量保存用户费率成功');
+        $this->ajaxReturn(['status' => 1]);
     }
 
     //编辑用户通道
