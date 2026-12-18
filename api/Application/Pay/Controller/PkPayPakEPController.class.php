@@ -61,6 +61,7 @@ class PkPayPakEPController extends PayController
         $beginTime = microtime(true);
         $http = $this->postJson($gateway, $request);
         $response = json_decode($http['body'], true);
+        $signatureDebug = $this->signatureFailureDetails($request, $response, $order['signkey'], self::CREATE_SCOPE);
         $result = $this->buildPayResult($response, $http, $orderid, $order);
         if (($result['out_trade_id'] ?? null) === $order['orderid']) {
             try {
@@ -77,11 +78,15 @@ class PkPayPakEPController extends PayController
 
         // 日志保留排查所需订单字段，不记录签名和付款人信息。
         unset($request['auth_tag']);
+        $logResult = $result;
+        if ($signatureDebug !== []) {
+            $logResult['signature_debug'] = $signatureDebug;
+        }
         log_place_order(self::CHANNEL_CODE, $order['orderid'] . '----提交', json_encode($request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-        log_place_order(self::CHANNEL_CODE, $order['orderid'] . '----返回', json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        log_place_order(self::CHANNEL_CODE, $order['orderid'] . '----返回', json_encode($logResult, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         try {
             logApiAddReceipt('订单提交上游' . self::CHANNEL_CODE, __METHOD__, $order['orderid'], $order['out_trade_id'],
-                $gateway, $request, $result, floor((microtime(true) - $beginTime) * 1000), '0', '1', '2');
+                $gateway, $request, $logResult, floor((microtime(true) - $beginTime) * 1000), '0', '1', '2');
         } catch (\Exception $exception) {
             log_place_order(self::CHANNEL_CODE, $order['orderid'] . '----日志异常', $exception->getMessage());
         }
@@ -135,6 +140,7 @@ class PkPayPakEPController extends PayController
         $request['auth_tag'] = self::makeSignature($request, $order['key'], self::QUERY_SCOPE);
         $http = $this->postJson($gateway, $request);
         $response = json_decode($http['body'], true);
+        $this->signatureFailureDetails($request, $response, $order['key'], self::QUERY_SCOPE, $order);
         log_place_order(self::CHANNEL_CODE . '_queryOrder', $orderid, json_encode([
             'http' => $http['http'],
             'state' => is_array($response) && is_string($response['state'] ?? null) ? $response['state'] : null,
@@ -187,6 +193,10 @@ class PkPayPakEPController extends PayController
         $request['auth_tag'] = self::makeSignature($request, $secret, self::BALANCE_SCOPE);
         $http = $this->postJson($gateway, $request);
         $response = json_decode($http['body'], true);
+        $this->signatureFailureDetails($request, $response, $secret, self::BALANCE_SCOPE, [
+            'channel_id' => $config['id'] ?? null,
+            'account_id' => $config['_pkpay_account_id'] ?? null,
+        ]);
         if ($http['error'] !== '' || !is_array($response)) {
             return ['resultCode' => '1', 'msg' => '余额查询结果待确认'];
         }
@@ -236,6 +246,7 @@ class PkPayPakEPController extends PayController
         if ($account) {
             $config['mch_id'] = $account['mch_id'];
             $config['signkey'] = $account['signkey'];
+            $config['_pkpay_account_id'] = $account['id'];
         }
 
         $result = $this->queryBalance2($config);
@@ -566,5 +577,74 @@ HTML;
             return '';
         }
         return ($integer === '' ? '0' : $integer) . '.' . str_pad($fraction, 2, '0');
+    }
+
+    // 仅记录验签失败的脱敏诊断，不改变签名、请求内容或商户响应。
+    private function signatureFailureDetails(array $request, $response, $secret, $scope, array $context = []): array
+    {
+        if (!is_array($response) || ($response['outcome'] ?? null) !== 'AUTH_FAILED' || !is_string($secret)) {
+            return [];
+        }
+        $fields = $request;
+        unset($fields['auth_tag']);
+        ksort($fields, SORT_STRING);
+        $parts = [];
+        foreach ($fields as $name => $value) {
+            if (!is_string($value)) {
+                return [];
+            }
+            if ($value !== '') {
+                $parts[] = $name . '=' . $value;
+            }
+        }
+        $localText = $scope . "\n" . implode('&', $parts);
+        $serverText = $response['string_to_sign'] ?? null;
+        $serverTextValid = is_string($serverText) && $serverText !== '' && strlen($serverText) <= 16384;
+        $authTag = $request['auth_tag'] ?? '';
+        $authTagValid = is_string($authTag) && preg_match('/\A[0-9a-f]{64}\z/', $authTag);
+        $expectedMask = $response['expected_auth_tag_masked'] ?? null;
+        $maskValid = is_string($expectedMask) && strlen($expectedMask) <= 64
+            && preg_match('/\A([0-9a-f]{2})[^0-9a-f]+([0-9a-f]{2})\z/u', $expectedMask, $maskParts);
+        if ($context === [] && isset($request['reference'])) {
+            try {
+                $context = $this->findOrder($request['reference']);
+            } catch (\Throwable $exception) {
+                // 诊断查询失败不能影响原有错误响应。
+            }
+        }
+        $debug = [
+            'channel_code' => self::CHANNEL_CODE,
+            'channel_id' => isset($context['channel_id']) && is_scalar($context['channel_id']) ? $context['channel_id'] : null,
+            'account_id' => isset($context['account_id']) && is_scalar($context['account_id']) ? $context['account_id'] : null,
+            'key_source' => $scope !== self::BALANCE_SCOPE || !empty($context['account_id']) ? 'ChannelAccount.signkey' : 'config.signkey',
+            'local_key_bytes' => strlen($secret),
+            // 短密钥和非可打印密钥全部遮挡，避免日志暴露完整密钥。
+            'local_key_masked' => preg_match('/\A[\x21-\x7e]{16,}\z/', $secret) ? substr($secret, 0, 2) . '***' . substr($secret, -2) : '***',
+            'local_key_has_outer_whitespace' => $secret !== trim($secret),
+            'scope' => $scope,
+            'local_text_sha256' => hash('sha256', $localText),
+            'local_text_bytes' => strlen($localText),
+            'local_lf_count' => substr_count($localText, "\n"),
+            'local_cr_count' => substr_count($localText, "\r"),
+            'server_text_available' => $serverTextValid,
+            'server_text_sha256' => $serverTextValid ? hash('sha256', $serverText) : null,
+            'server_text_bytes' => $serverTextValid ? strlen($serverText) : null,
+            'server_lf_count' => $serverTextValid ? substr_count($serverText, "\n") : null,
+            'server_cr_count' => $serverTextValid ? substr_count($serverText, "\r") : null,
+            'signing_text_equal' => $serverTextValid ? hash_equals($localText, $serverText) : null,
+            'request_tag_matches_local_data' => $authTagValid ? hash_equals(self::makeSignature($request, $secret, $scope), $authTag) : null,
+            'local_auth_tag_masked' => $authTagValid ? substr($authTag, 0, 2) . '***' . substr($authTag, -2) : null,
+            'expected_auth_tag_masked' => $maskValid ? $maskParts[1] . '***' . $maskParts[2] : null,
+            // 首尾相同仅作排查线索，不代表完整签名或密钥一致。
+            'auth_tag_mask_equal' => $maskValid && $authTagValid
+                ? substr($authTag, 0, 2) === $maskParts[1] && substr($authTag, -2) === $maskParts[2] : null,
+        ];
+        try {
+            log_place_order(self::CHANNEL_CODE . '_auth_failed', $request['reference'] ?? '余额查询',
+                json_encode($debug, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        } catch (\Throwable $exception) {
+            // 诊断日志写入失败不能影响原有错误响应。
+        }
+        return $debug;
     }
 }
