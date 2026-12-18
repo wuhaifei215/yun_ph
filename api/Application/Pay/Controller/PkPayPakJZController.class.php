@@ -7,7 +7,6 @@ class PkPayPakJZController extends PayController
     private const CHANNEL_CODE = 'PkPayPakJZ';
     private const CHANNEL_TITLE = 'JazzCash-PkPay';
     private const BANK_TYPE = 'jc';
-    private const CREATE_PATH = '/api/payIn';
     private const QUERY_PATH = '/api/payIn/query';
     private const BALANCE_PATH = '/api/balance';
 
@@ -41,7 +40,7 @@ class PkPayPakJZController extends PayController
         }
 
         $merchantId = self::merchantId($order['mch_id']);
-        $gateway = self::endpoint($order['gateway'], self::CREATE_PATH);
+        $gateway = self::endpoint($order['gateway']);
         if ($merchantId === null || trim((string)$order['signkey']) === '' || $gateway === '') {
             $this->showmessage('代收配置不完整');
             return;
@@ -434,7 +433,7 @@ HTML;
         return $expected !== '' && hash_equals($expected, strtolower($signature));
     }
 
-    private static function endpoint($base, $path): string
+    private static function endpoint($base, $path = ''): string
     {
         $base = is_string($base) ? trim($base) : '';
         if (!filter_var($base, FILTER_VALIDATE_URL)) {
@@ -446,6 +445,10 @@ HTML;
             return '';
         }
 
+        // 下单使用后台配置的完整地址，查询和余额接口使用指定路径。
+        if ($path === '') {
+            return $base;
+        }
         return $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . $path;
     }
 
