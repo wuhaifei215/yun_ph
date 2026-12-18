@@ -6,19 +6,17 @@ class PkPayPakJZController extends PayController
 {
     private const CHANNEL_CODE = 'PkPayPakJZ';
     private const CHANNEL_TITLE = 'JazzCash-PkPay';
-    private const BANK_TYPE = 'jc';
-    private const QUERY_PATH = '/api/payIn/query';
-    private const BALANCE_PATH = '/api/balance';
+    private const BANK_TYPE = 'JAZZCASH';
+    private const CREATE_SCOPE = '/gateway/pk/v1/collections';
+    private const QUERY_SCOPE = '/gateway/pk/v1/collections/status';
+    private const BALANCE_SCOPE = '/gateway/pk/v1/wallet/balance';
+    private const QUERY_PATH = '/api/gateway/pk/v1/collections/status';
+    private const BALANCE_PATH = '/api/gateway/pk/v1/wallet/balance';
 
     // PkPay 巴基斯坦钱包代收，金额使用 PKR 原单位。
     public function Pay($array)
     {
         $orderid = I('request.pay_orderid', '');
-        $extends = I('request.pay_extends', '');
-        $decoded = is_string($extends) ? base64_decode($extends, true) : false;
-        $extra = $decoded === false ? [] : json_decode($decoded, true);
-        $extra = is_array($extra) ? $extra : [];
-        $phone = self::normalizePhone($extra['phone'] ?? $extra['bank_number'] ?? '');
         $order = $this->orderadd([
             'code' => self::CHANNEL_CODE,
             'title' => self::CHANNEL_TITLE,
@@ -34,29 +32,30 @@ class PkPayPakJZController extends PayController
             return;
         }
         $amount = self::formatAmount($order['amount']);
-        if ($amount === '') {
-            $this->showmessage('代收金额须大于零，最多保留两位小数');
+        if ($amount === '' || !is_string($order['orderid']) || !preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $order['orderid'])) {
+            $this->showmessage('代收金额或订单号格式错误');
             return;
         }
 
         $merchantId = self::merchantId($order['mch_id']);
         $gateway = self::endpoint($order['gateway']);
-        if ($merchantId === null || trim((string)$order['signkey']) === '' || $gateway === '') {
+        $site = !empty($order['unlockdomain']) ? rtrim($order['unlockdomain'], '/') . '/' : $this->_site;
+        $notifyUrl = $site . 'Pay_' . self::CHANNEL_CODE . '_notifyurl.html';
+        if ($merchantId === null || !is_string($order['signkey']) || $order['signkey'] === ''
+            || $gateway === '' || !$this->validHttpUrl($notifyUrl) || strlen($notifyUrl) > 2048
+            || parse_url($notifyUrl, PHP_URL_FRAGMENT) !== null) {
             $this->showmessage('代收配置不完整');
             return;
         }
 
         $request = [
-            'merchNo' => $merchantId,
-            'orderNo' => (string)$order['orderid'],
-            'amount' => $amount,
-            'currency' => 'PKR',
-            'wallet' => self::BANK_TYPE,
+            'merchant_id' => $merchantId,
+            'reference' => $order['orderid'],
+            'amount_pkr' => $amount,
+            'rail' => self::BANK_TYPE,
+            'callback_url' => $notifyUrl,
         ];
-        if ($phone !== '') {
-            $request['payAccount'] = $phone;
-        }
-        $request['sign'] = self::makeSignature($request, $order['signkey']);
+        $request['auth_tag'] = self::makeSignature($request, $order['signkey'], self::CREATE_SCOPE);
 
         log_place_order(self::CHANNEL_CODE, $order['orderid'] . '----提交地址', $gateway);
         $beginTime = microtime(true);
@@ -65,14 +64,19 @@ class PkPayPakJZController extends PayController
         $result = $this->buildPayResult($response, $http, $orderid, $order);
         if (($result['out_trade_id'] ?? null) === $order['orderid']) {
             try {
-                $this->rememberUpstreamOrder($order['orderid'], $response['data']['businessNo']);
+                if (!$this->rememberUpstreamOrder($order['orderid'], $response['transaction_id'])) {
+                    $result = ['status' => 'error', 'msg' => '上游订单已受理，平台单号保存待确认，请使用原订单号查单确认',
+                        'pay_orderid' => $orderid, 'out_trade_id' => $order['orderid']];
+                }
             } catch (\Exception $exception) {
                 log_place_order(self::CHANNEL_CODE, $order['orderid'] . '----保存上游订单号失败', $exception->getMessage());
+                $result = ['status' => 'error', 'msg' => '上游订单已受理，平台单号保存待确认，请使用原订单号查单确认',
+                    'pay_orderid' => $orderid, 'out_trade_id' => $order['orderid']];
             }
         }
 
         // 日志保留排查所需订单字段，不记录签名和付款人信息。
-        unset($request['sign'], $request['payAccount']);
+        unset($request['auth_tag']);
         log_place_order(self::CHANNEL_CODE, $order['orderid'] . '----提交', json_encode($request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         log_place_order(self::CHANNEL_CODE, $order['orderid'] . '----返回', json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         try {
@@ -82,7 +86,7 @@ class PkPayPakJZController extends PayController
             log_place_order(self::CHANNEL_CODE, $order['orderid'] . '----日志异常', $exception->getMessage());
         }
 
-        if (isset($array['userid']) && (int)$array['userid'] === 2 && $result['status'] === 'success') {
+        if (isset($array['userid']) && (int)$array['userid'] === 2 && $result['status'] === 'success' && $result['H5_url'] !== '') {
             header('Location: ' . $result['H5_url']);
         } else {
             header('Content-Type: application/json; charset=utf-8');
@@ -94,15 +98,15 @@ class PkPayPakJZController extends PayController
     public function notifyurl()
     {
         $payload = $this->readRequestData();
-        $data = isset($payload['data']) && is_array($payload['data']) ? $payload['data'] : [];
-        $orderid = isset($data['orderNo']) && is_string($data['orderNo']) ? $data['orderNo'] : '';
+        $orderid = isset($payload['reference']) && is_string($payload['reference']) ? $payload['reference'] : '';
         try {
             $message = $this->settleNotification($orderid, $payload);
         } catch (\Exception $exception) {
             log_place_order(self::CHANNEL_CODE . '_notifyurl', $orderid . '----处理异常', $exception->getMessage());
             $message = '本地订单入账未完成';
         }
-        $logData = array_intersect_key($data, array_flip(['merchNo', 'orderNo', 'businessNo', 'amount', 'orderState', 'realAmount', 'upiFlag']));
+        $logData = array_intersect_key($payload, array_flip(['event', 'currency', 'merchant_id', 'reference', 'transaction_id',
+            'amount_pkr', 'settled_pkr', 'receipt_id', 'state', 'failure_reason']));
         log_place_order(self::CHANNEL_CODE . '_notifyurl', $orderid, $message);
         try {
             logApiAddNotify($orderid, 0, $logData, $message);
@@ -123,35 +127,44 @@ class PkPayPakJZController extends PayController
         $merchantId = self::merchantId($order['memberid']);
         $channel = M('Channel')->where(['id' => $order['channel_id']])->find();
         $gateway = self::endpoint($channel['gateway'] ?? '', self::QUERY_PATH);
-        if ($merchantId === null || trim((string)$order['key']) === '' || $gateway === '') {
+        if ($merchantId === null || !is_string($order['key']) || $order['key'] === '' || $gateway === '') {
             return '查单配置不完整';
         }
 
-        $request = ['merchNo' => $merchantId, 'orderNo' => $orderid];
-        $request['sign'] = self::makeSignature($request, $order['key']);
+        $request = ['merchant_id' => $merchantId, 'reference' => $orderid];
+        $request['auth_tag'] = self::makeSignature($request, $order['key'], self::QUERY_SCOPE);
         $http = $this->postJson($gateway, $request);
         $response = json_decode($http['body'], true);
-        $data = $response['data'] ?? null;
         log_place_order(self::CHANNEL_CODE . '_queryOrder', $orderid, json_encode([
             'http' => $http['http'],
-            'orderState' => is_array($data) ? ($data['orderState'] ?? null) : null,
+            'state' => is_array($response) && is_string($response['state'] ?? null) ? $response['state'] : null,
         ], JSON_UNESCAPED_UNICODE));
-        if ($http['error'] !== '' || $http['http'] !== 200 || !is_array($data)
-            || !in_array($response['code'] ?? null, [0, '0'], true)
-            || !self::verifySignature($data, $order['key'])) {
+        if ($http['error'] !== '' || !is_array($response)) {
             return '查单失败，订单状态未知';
         }
-        $upstreamOrder = $data['businessNo'] ?? '';
-        if (($data['merchNo'] ?? null) !== $merchantId || ($data['orderNo'] ?? null) !== $orderid
-            || !is_string($upstreamOrder) || trim($upstreamOrder) === ''
-            || (!empty($order['three_orderid']) && $upstreamOrder !== (string)$order['three_orderid'])
-            || !self::sameAmount($data['amount'] ?? null, $order['pay_amount'])) {
+        if (($response['outcome'] ?? null) !== 'OK') {
+            $message = is_string($response['description'] ?? null) && $response['description'] !== ''
+                ? $response['description'] : '查单未确认，请保留原订单';
+            return is_string($response['outcome'] ?? null) && $response['outcome'] !== ''
+                ? $response['outcome'] . '：' . $message : $message;
+        }
+        if ($http['http'] !== 200 || !self::verifySignature($response, $order['key'], 'response:' . self::QUERY_SCOPE)) {
+            return '查单失败，订单状态未知';
+        }
+        if (($response['merchant_id'] ?? null) !== $merchantId || ($response['reference'] ?? null) !== $orderid
+            || ($response['currency'] ?? null) !== 'PKR'
+            || (isset($response['transaction_id']) && ($response['transaction_id'] === ''
+                || (!empty($order['three_orderid']) && $response['transaction_id'] !== (string)$order['three_orderid'])))
+            || !self::sameAmount($response['amount_pkr'] ?? null, $order['pay_amount'])) {
             return '查单响应与本地订单不一致';
         }
-        if (!in_array($data['orderState'] ?? null, [3, '3'], true)) {
+        if (in_array($response['state'] ?? null, ['PARTIAL', 'REVERSED'], true)) {
+            return '上游订单需人工核账：' . $response['state'];
+        }
+        if (($response['state'] ?? null) !== 'SUCCEEDED') {
             return '上游订单未确认支付成功';
         }
-        if (array_key_exists('realAmount', $data) && !self::sameAmount($data['realAmount'], $order['pay_amount'])) {
+        if (array_key_exists('settled_pkr', $response) && !self::sameAmount($response['settled_pkr'], $order['pay_amount'])) {
             return '上游实付金额与本地订单不一致，请核账';
         }
         return 1;
@@ -166,29 +179,35 @@ class PkPayPakJZController extends PayController
         $merchantId = self::merchantId($config['mch_id'] ?? null);
         $secret = $config['signkey'] ?? null;
         $gateway = self::endpoint($config['gateway'] ?? $config['serverreturn'] ?? '', self::BALANCE_PATH);
-        if ($merchantId === null || !is_string($secret) || trim($secret) === '' || $gateway === '') {
+        if ($merchantId === null || !is_string($secret) || $secret === '' || $gateway === '') {
             return ['resultCode' => '1', 'msg' => '余额查询配置不完整'];
         }
 
-        $request = ['merchNo' => $merchantId];
-        $request['sign'] = self::makeSignature($request, $secret);
+        $request = ['merchant_id' => $merchantId];
+        $request['auth_tag'] = self::makeSignature($request, $secret, self::BALANCE_SCOPE);
         $http = $this->postJson($gateway, $request);
         $response = json_decode($http['body'], true);
-        $data = $response['data'] ?? null;
-        if ($http['error'] !== '' || $http['http'] !== 200 || !is_array($data)
-            || !in_array($response['code'] ?? null, [0, '0'], true)
-            || (array_key_exists('sign', $data) && !self::verifySignature($data, $secret))
-            || (array_key_exists('merchNo', $data) && $data['merchNo'] !== $merchantId)) {
+        if ($http['error'] !== '' || !is_array($response)) {
+            return ['resultCode' => '1', 'msg' => '余额查询结果待确认'];
+        }
+        if (($response['outcome'] ?? null) !== 'OK') {
+            $message = is_string($response['description'] ?? null) && $response['description'] !== ''
+                ? $response['description'] : '余额查询失败';
+            if (is_string($response['outcome'] ?? null) && $response['outcome'] !== '') {
+                $message = $response['outcome'] . '：' . $message;
+            }
+            return ['resultCode' => '1', 'msg' => $message];
+        }
+        if ($http['http'] !== 200
+            || !self::verifySignature($response, $secret, 'response:' . self::BALANCE_SCOPE)
+            || ($response['currency'] ?? null) !== 'PKR' || ($response['merchant_id'] ?? null) !== $merchantId) {
             return ['resultCode' => '1', 'msg' => '余额查询失败'];
         }
-        $balance = $data['balance'] ?? null;
-        $frozen = $data['froBal'] ?? null;
-        if (!is_numeric($balance) || !is_numeric($frozen)
-            || !preg_match('/^\d+(?:\.\d+)?$/D', (string)$balance)
-            || !preg_match('/^\d+(?:\.\d+)?$/D', (string)$frozen)) {
+        $balance = self::decimalAmount($response['available_pkr'] ?? null);
+        if ($balance === '') {
             return ['resultCode' => '1', 'msg' => '上游余额数据异常'];
         }
-        return ['resultCode' => '0', 'balance' => $balance, 'freezeBalance' => $frozen, 'currency' => 'PKR'];
+        return ['resultCode' => '0', 'balance' => $balance, 'freezeBalance' => '', 'currency' => 'PKR'];
     }
 
     public function queryBalance()
@@ -225,12 +244,10 @@ class PkPayPakJZController extends PayController
             return;
         }
         $balance = htmlspecialchars((string)$result['balance'], ENT_QUOTES, 'UTF-8');
-        $frozen = htmlspecialchars((string)$result['freezeBalance'], ENT_QUOTES, 'UTF-8');
         $html = <<<HTML
 <table class="hovertable">
     <tr><th>说明</th><th>值</th></tr>
     <tr><td>可用余额</td><td>$balance PKR</td></tr>
-    <tr><td>冻结余额</td><td>$frozen PKR</td></tr>
 </table>
 HTML;
         $this->ajaxReturn(['status' => 1, 'msg' => '成功', 'data' => $html]);
@@ -238,42 +255,71 @@ HTML;
 
     private function buildPayResult($response, array $http, $orderid, array $order)
     {
-        if ($http['error'] !== '' || $http['http'] !== 200 || !is_array($response)) {
+        if ($http['error'] !== '' || !is_array($response)) {
             return ['status' => 'error', 'msg' => '响应异常，请使用原订单号查单确认'];
         }
-        if (!in_array($response['code'] ?? null, [0, '0'], true)) {
-            $message = isset($response['msg']) && is_string($response['msg']) ? trim($response['msg']) : '';
-            return ['status' => 'error', 'msg' => $message !== '' ? $message : '下单失败'];
+        if (($response['outcome'] ?? null) !== 'OK') {
+            $message = isset($response['description']) && is_string($response['description']) ? $response['description'] : '';
+            if (is_string($response['outcome'] ?? null) && $response['outcome'] !== '') {
+                $message = $response['outcome'] . ($message !== '' ? '：' . $message : '');
+            }
+            if (in_array($response['outcome'] ?? null, ['INVALID_REQUEST', 'AUTH_FAILED', 'REJECTED'], true)) {
+                return ['status' => 'error', 'msg' => $message !== '' ? $message : '下单未受理'];
+            }
+            return ['status' => 'error', 'msg' => ($message !== '' ? $message . '；' : '') . '下单结果待确认，请使用原订单号查单确认'];
         }
-        $data = $response['data'] ?? null;
-        if (!is_array($data) || !self::verifySignature($data, $order['signkey'])
-            || ($data['merchNo'] ?? null) !== self::merchantId($order['mch_id'])
-            || ($data['orderNo'] ?? null) !== (string)$order['orderid']
-            || !isset($data['businessNo']) || !is_string($data['businessNo']) || trim($data['businessNo']) === ''
-            || !self::sameAmount($data['amount'] ?? null, $order['amount'])
-            || !in_array($data['orderState'] ?? null, [0, 1, 2, 3, 4, 5, '0', '1', '2', '3', '4', '5'], true)) {
+        if ($http['http'] !== 200 || !self::verifySignature($response, $order['signkey'], 'response:' . self::CREATE_SCOPE)
+            || ($response['merchant_id'] ?? null) !== self::merchantId($order['mch_id'])
+            || ($response['reference'] ?? null) !== $order['orderid']
+            || ($response['currency'] ?? null) !== 'PKR'
+            || !isset($response['transaction_id']) || $response['transaction_id'] === ''
+            || (isset($response['amount_pkr']) && !self::sameAmount($response['amount_pkr'], $order['amount']))) {
             return ['status' => 'error', 'msg' => '上游订单信息异常，请使用原订单号查单确认'];
         }
-        if (in_array($data['orderState'], [4, 5, '4', '5'], true)) {
-            return ['status' => 'error', 'msg' => '上游订单关闭或支付失败'];
+        $state = $response['state'] ?? 'PENDING';
+        if ($state === 'FAILED') {
+            return ['status' => 'error', 'msg' => '上游订单支付失败',
+                'pay_orderid' => $orderid, 'out_trade_id' => $order['orderid'], 'state' => $state];
         }
-        if (!$this->validHttpUrl($data['pay_url'] ?? null)) {
+        if (in_array($state, ['PARTIAL', 'REVERSED'], true)) {
+            return ['status' => 'error', 'msg' => '上游订单需人工核账：' . $state,
+                'pay_orderid' => $orderid, 'out_trade_id' => $order['orderid'], 'state' => $state];
+        }
+        if (!in_array($state, ['PENDING', 'SUCCEEDED'], true)) {
+            return ['status' => 'error', 'msg' => '上游订单状态待确认，请使用原订单号查单确认',
+                'pay_orderid' => $orderid, 'out_trade_id' => $order['orderid'], 'state' => $state];
+        }
+        $payUrl = $this->validHttpUrl($response['checkout_url'] ?? null) ? $response['checkout_url'] : '';
+        $appLink = $this->validAppLink($response['app_link'] ?? null) ? $response['app_link'] : '';
+        $qrCode = $response['qr_payload'] ?? '';
+        if ($payUrl === '' && $appLink === '' && $qrCode === '') {
             return [
                 'status' => 'error',
-                'msg' => '上游订单已创建，收银台尚未分配，请查询原订单',
+                'msg' => '上游订单已受理，支付信息尚未分配，请使用原订单号查单确认',
                 'pay_orderid' => $orderid,
                 'out_trade_id' => $order['orderid'],
+                'state' => $response['state'] ?? 'PENDING',
             ];
         }
-        return [
+        $result = [
             'status' => 'success',
-            'H5_url' => $data['pay_url'],
-            'QRcode' => '',
+            'H5_url' => $payUrl !== '' ? $payUrl : $appLink,
+            'QRcode' => $qrCode,
             'pay_orderid' => $orderid,
             'out_trade_id' => $order['orderid'],
             'amount' => self::formatAmount($order['amount']),
             'datetime' => date('Y-m-d'),
         ];
+        if ($qrCode !== '') {
+            $result['qr_payload'] = $qrCode;
+        }
+        if ($appLink !== '') {
+            $result['app_link'] = $appLink;
+        }
+        if (isset($response['state'])) {
+            $result['state'] = $response['state'];
+        }
+        return $result;
     }
 
     private function settleNotification($orderid, array $payload)
@@ -282,54 +328,45 @@ HTML;
         if (!$order) {
             return '本地订单不存在或通道不匹配';
         }
-        $data = $payload['data'] ?? null;
-        if (!in_array($payload['code'] ?? null, [0, '0'], true) || !is_array($data)
-            || !self::verifySignature($data, $order['key'])) {
+        if (!self::verifySignature($payload, $order['key'], 'notification')) {
             return '回调验签失败';
         }
         $merchantId = self::merchantId($order['memberid']);
-        if ($merchantId === null || ($data['merchNo'] ?? null) !== $merchantId) {
+        if ($merchantId === null || ($payload['merchant_id'] ?? null) !== $merchantId
+            || ($payload['event'] ?? null) !== 'COLLECTION_UPDATED' || ($payload['currency'] ?? null) !== 'PKR'
+            || ($payload['reference'] ?? null) !== $orderid) {
             return '回调商户信息不匹配';
         }
 
-        $upstreamOrder = $data['businessNo'] ?? '';
-        $state = $data['orderState'] ?? null;
-        $accountOnly = in_array($data['upiFlag'] ?? null, [1, '1'], true);
-        if ($accountOnly) {
-            if (!isset($data['receiveAccount']) || !is_string($data['receiveAccount']) || trim($data['receiveAccount']) === '') {
-                return '回调收款账号缺失';
-            }
-            if ($upstreamOrder !== '') {
-                if (!is_string($upstreamOrder) || trim($upstreamOrder) === ''
-                    || (!empty($order['three_orderid']) && $upstreamOrder !== (string)$order['three_orderid'])) {
-                    return '回调平台单号不匹配';
-                }
-                $this->rememberUpstreamOrder($orderid, $upstreamOrder);
-            }
-            return 'success';
-        }
-
-        if (!is_string($upstreamOrder) || trim($upstreamOrder) === ''
+        $upstreamOrder = $payload['transaction_id'] ?? '';
+        $state = $payload['state'] ?? null;
+        if ($upstreamOrder === ''
             || (!empty($order['three_orderid']) && $upstreamOrder !== (string)$order['three_orderid'])
-            || !self::sameAmount($data['amount'] ?? null, $order['pay_amount'])
-            || !in_array($state, [0, 1, 2, 3, 4, 5, '0', '1', '2', '3', '4', '5'], true)) {
+            || !self::sameAmount($payload['amount_pkr'] ?? null, $order['pay_amount'])
+            || !in_array($state, ['PENDING', 'SUCCEEDED', 'FAILED', 'PARTIAL', 'REVERSED'], true)) {
             return '回调订单信息不匹配';
         }
-        if (!in_array($state, [3, '3'], true)) {
+        if (!$this->rememberUpstreamOrder($orderid, $upstreamOrder)) {
+            return '回调平台单号保存失败或冲突';
+        }
+        if (in_array($state, ['PARTIAL', 'REVERSED'], true)) {
+            log_place_order(self::CHANNEL_CODE . '_notifyurl', $orderid . '----待核账', $state);
             return 'success';
         }
-        if (array_key_exists('realAmount', $data) && !self::sameAmount($data['realAmount'], $order['pay_amount'])) {
+        if ($state !== 'SUCCEEDED') {
+            return 'success';
+        }
+        if (array_key_exists('settled_pkr', $payload) && !self::sameAmount($payload['settled_pkr'], $order['pay_amount'])) {
             return '上游实付金额与本地订单不一致，请核账';
         }
         if (in_array((string)$order['pay_status'], ['1', '2'], true)) {
             return 'success';
         }
-        $this->rememberUpstreamOrder($orderid, $upstreamOrder);
         $order = $this->findOrder($orderid);
         if (!$order || (string)$order['three_orderid'] !== $upstreamOrder) {
             return '回调平台单号不匹配';
         }
-        $trxId = isset($data['utr']) && is_string($data['utr']) ? $data['utr'] : '';
+        $trxId = $payload['receipt_id'] ?? '';
         $this->EditMoney($orderid, self::CHANNEL_CODE, 0, $trxId);
         $latest = $this->findOrder($orderid);
         return $latest && in_array((string)$latest['pay_status'], ['1', '2'], true) ? 'success' : '本地订单入账未完成';
@@ -337,7 +374,8 @@ HTML;
 
     private function findOrder($orderid)
     {
-        if (!is_string($orderid) || !preg_match('/^\d{8}[a-zA-Z0-9_-]*$/D', $orderid) || strtotime(substr($orderid, 0, 8)) === false) {
+        if (!is_string($orderid) || !preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $orderid)
+            || !preg_match('/\A\d{8}/', $orderid) || strtotime(substr($orderid, 0, 8)) === false) {
             return [];
         }
         $order = $this->getOrder($orderid);
@@ -346,6 +384,13 @@ HTML;
 
     private function rememberUpstreamOrder($orderid, $upstreamOrder)
     {
+        $order = $this->findOrder($orderid);
+        if (!$order || !is_string($upstreamOrder) || $upstreamOrder === '') {
+            return false;
+        }
+        if (!empty($order['three_orderid'])) {
+            return (string)$order['three_orderid'] === $upstreamOrder;
+        }
         $model = D('Order');
         $table = $model->getRealTableName(date('Ymd', strtotime(substr($orderid, 0, 8))));
         $model->table($table)->where([
@@ -353,13 +398,30 @@ HTML;
             'pay_tongdao' => self::CHANNEL_CODE,
             '_string' => "(three_orderid IS NULL OR three_orderid = '')",
         ])->save(['three_orderid' => $upstreamOrder]);
+        $latest = $this->findOrder($orderid);
+        return $latest && (string)$latest['three_orderid'] === $upstreamOrder;
     }
 
     private function validHttpUrl($url)
     {
-        return is_string($url) && !preg_match('/\s/', $url)
+        return is_string($url) && !preg_match('/[\x00-\x20\x7f]/', $url)
             && filter_var($url, FILTER_VALIDATE_URL) !== false
+            && parse_url($url, PHP_URL_USER) === null && parse_url($url, PHP_URL_PASS) === null
             && in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['https', 'http'], true);
+    }
+
+    private function validAppLink($url)
+    {
+        if ($this->validHttpUrl($url)) {
+            return true;
+        }
+        if (!is_string($url) || preg_match('/[\x00-\x20\x7f]/', $url)
+            || !preg_match('#\A(?:jazzcash|easypaisa)://[^\s]+\z#i', $url)) {
+            return false;
+        }
+        $parts = parse_url($url);
+        return is_array($parts) && !isset($parts['user']) && !isset($parts['pass'])
+            && (!empty($parts['host']) || !empty($parts['path']));
     }
 
     protected function readRequestData()
@@ -370,7 +432,13 @@ HTML;
 
     protected function postJson($url, array $data)
     {
-        if ($url === '' || ($json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) === false) {
+        foreach ($data as $value) {
+            if (!is_string($value)) {
+                return ['body' => '', 'error' => '请求字段必须为字符串', 'http' => 0];
+            }
+        }
+        if ($url === '' || !isset($data['auth_tag']) || !preg_match('/\A[0-9a-f]{64}\z/', $data['auth_tag'])
+            || ($json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) === false) {
             return ['body' => '', 'error' => '请求地址或参数无效', 'http' => 0];
         }
         $curl = curl_init($url);
@@ -399,38 +467,34 @@ HTML;
         return $result;
     }
 
-    private static function makeSignature(array $data, $secret): string
+    private static function makeSignature(array $data, $secret, $scope): string
     {
-        if (!is_string($secret) || trim($secret) === '') {
+        if (!is_string($secret) || $secret === '' || !is_string($scope) || $scope === '') {
             return '';
         }
 
-        unset($data['sign']);
         ksort($data, SORT_STRING);
         $parts = [];
         foreach ($data as $name => $value) {
-            if ($value === null) {
-                continue;
-            }
-            if (!is_scalar($value)) {
+            if (!is_string($name) || !preg_match('/\A[\x21-\x7e]+\z/', $name) || !is_string($value)
+                || !preg_match('/\A.{0,2048}\z/us', $value)) {
                 return '';
             }
-            $text = is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
-            if ($text !== '') {
-                $parts[] = $name . '=' . $text;
+            if ($name !== 'auth_tag' && $value !== '') {
+                $parts[] = $name . '=' . $value;
             }
         }
-        return md5(implode('&', $parts) . $secret);
+        return hash_hmac('sha256', $scope . "\n" . implode('&', $parts), $secret);
     }
 
-    private static function verifySignature(array $data, $secret): bool
+    private static function verifySignature(array $data, $secret, $scope): bool
     {
-        $signature = $data['sign'] ?? null;
-        if (!is_string($signature) || !preg_match('/\A[0-9a-fA-F]{32}\z/', $signature)) {
+        $signature = $data['auth_tag'] ?? null;
+        if (!is_string($signature) || !preg_match('/\A[0-9a-f]{64}\z/', $signature)) {
             return false;
         }
-        $expected = self::makeSignature($data, $secret);
-        return $expected !== '' && hash_equals($expected, strtolower($signature));
+        $expected = self::makeSignature($data, $secret, $scope);
+        return $expected !== '' && hash_equals($expected, $signature);
     }
 
     private static function endpoint($base, $path = ''): string
@@ -441,7 +505,7 @@ HTML;
         }
         $parts = parse_url($base);
         if (empty($parts['host']) || empty($parts['scheme']) || isset($parts['user']) || isset($parts['pass'])
-            || strtolower($parts['scheme']) !== 'https') {
+            || strtolower($parts['scheme']) !== 'https' || isset($parts['fragment'])) {
             return '';
         }
 
@@ -457,8 +521,8 @@ HTML;
         if (!is_string($value) && !is_int($value)) {
             return null;
         }
-        $value = trim((string)$value);
-        return preg_match('/\A[A-Za-z0-9]+\z/', $value) ? $value : null;
+        $value = (string)$value;
+        return preg_match('/\A[A-Za-z0-9_-]+\z/', $value) ? $value : null;
     }
 
     private static function normalizePhone($value): string
@@ -479,6 +543,9 @@ HTML;
 
     private static function sameAmount($left, $right): bool
     {
+        if (!is_string($left) || !preg_match('/\A[0-9]{1,16}(?:\.[0-9]{1,2})?\z/', $left)) {
+            return false;
+        }
         $left = self::decimalAmount($left);
         return $left !== '' && $left === self::decimalAmount($right);
     }
@@ -490,7 +557,7 @@ HTML;
         } elseif (is_int($value)) {
             $value = (string) $value;
         }
-        if (!is_string($value) || !preg_match('/\A([0-9]+)(?:\.([0-9]+))?\z/', trim($value), $matches)) {
+        if (!is_string($value) || !preg_match('/\A([0-9]{1,16})(?:\.([0-9]+))?\z/', $value, $matches)) {
             return '';
         }
         $integer = ltrim($matches[1], '0');
