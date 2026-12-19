@@ -40,71 +40,179 @@ class StrategyRouteService
      */
     private function connectRedis()
     {
-        $redis = new \Redis();
-        $redis->connect(C('REDIS_HOST'), C('REDIS_PORT'));
-        $redis->auth(C('REDIS_PWD'));
-        return $redis;
+        try {
+            $redis = new \Redis();
+            if (!$redis->connect(C('REDIS_HOST'), C('REDIS_PORT'))) {
+                return new StrategyNullRedis();
+            }
+            if (C('REDIS_PWD') && !$redis->auth(C('REDIS_PWD'))) {
+                return new StrategyNullRedis();
+            }
+            return $redis;
+        } catch (\Throwable $e) {
+            return new StrategyNullRedis();
+        }
+    }
+
+    /** 缓存故障只影响性能，不应中断数据库路由。 */
+    private function cacheGet($key)
+    {
+        try {
+            return $this->redis->get($key);
+        } catch (\Throwable $e) {
+            $this->redis = new StrategyNullRedis();
+            return false;
+        }
+    }
+
+    private function cacheSet($key, $value)
+    {
+        try {
+            return $this->redis->set($key, $value, $this->cacheExpire);
+        } catch (\Throwable $e) {
+            $this->redis = new StrategyNullRedis();
+            return false;
+        }
+    }
+
+    private function cacheDel($key)
+    {
+        try {
+            return $this->redis->del($key);
+        } catch (\Throwable $e) {
+            $this->redis = new StrategyNullRedis();
+            return 0;
+        }
+    }
+
+    private function cacheKeys($pattern)
+    {
+        try {
+            return $this->redis->keys($pattern);
+        } catch (\Throwable $e) {
+            $this->redis = new StrategyNullRedis();
+            return [];
+        }
     }
 
     /**
      * 根据金额匹配策略档位，获取对应通道
      * @param int $userid 商户ID
+     * @param int $productId 产品ID
      * @param float $amount 交易金额
      * @param int $type 1:代收 2:代付
      * @param string $outTradeNo 订单号（可选）
      * @param string $currency 国家货币代码（可选，默认从商户表获取）
      * @return array|null 返回通道配置或null
      */
-    public function routeChannel($userid, $amount, $type = 1, $outTradeNo = '', $currency = '')
+    public function routeChannel($userid, $productId, $amount, $type = 1, $outTradeNo = '', $currency = '')
     {
-        // 获取商户的国家货币
-        if (empty($currency)) {
-            $member = M('Member')->where(['id' => $userid])->find();
-            $currency = isset($member['currency']) ? $member['currency'] : '';
-        }
-
-        // 获取商户策略配置
-        $strategyConfig = $this->getMemberStrategy($userid, $type);
-        if (!$strategyConfig || $strategyConfig['status'] != 1) {
-            $this->logRoute($userid, $type, $amount, null, null, null, 'no_strategy', $outTradeNo, $currency);
+        $userid = intval($userid);
+        $productId = intval($productId);
+        $type = intval($type);
+        if ($userid <= 0 || $productId <= 0 || !in_array($type, [1, 2], true)) {
+            $this->logRoute($userid, $productId, $type, $amount, null, null, null, 'invalid_route_context', $outTradeNo, $currency, 'none');
             return null;
         }
+
+        // 以商户所属国家为准；入口传入的币种也必须与商户一致。
+        $member = M('Member')->where(['id' => $userid])->find();
+        if (!$member) {
+            $this->logRoute($userid, $productId, $type, $amount, null, null, null, 'invalid_merchant', $outTradeNo, $currency, 'none');
+            return null;
+        }
+        $merchantCurrency = $this->getMerchantCurrency($member);
+        $currency = strtoupper(trim((string) $currency));
+        if ($merchantCurrency === '' || ($currency !== '' && $currency !== $merchantCurrency)) {
+            $this->logRoute($userid, $productId, $type, $amount, null, null, null, 'currency_mismatch', $outTradeNo, $currency, 'none');
+            return null;
+        }
+        $currency = $merchantCurrency;
+
+        $product = $this->getValidProduct($productId);
+        if (!$product) {
+            $this->logRoute($userid, $productId, $type, $amount, null, null, null, 'invalid_product', $outTradeNo, $currency, 'none');
+            return null;
+        }
+        if (!$this->validateMerchantProduct($userid, $productId, $type)) {
+            $this->logRoute($userid, $productId, $type, $amount, null, null, null, 'merchant_product_disabled', $outTradeNo, $currency, 'none');
+            return null;
+        }
+
+        $strategyConfig = $this->getMemberStrategyByProduct($userid, $productId, $type);
+        if (!$strategyConfig || $strategyConfig['status'] != 1) {
+            $this->logRoute($userid, $productId, $type, $amount, null, null, null, 'no_strategy', $outTradeNo, $currency, 'none');
+            return null;
+        }
+        $strategySource = 'product';
 
         // 获取策略信息，并校验国家匹配
         $strategy = $this->getStrategyInfo($strategyConfig['strategyid']);
         if (!$strategy || $strategy['status'] != 1) {
-            $this->logRoute($userid, $type, $amount, $strategyConfig['strategyid'], null, null, 'strategy_disabled', $outTradeNo, $currency);
+            $this->logRoute($userid, $productId, $type, $amount, $strategyConfig['strategyid'], null, null, 'strategy_disabled', $outTradeNo, $currency, $strategySource);
             return null;
         }
 
-        // 国家校验：策略的currency必须与商户一致
-        if (!empty($currency) && isset($strategy['currency']) && $strategy['currency'] !== '' && $strategy['currency'] !== $currency) {
-            $this->logRoute($userid, $type, $amount, $strategyConfig['strategyid'], null, null, 'currency_mismatch', $outTradeNo, $currency);
+        if (intval($strategy['type']) !== $type) {
+            $this->logRoute($userid, $productId, $type, $amount, $strategyConfig['strategyid'], null, null, 'type_mismatch', $outTradeNo, $currency, $strategySource);
+            return null;
+        }
+        if ($strategySource === 'product' && intval($strategy['productid']) !== $productId) {
+            $this->logRoute($userid, $productId, $type, $amount, $strategyConfig['strategyid'], null, null, 'product_mismatch', $outTradeNo, $currency, $strategySource);
+            return null;
+        }
+
+        // 策略币种必须与商户所属国家一致，空值也不能绕过校验。
+        if (!isset($strategy['currency']) || strtoupper(trim((string) $strategy['currency'])) !== $currency) {
+            $this->logRoute($userid, $productId, $type, $amount, $strategyConfig['strategyid'], null, null, 'currency_mismatch', $outTradeNo, $currency, $strategySource);
             return null;
         }
 
         // 查询策略的金额档位
         $tier = $this->getTierByAmount($strategyConfig['strategyid'], $amount, $type);
         if (!$tier) {
-            $this->logRoute($userid, $type, $amount, $strategyConfig['strategyid'], null, null, 'no_tier_match', $outTradeNo, $currency);
+            $this->logRoute($userid, $productId, $type, $amount, $strategyConfig['strategyid'], null, null, 'no_tier_match', $outTradeNo, $currency, $strategySource);
             return null;
         }
 
         // 根据档位配置获取通道
         if ($type == 1) {
-            $channel = $this->routeCollectionChannel($tier, $amount);
+            $channel = $this->routeCollectionChannel($tier, $amount, $currency, $product);
         } else {
-            $channel = $this->routeWithdrawalChannel($tier, $amount);
+            $channel = $this->routeWithdrawalChannel($tier, $amount, $currency, $product);
         }
 
         // 记录日志
         if ($channel) {
-            $this->logRoute($userid, $type, $amount, $strategyConfig['strategyid'], $tier['id'], $channel['id'], 'success', $outTradeNo, $currency);
+            $this->logRoute($userid, $productId, $type, $amount, $strategyConfig['strategyid'], $tier['id'], $channel['id'], 'success', $outTradeNo, $currency, $strategySource);
         } else {
-            $this->logRoute($userid, $type, $amount, $strategyConfig['strategyid'], $tier['id'], null, 'no_channel_available', $outTradeNo, $currency);
+            $this->logRoute($userid, $productId, $type, $amount, $strategyConfig['strategyid'], $tier['id'], null, 'no_channel_available', $outTradeNo, $currency, $strategySource);
         }
 
         return $channel;
+    }
+
+    /**
+     * 旧调用方兼容入口。新代码必须调用 routeChannel 并显式传入产品 ID。
+     */
+    public function routeChannelLegacy($userid, $amount, $type = 1, $outTradeNo = '', $currency = '')
+    {
+        if (C('STRATEGY_LEGACY_PRODUCT_ID')) {
+            return $this->routeChannel($userid, intval(C('STRATEGY_LEGACY_PRODUCT_ID')), $amount, $type, $outTradeNo, $currency);
+        }
+        return null;
+    }
+
+    /** 从国家配置取得商户币种，兼容旧数据中的 member.currency。 */
+    private function getMerchantCurrency($member)
+    {
+        if (!empty($member['country_id'])) {
+            $currency = M('Country')->where(['id' => intval($member['country_id'])])->getField('currency');
+            if ($currency !== false && $currency !== null && trim((string) $currency) !== '') {
+                return strtoupper(trim((string) $currency));
+            }
+        }
+        return isset($member['currency']) ? strtoupper(trim((string) $member['currency'])) : '';
     }
 
     /**
@@ -113,27 +221,59 @@ class StrategyRouteService
      * @param int $type 类型
      * @return array|null
      */
-    private function getMemberStrategy($userid, $type)
+    public function getMemberStrategyByProduct($userid, $productId, $type)
     {
-        $cacheKey = 'MemberStrategy_' . $userid . '_' . $type;
-        $cached = $this->redis->get($cacheKey);
+        $cacheKey = 'MemberStrategy_' . $userid . '_' . $productId . '_' . $type;
+        $cached = $this->cacheGet($cacheKey);
 
         if ($cached) {
             $data = json_decode($cached, true);
-            if (!empty($data)) {
+            if (!empty($data)
+                && intval($data['userid']) === intval($userid)
+                && intval($data['productid']) === intval($productId)
+                && intval($data['type']) === intval($type)
+                && intval($data['status']) === 1) {
                 return $data;
             }
+            $this->cacheDel($cacheKey);
         }
 
         $data = M('MemberStrategy')
-            ->where(['userid' => $userid, 'type' => $type, 'status' => 1])
+            ->where([
+                'userid' => $userid,
+                'productid' => $productId,
+                'type' => $type,
+                'status' => 1,
+            ])
             ->find();
 
         if ($data) {
-            $this->redis->set($cacheKey, json_encode($data, JSON_UNESCAPED_UNICODE), $this->cacheExpire);
+            $this->cacheSet($cacheKey, json_encode($data, JSON_UNESCAPED_UNICODE));
         }
 
         return $data ?: null;
+    }
+
+    public function validateProduct($productId, $type, $currency = '')
+    {
+        return in_array(intval($type), [1, 2], true) && (bool) $this->getValidProduct($productId);
+    }
+
+    private function getValidProduct($productId)
+    {
+        $where = ['id' => intval($productId), 'status' => 1];
+        // yun_ph 的 Product 没有 currency 字段；币种由商户国家与策略校验。
+        return M('Product')->where($where)->field('id,paytype,status')->find() ?: null;
+    }
+
+    public function validateMerchantProduct($userid, $productId, $type)
+    {
+        $model = intval($type) === 1 ? M('ProductUser') : M('UserPayForAnother');
+        return (bool) $model->where([
+            'userid' => intval($userid),
+            'pid' => intval($productId),
+            'status' => 1,
+        ])->find();
     }
 
     /**
@@ -144,7 +284,7 @@ class StrategyRouteService
     private function getStrategyInfo($strategyId)
     {
         $cacheKey = 'StrategyInfo_' . $strategyId;
-        $cached = $this->redis->get($cacheKey);
+        $cached = $this->cacheGet($cacheKey);
 
         if ($cached) {
             $data = json_decode($cached, true);
@@ -158,7 +298,7 @@ class StrategyRouteService
             ->find();
 
         if ($data) {
-            $this->redis->set($cacheKey, json_encode($data, JSON_UNESCAPED_UNICODE), $this->cacheExpire);
+            $this->cacheSet($cacheKey, json_encode($data, JSON_UNESCAPED_UNICODE));
         }
 
         return $data ?: null;
@@ -174,7 +314,7 @@ class StrategyRouteService
     private function getTierByAmount($strategyId, $amount, $type)
     {
         $cacheKey = 'StrategyTier_' . $strategyId . '_' . $type;
-        $cached = $this->redis->get($cacheKey);
+        $cached = $this->cacheGet($cacheKey);
 
         if ($cached) {
             $tiers = json_decode($cached, true);
@@ -183,7 +323,7 @@ class StrategyRouteService
                 ->where(['strategyid' => $strategyId, 'status' => 1])
                 ->order('sort ASC')
                 ->select();
-            $this->redis->set($cacheKey, json_encode($tiers, JSON_UNESCAPED_UNICODE), $this->cacheExpire);
+            $this->cacheSet($cacheKey, json_encode($tiers, JSON_UNESCAPED_UNICODE));
         }
 
         if (empty($tiers)) {
@@ -206,13 +346,13 @@ class StrategyRouteService
      * @param float $amount 金额
      * @return array|null
      */
-    private function routeCollectionChannel($tier, $amount)
+    private function routeCollectionChannel($tier, $amount, $currency = '', $product = [])
     {
         // 如果配置了权重（多通道轮询）
         if (!empty($tier['channel_config'])) {
             $channelConfig = json_decode($tier['channel_config'], true);
             if (!empty($channelConfig) && is_array($channelConfig)) {
-                return $this->routeByWeight($channelConfig, $amount, 1);
+                return $this->routeByWeight($channelConfig, $amount, 1, $currency, $product);
             }
         }
 
@@ -220,7 +360,8 @@ class StrategyRouteService
         if (!empty($tier['channel_ids'])) {
             $channelIds = explode(',', $tier['channel_ids']);
             $channelId = $channelIds[0]; // 默认取第一个
-            return $this->getChannelInfo($channelId, 1);
+            $channel = $this->getChannelInfo($channelId, 1);
+            return $this->checkChannelAvailable($channel, $amount, 1, $currency, $product) ? $channel : null;
         }
 
         return null;
@@ -232,13 +373,13 @@ class StrategyRouteService
      * @param float $amount 金额
      * @return array|null
      */
-    private function routeWithdrawalChannel($tier, $amount)
+    private function routeWithdrawalChannel($tier, $amount, $currency = '', $product = [])
     {
         // 如果配置了权重（多通道轮询）
         if (!empty($tier['channel_config'])) {
             $channelConfig = json_decode($tier['channel_config'], true);
             if (!empty($channelConfig) && is_array($channelConfig)) {
-                return $this->routeByWeight($channelConfig, $amount, 2);
+                return $this->routeByWeight($channelConfig, $amount, 2, $currency, $product);
             }
         }
 
@@ -246,7 +387,8 @@ class StrategyRouteService
         if (!empty($tier['channel_ids'])) {
             $channelIds = explode(',', $tier['channel_ids']);
             $channelId = $channelIds[0];
-            return $this->getPayForAnotherInfo($channelId);
+            $channel = $this->getPayForAnotherInfo($channelId);
+            return $this->checkChannelAvailable($channel, $amount, 2, $currency, $product) ? $channel : null;
         }
 
         return null;
@@ -259,7 +401,7 @@ class StrategyRouteService
      * @param int $type 类型 1:代收 2:代付
      * @return array|null
      */
-    private function routeByWeight($channelConfig, $amount, $type)
+    private function routeByWeight($channelConfig, $amount, $type, $currency = '', $product = [])
     {
         if (empty($channelConfig) || !is_array($channelConfig)) {
             return null;
@@ -283,7 +425,7 @@ class StrategyRouteService
             }
 
             // 检查通道是否可用
-            if ($channel && $this->checkChannelAvailable($channel, $amount, $type)) {
+            if ($channel && $this->checkChannelAvailable($channel, $amount, $type, $currency, $product)) {
                 // 根据权重添加通道到候选列表
                 for ($i = 0; $i < $weight; $i++) {
                     $availableChannels[] = $channel;
@@ -306,7 +448,12 @@ class StrategyRouteService
      */
     private function getChannelInfo($channelId, $type = 1)
     {
-        return ChannelConfigCache::get($this->redis, 'Channel', ['id' => $channelId]) ?: null;
+        try {
+            return ChannelConfigCache::get($this->redis, 'Channel', ['id' => $channelId]) ?: null;
+        } catch (\Throwable $e) {
+            $this->redis = new StrategyNullRedis();
+            return ChannelConfigCache::get($this->redis, 'Channel', ['id' => $channelId]) ?: null;
+        }
     }
 
     /**
@@ -316,7 +463,12 @@ class StrategyRouteService
      */
     private function getPayForAnotherInfo($channelId)
     {
-        return ChannelConfigCache::get($this->redis, 'PayForAnother', ['id' => $channelId]) ?: null;
+        try {
+            return ChannelConfigCache::get($this->redis, 'PayForAnother', ['id' => $channelId]) ?: null;
+        } catch (\Throwable $e) {
+            $this->redis = new StrategyNullRedis();
+            return ChannelConfigCache::get($this->redis, 'PayForAnother', ['id' => $channelId]) ?: null;
+        }
     }
 
     /**
@@ -326,18 +478,27 @@ class StrategyRouteService
      * @param int $type 类型
      * @return bool
      */
-    private function checkChannelAvailable($channel, $amount, $type)
+    private function checkChannelAvailable($channel, $amount, $type, $currency = '', $product = [])
     {
+        if (!$channel) {
+            return false;
+        }
         // 检查通道状态
         if (isset($channel['status']) && $channel['status'] != 1) {
             return false;
         }
-
-        // 检查金额是否在通道范围内
-        if (isset($channel['min_amount']) && $amount < $channel['min_amount']) {
+        if ($currency !== '' && isset($channel['currency']) && $channel['currency'] !== '' && $channel['currency'] !== $currency) {
             return false;
         }
-        if (isset($channel['max_amount']) && $amount > $channel['max_amount']) {
+        if (isset($product['paytype']) && isset($channel['paytype']) && intval($channel['paytype']) !== intval($product['paytype'])) {
+            return false;
+        }
+
+        // 检查金额是否在通道范围内
+        if (isset($channel['min_money']) && $channel['min_money'] > 0 && $amount < $channel['min_money']) {
+            return false;
+        }
+        if (isset($channel['max_money']) && $channel['max_money'] > 0 && $amount > $channel['max_money']) {
             return false;
         }
 
@@ -358,13 +519,17 @@ class StrategyRouteService
      * @param int $userid 商户ID
      * @param int $type 类型
      */
-    public function clearMemberStrategyCache($userid, $type = null)
+    public function clearMemberStrategyCache($userid, $productId = null, $type = null)
     {
-        if ($type !== null) {
-            $this->redis->del('MemberStrategy_' . $userid . '_' . $type);
+        if ($productId !== null && $type !== null) {
+            $this->cacheDel('MemberStrategy_' . $userid . '_' . $productId . '_' . $type);
         } else {
-            $this->redis->del('MemberStrategy_' . $userid . '_1');
-            $this->redis->del('MemberStrategy_' . $userid . '_2');
+            $keys = $this->cacheKeys('MemberStrategy_' . intval($userid) . '_*');
+            if (!empty($keys)) {
+                foreach ($keys as $key) {
+                    $this->cacheDel($key);
+                }
+            }
         }
     }
 
@@ -375,8 +540,8 @@ class StrategyRouteService
      */
     public function clearStrategyCache($strategyId, $type)
     {
-        $this->redis->del('StrategyInfo_' . $strategyId);
-        $this->redis->del('StrategyTier_' . $strategyId . '_' . $type);
+        $this->cacheDel('StrategyInfo_' . $strategyId);
+        $this->cacheDel('StrategyTier_' . $strategyId . '_' . $type);
     }
 
     /**
@@ -390,7 +555,7 @@ class StrategyRouteService
      * @param string $result 结果
      * @param string $outTradeNo 订单号
      */
-    private function logRoute($userid, $type, $amount, $strategyId, $tierId, $channelId, $result, $outTradeNo = '', $currency = '')
+    private function logRoute($userid, $productId, $type, $amount, $strategyId, $tierId, $channelId, $result, $outTradeNo = '', $currency = '', $strategySource = 'none')
     {
         if (C('STRATEGY_LOG_ENABLED') !== true) {
             return;
@@ -399,6 +564,7 @@ class StrategyRouteService
         try {
             $logData = [
                 'userid' => $userid,
+                'productid' => $productId,
                 'type' => $type,
                 'amount' => $amount,
                 'strategyid' => $strategyId,
@@ -407,11 +573,12 @@ class StrategyRouteService
                 'match_result' => $result,
                 'out_trade_no' => $outTradeNo,
                 'currency' => $currency,
+                'strategy_source' => $strategySource,
                 'createtime' => date('Y-m-d H:i:s'),
             ];
 
             M('StrategyLog')->add($logData);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
         }
     }
 
@@ -421,15 +588,15 @@ class StrategyRouteService
      * @param int $type 类型
      * @return array
      */
-    public function getMemberStrategyInfo($userid, $type)
+    public function getMemberStrategyInfo($userid, $productId, $type)
     {
-        $strategyConfig = $this->getMemberStrategy($userid, $type);
+        $strategyConfig = $this->getMemberStrategyByProduct($userid, $productId, $type);
         if (!$strategyConfig) {
             return ['has_strategy' => false, 'strategy' => null, 'tiers' => []];
         }
 
         $strategy = $this->getStrategyInfo($strategyConfig['strategyid']);
-        if (!$strategy) {
+        if (!$strategy || intval($strategy['productid']) !== intval($productId) || intval($strategy['type']) !== intval($type)) {
             return ['has_strategy' => false, 'strategy' => null, 'tiers' => []];
         }
 
@@ -445,4 +612,14 @@ class StrategyRouteService
             'member_config' => $strategyConfig,
         ];
     }
+}
+
+/** Redis 不可用时禁用缓存，路由继续访问数据库。 */
+class StrategyNullRedis
+{
+    public function get($key) { return false; }
+    public function set($key, $value, $expire = null) { return false; }
+    public function del($key) { return 0; }
+    public function keys($pattern) { return []; }
+    public function eval($script, $args, $numKeys) { return false; }
 }

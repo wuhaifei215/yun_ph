@@ -28,7 +28,20 @@
                             <div class="form-group">
                                 <label class="col-sm-2 control-label">策略名称</label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="name" class="form-control" value="<{$info['name']|default=''}>" required placeholder="请输入策略名称">
+                                    <input type="text" name="name" class="form-control" value="<{$info['name']|default=''|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" required placeholder="请输入策略名称">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="col-sm-2 control-label">产品</label>
+                                <div class="col-sm-8">
+                                    <select name="productid" class="form-control" required>
+                                        <option value="">-- 请选择产品 --</option>
+                                        <volist name="products" id="p">
+                                        <option value="<{$p.id}>" <if condition="isset($info) && $info['productid'] eq $p['id']">selected</if>><{$p.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}> [<{$p.id}>/<{$p.code|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>]</option>
+                                        </volist>
+                                    </select>
+                                    <span class="help-block m-b-none">已被商户使用后不可更换产品或国家</span>
                                 </div>
                             </div>
 
@@ -56,7 +69,8 @@
                                 <label class="col-sm-2 control-label">状态</label>
                                 <div class="col-sm-8">
                                     <div class="layui-form">
-                                        <input type="checkbox" name="status" value="1" <if condition="isset($info)"><if condition="$info['status'] eq 1">checked</if><else/>checked</if> lay-skin="switch" lay-text="开启|关闭">
+                                        <input type="hidden" name="status" id="statusValue" value="1">
+                                        <input type="checkbox" id="statusSwitch" value="1" <if condition="isset($info)"><if condition="$info['status'] eq 1">checked</if><else/>checked</if> lay-skin="switch" lay-text="开启|关闭">
                                     </div>
                                 </div>
                             </div>
@@ -85,15 +99,22 @@
 
         $('#strategyForm').on('submit', function(){
             var name = $('input[name="name"]').val();
+            var productid = $('select[name="productid"]').val();
             var currency = $('select[name="currency"]').val();
             if (!name) {
                 layer.msg('请输入策略名称', {icon: 2});
+                return false;
+            }
+            if (!productid) {
+                layer.msg('请选择产品', {icon: 2});
                 return false;
             }
             if (!currency) {
                 layer.msg('请选择国家', {icon: 2});
                 return false;
             }
+
+            $('#statusValue').val($('#statusSwitch').prop('checked') ? '1' : '0');
 
             $.ajax({
                 url: "<{:U('edit')}>",

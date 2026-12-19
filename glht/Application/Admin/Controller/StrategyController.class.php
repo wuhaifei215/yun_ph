@@ -55,6 +55,7 @@ class StrategyController extends BaseController
         $type = I('get.type', 1, 'intval');
         $status = I('get.status', '');
         $currency = I('get.currency', C('DEFAULT_COUNTRY'), 'trim,string,strip_tags,htmlspecialchars');
+        $productId = I('get.product_id', 0, 'intval');
         $typename = isset($this->typeMap[$type]) ? $this->typeMap[$type] : '代收';
 
         $where = ['type' => $type];
@@ -63,6 +64,9 @@ class StrategyController extends BaseController
         }
         if ($currency !== '') {
             $where['currency'] = $currency;
+        }
+        if ($productId > 0) {
+            $where['productid'] = $productId;
         }
 
         // 国家列表
@@ -86,6 +90,7 @@ class StrategyController extends BaseController
 
         // 获取每个策略的档位数量
         foreach ($list as $k => $v) {
+            $list[$k]['product'] = $v['productid'] ? M('Product')->field('id,name,code')->find($v['productid']) : null;
             $tierCount = M('StrategyTier')->where(['strategyid' => $v['id']])->count();
             $list[$k]['tier_count'] = $tierCount;
 
@@ -97,6 +102,8 @@ class StrategyController extends BaseController
         $this->assign('type', $type);
         $this->assign('typename', $typename);
         $this->assign('status', $status);
+        $this->assign('productId', $productId);
+        $this->assign('products', M('Product')->where(['status' => 1])->field('id,name,code,paytype')->order('id DESC')->select());
         $this->assign('rows', $rows);
         $this->assign('list', $list);
         $this->assign('page', $Page->show());
@@ -115,30 +122,50 @@ class StrategyController extends BaseController
         if (IS_POST) {
             $id = I('post.id', 0, 'intval');
             $name = I('post.name', '', 'trim');
-            $currency = I('post.currency', '', 'trim');
+            $productId = I('post.productid', 0, 'intval');
+            $currency = I('post.currency', '', 'trim,string,strip_tags,htmlspecialchars');
             $type = I('post.type', 1, 'intval');
             $status = I('post.status', 1, 'intval');
 
             if (empty($name)) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '策略名称不能为空']);
             }
-            if (empty($currency)) {
-                $this->ajaxReturn(['status' => 0, 'msg' => '请选择国家']);
+            $product = M('Product')->where(['id' => $productId, 'status' => 1])->find();
+            if (!$product) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '请选择有效产品']);
+            }
+            if (!M('Country')->where(['currency' => $currency, 'status' => 1])->find()) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '请选择有效国家']);
+            }
+            if (!in_array($type, [1, 2], true)) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '策略类型错误']);
             }
 
             $data = [
                 'name' => $name,
+                'productid' => $productId,
                 'currency' => $currency,
                 'type' => $type,
                 'status' => $status,
             ];
 
             if ($id > 0) {
+                $oldStrategy = M('Strategy')->find($id);
+                if (!$oldStrategy) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '策略不存在']);
+                }
+                if (intval($oldStrategy['type']) !== $type) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '策略类型不可修改']);
+                }
+                if ((intval($oldStrategy['productid']) !== $productId || $oldStrategy['currency'] !== $currency)
+                    && M('MemberStrategy')->where(['strategyid' => $id])->count() > 0) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '已被商户使用的策略不能修改产品或国家']);
+                }
                 $data['updatetime'] = date('Y-m-d H:i:s');
                 $res = M('Strategy')->where(['id' => $id])->save($data);
-                if ($res !== false) { $this->invalidateStrategyCache($id); }
                 if ($res) {
                     UserLogService::HTwrite(3, '编辑策略', '编辑策略（' . $id . '）：' . $name);
+                    $this->clearStrategyRedisCache($id);
                 }
             } else {
                 $data['createtime'] = date('Y-m-d H:i:s');
@@ -162,6 +189,7 @@ class StrategyController extends BaseController
 
         $this->assign('type', $type);
         $this->assign('typename', $typename);
+        $this->assign('products', M('Product')->where(['status' => 1])->field('id,name,code,paytype')->order('id DESC')->select());
         $this->display();
     }
 
@@ -192,8 +220,8 @@ class StrategyController extends BaseController
 
             // 删除策略
             $res = M('Strategy')->where(['id' => $id])->delete();
-                if ($res !== false) { $this->invalidateStrategyCache($id); }
             if ($res) {
+                $this->clearStrategyRedisCache($id);
                 UserLogService::HTwrite(4, '删除策略', '删除策略（' . $id . '）');
                 $this->ajaxReturn(['status' => 1, 'msg' => '删除成功']);
             } else {
@@ -285,7 +313,16 @@ class StrategyController extends BaseController
             if (!$strategy) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '策略不存在']);
             }
-
+            if ($id > 0 && !M('StrategyTier')->where(['id' => $id, 'strategyid' => $strategyId])->find()) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '档位不属于当前策略']);
+            }
+            $product = M('Product')->where([
+                'id' => intval($strategy['productid']),
+                'status' => 1,
+            ])->find();
+            if (!$product) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '策略关联的产品不存在或已关闭']);
+            }
             // 构建通道配置
             $channelConfig = [];
             if (!empty($channelIds) && !empty($weights)) {
@@ -295,6 +332,14 @@ class StrategyController extends BaseController
                     $channelId = intval(trim($channelId));
                     $weight = isset($weightArr[$k]) ? intval(trim($weightArr[$k])) : 1;
                     if ($channelId > 0 && $weight > 0) {
+                        $channelModel = $strategy['type'] == 1 ? M('Channel') : M('PayForAnother');
+                        if (!$channelModel->where([
+                            'id' => $channelId,
+                            'status' => 1,
+                            'paytype' => $product['paytype'],
+                        ])->find()) {
+                            $this->ajaxReturn(['status' => 0, 'msg' => '通道不属于当前产品或已关闭：' . $channelId]);
+                        }
                         $channelConfig[] = [
                             'channel_id' => $channelId,
                             'weight' => $weight,
@@ -316,19 +361,20 @@ class StrategyController extends BaseController
             if ($id > 0) {
                 $data['updatetime'] = date('Y-m-d H:i:s');
                 $res = M('StrategyTier')->where(['id' => $id])->save($data);
-                if ($res !== false) { $this->invalidateStrategyCache($strategyId); }
                 if ($res) {
                     UserLogService::HTwrite(3, '编辑策略档位', '编辑策略档位（' . $id . '）：' . $tierName);
                 }
             } else {
                 $data['createtime'] = date('Y-m-d H:i:s');
                 $res = M('StrategyTier')->add($data);
-                if ($res !== false) { $this->invalidateStrategyCache($strategyId); }
                 if ($res) {
                     UserLogService::HTwrite(2, '添加策略档位', '添加策略档位：' . $tierName);
                 }
             }
 
+            if ($res) {
+                $this->clearStrategyRedisCache($strategyId);
+            }
             $this->ajaxReturn(['status' => $res ? 1 : 0, 'msg' => $res ? '操作成功' : '操作失败']);
         }
 
@@ -343,12 +389,22 @@ class StrategyController extends BaseController
         if (!$strategy) {
             $this->error('策略不存在');
         }
-
-        // 获取可用通道列表
+        $product = M('Product')->where([
+            'id' => intval($strategy['productid']),
+            'status' => 1,
+        ])->find();
+        if (!$product) {
+            $this->error('策略关联的产品不存在或已关闭');
+        }
+        // 当前数据模型通过 paytype 关联产品与实际通道。
+        $channelWhere = [
+            'status' => 1,
+            'paytype' => $product['paytype'],
+        ];
         if ($strategy['type'] == 1) {
-            $channels = M('Channel')->where(['status' => 1])->field('id,title,rate')->select();
+            $channels = M('Channel')->where($channelWhere)->field('id,title,rate')->select();
         } else {
-            $channels = M('PayForAnother')->where(['status' => 1])->field('id,title')->select();
+            $channels = M('PayForAnother')->where($channelWhere)->field('id,title')->select();
         }
 
         if ($id > 0) {
@@ -360,6 +416,7 @@ class StrategyController extends BaseController
         }
 
         $this->assign('strategy', $strategy);
+        $this->assign('product', $product);
         $this->assign('channels', $channels);
         $this->display();
     }
@@ -375,10 +432,13 @@ class StrategyController extends BaseController
                 $this->ajaxReturn(['status' => 0, 'msg' => '参数错误']);
             }
 
-            $oldTier = M('StrategyTier')->where(['id' => $id])->find();
+            $tier = M('StrategyTier')->find($id);
+            $strategy = $tier ? M('Strategy')->find($tier['strategyid']) : null;
             $res = M('StrategyTier')->where(['id' => $id])->delete();
-            if ($res !== false && $oldTier) { $this->invalidateStrategyCache($oldTier['strategyid']); }
             if ($res) {
+                if ($strategy) {
+                    $this->clearStrategyRedisCache($strategy['id']);
+                }
                 UserLogService::HTwrite(4, '删除策略档位', '删除策略档位（' . $id . '）');
                 $this->ajaxReturn(['status' => 1, 'msg' => '删除成功']);
             } else {
@@ -392,108 +452,168 @@ class StrategyController extends BaseController
      */
     public function assignMember()
     {
-        $countries = (array) M('Country')->where(['status' => 1])->select();
-        $countriesById = array_column($countries, null, 'id');
         if (IS_POST) {
             $userid = I('post.userid', 0, 'intval');
-            $strategyId = I('post.strategyid', 0, 'intval');
             $type = I('post.type', 1, 'intval');
-
+            $productIds = I('post.productids/a', []);
+            $strategyIds = I('post.strategyids/a', []);
 
             if ($userid <= 0) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '商户ID错误']);
             }
+            if (!in_array($type, [1, 2], true)) {
+                $this->ajaxReturn(['status' => 0, 'msg' => '策略类型错误']);
+            }
 
-            // 检查商户是否存在
             $member = M('Member')->find($userid);
             if (!$member) {
                 $this->ajaxReturn(['status' => 0, 'msg' => '商户不存在']);
             }
-
-            // 验证策略
-            if ($strategyId > 0) {
-                $strategy = M('Strategy')->find($strategyId);
-                if (!$strategy || $strategy['status'] != 1) {
-                    $this->ajaxReturn(['status' => 0, 'msg' => '策略不存在或已关闭']);
-                }
-                if ($strategy['type'] != $type) {
-                    $this->ajaxReturn(['status' => 0, 'msg' => '策略类型不匹配']);
-                }
-
-                $currency = $countriesById[$member['country_id'] ?? '']['currency'] ?? '';
-                if ($currency === '' || $strategy['currency'] !== $currency) {
-                    $this->ajaxReturn(['status' => 0, 'msg' => '策略国家与商户不匹配']);
-                }
+            $memberCurrency = $this->memberCurrency($member);
+            if ($memberCurrency === '') {
+                $this->ajaxReturn(['status' => 0, 'msg' => '商户国家未配置有效币种']);
             }
 
-            // 先删除旧配置
-            M('MemberStrategy')->where(['userid' => $userid, 'type' => $type])->delete();
+            $selectedProductIds = array_values(array_unique(array_filter(array_map('intval', (array) $productIds))));
+            $mappingModel = $type === 1 ? M('ProductUser') : M('UserPayForAnother');
+            $openedProductIds = $mappingModel->where(['userid' => $userid, 'status' => 1])->getField('pid', true);
+            $openedProductIds = array_values(array_unique(array_filter(array_map('intval', $openedProductIds ?: []))));
+            $products = empty($openedProductIds) ? [] : M('Product')->where([
+                'id' => ['in', $openedProductIds],
+                'status' => 1,
+            ])->field('id,name')->select();
+            $productMap = [];
+            foreach ($products ?: [] as $product) {
+                $productMap[intval($product['id'])] = $product;
+            }
 
-            // 添加新配置
-            if ($strategyId > 0) {
-                $data = [
-                    'userid' => $userid,
-                    'strategyid' => $strategyId,
+            foreach ($selectedProductIds as $productId) {
+                if (!isset($productMap[$productId])) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '所选产品未开通或已关闭：' . $productId]);
+                }
+                $strategyId = isset($strategyIds[$productId]) ? intval($strategyIds[$productId]) : 0;
+                if ($strategyId <= 0) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '请选择产品“' . $productMap[$productId]['name'] . '”的策略']);
+                }
+                $strategy = M('Strategy')->where([
+                    'id' => $strategyId,
+                    'productid' => $productId,
                     'type' => $type,
+                    'currency' => $memberCurrency,
                     'status' => 1,
-                    'createtime' => date('Y-m-d H:i:s'),
-                ];
-                $res = M('MemberStrategy')->add($data);
-
-                // 清除缓存
-                $redis = $this->connectRedis();
-                $redis->del('MemberStrategy_' . $userid . '_' . $type);
-
-                if ($res) {
-                    UserLogService::HTwrite(3, '分配商户策略', '为商户（' . $member['username'] . '）分配策略：' . ($strategyId > 0 ? $strategy['name'] : '无'));
+                ])->find();
+                if (!$strategy) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => '产品“' . $productMap[$productId]['name'] . '”的策略无效或已关闭']);
                 }
-            } else {
-                $res = true;
-                UserLogService::HTwrite(3, '取消商户策略', '取消商户（' . $member['username'] . '）的策略配置');
             }
 
-            $this->connectRedis()->del('MemberStrategy_' . $userid . '_' . $type);
-            $this->ajaxReturn(['status' => $res ? 1 : 0, 'msg' => $res ? '操作成功' : '操作失败']);
-        } else {
-            $userid = I('get.userid', 0, 'intval');
-            $type = I('get.type', 1, 'intval');
-            $typename = isset($this->typeMap[$type]) ? $this->typeMap[$type] : '代收';
-
-            if ($userid <= 0) {
-                $this->error('参数错误');
+            $db = M();
+            $db->startTrans();
+            $changedProductIds = [];
+            try {
+                foreach (array_keys($productMap) as $productId) {
+                    $where = ['userid' => $userid, 'productid' => $productId, 'type' => $type];
+                    if (in_array($productId, $selectedProductIds, true)) {
+                        $strategyId = intval($strategyIds[$productId]);
+                        $existing = M('MemberStrategy')->where($where)->find();
+                        if ($existing) {
+                            $result = M('MemberStrategy')->where(['id' => $existing['id']])->save([
+                                'strategyid' => $strategyId,
+                                'type' => $type,
+                                'status' => 1,
+                                'updatetime' => date('Y-m-d H:i:s'),
+                            ]);
+                        } else {
+                            $result = M('MemberStrategy')->add([
+                                'userid' => $userid,
+                                'productid' => $productId,
+                                'strategyid' => $strategyId,
+                                'type' => $type,
+                                'status' => 1,
+                                'createtime' => date('Y-m-d H:i:s'),
+                            ]);
+                        }
+                        if ($result === false) {
+                            throw new \RuntimeException('保存产品策略失败：' . $productMap[$productId]['name']);
+                        }
+                    } else {
+                        $result = M('MemberStrategy')->where($where)->delete();
+                        if ($result === false) {
+                            throw new \RuntimeException('清除产品策略失败：' . $productMap[$productId]['name']);
+                        }
+                    }
+                    $changedProductIds[] = $productId;
+                }
+                $db->commit();
+            } catch (\Exception $e) {
+                $db->rollback();
+                $this->ajaxReturn(['status' => 0, 'msg' => $e->getMessage()]);
             }
 
-            $member = M('Member')->find($userid);
-            if (!$member) {
-                $this->error('商户不存在');
+            foreach ($changedProductIds as $productId) {
+                $this->clearMemberStrategyRedisCache($userid, $productId, $type);
             }
+            UserLogService::HTwrite(3, '分配商户策略', '为商户（' . $member['username'] . '）配置产品策略，共 ' . count($selectedProductIds) . ' 个产品');
 
-            $member['currency'] = $countriesById[$member['country_id'] ?? '']['currency'] ?? '';
-            $strategys = [];
-            if ($member['currency'] !== '') {
-                $strategys = M('Strategy')->where(['type' => $type, 'status' => 1, 'currency' => $member['currency']])->select();
-            }
-
-            // 获取当前配置
-            $current = M('MemberStrategy')->where(['userid' => $userid, 'type' => $type])->find();
-
-            // 获取当前策略的详细信息
-            if ($current && $current['strategyid'] > 0) {
-                $currentStrategy = M('Strategy')->find($current['strategyid']);
-                $currentTiers = M('StrategyTier')->where(['strategyid' => $current['strategyid'], 'status' => 1])->order('sort ASC')->select();
-                $current['strategy_info'] = $currentStrategy;
-                $current['tiers'] = $currentTiers;
-            }
-
-            $this->assign('member', $member);
-            $this->assign('strategys', $strategys);
-            $this->assign('current', $current);
-            $this->assign('type', $type);
-            $this->assign('typename', $typename);
-            $this->display();
+            $this->ajaxReturn(['status' => 1, 'msg' => '操作成功，已配置 ' . count($selectedProductIds) . ' 个产品策略']);
         }
 
+        $userid = I('get.userid', 0, 'intval');
+        $type = I('get.type', 1, 'intval');
+        $typename = isset($this->typeMap[$type]) ? $this->typeMap[$type] : '代收';
 
+        if ($userid <= 0) {
+            $this->error('参数错误');
+        }
+
+        $member = M('Member')->find($userid);
+        if (!$member) {
+            $this->error('商户不存在');
+        }
+        $memberCurrency = $this->memberCurrency($member);
+        $member['currency'] = $memberCurrency;
+
+        $mappingModel = $type == 1 ? M('ProductUser') : M('UserPayForAnother');
+        $productIds = $mappingModel->where(['userid' => $userid, 'status' => 1])->getField('pid', true);
+        $productIds = array_values(array_unique(array_filter(array_map('intval', $productIds ?: []))));
+        $products = empty($productIds) ? [] : M('Product')->where([
+            'id' => ['in', $productIds],
+            'status' => 1,
+        ])->field('id,name,code,paytype')->order('id ASC')->select();
+        $products = $products ?: [];
+
+        $currentRows = empty($productIds) ? [] : M('MemberStrategy')->where([
+            'userid' => $userid,
+            'productid' => ['in', $productIds],
+            'type' => $type,
+        ])->select();
+        $currentMap = [];
+        foreach ($currentRows ?: [] as $current) {
+            $currentMap[intval($current['productid'])] = $current;
+        }
+
+        $strategyRows = empty($productIds) ? [] : M('Strategy')->where([
+            'productid' => ['in', $productIds],
+            'type' => $type,
+            'status' => 1,
+            'currency' => $memberCurrency,
+        ])->field('id,name,productid')->order('id ASC')->select();
+        $strategyMap = [];
+        foreach ($strategyRows ?: [] as $strategy) {
+            $strategyMap[intval($strategy['productid'])][] = $strategy;
+        }
+
+        foreach ($products as $key => $product) {
+            $productId = intval($product['id']);
+            $products[$key]['strategies'] = isset($strategyMap[$productId]) ? $strategyMap[$productId] : [];
+            $products[$key]['current'] = isset($currentMap[$productId]) ? $currentMap[$productId] : null;
+        }
+
+        $this->assign('member', $member);
+        $this->assign('products', $products);
+        $this->assign('type', $type);
+        $this->assign('typename', $typename);
+        $this->display();
     }
 
     /**
@@ -502,10 +622,6 @@ class StrategyController extends BaseController
     public function memberList()
     {
         UserLogService::HTwrite(1, '查看商户策略列表', '查看商户策略列表');
-        // 国家列表
-        $country = (array) M('Country')->where(['status' => 1])->select();
-        $countriesById = array_column($country, null, 'id');
-        $this->assign('country', $country);
 
         $type = I('get.type', 1, 'intval');
         $hasStrategy = I('get.has_strategy', '', 'trim,string,strip_tags,htmlspecialchars');
@@ -513,16 +629,14 @@ class StrategyController extends BaseController
         $typename = isset($this->typeMap[$type]) ? $this->typeMap[$type] : '代收';
 
         // 构建查询条件
-        $where = ['type' => $type];
+        $where = ['type' => $type, 'productid' => ['gt', 0]];
         if ($hasStrategy === '1') {
             // 有策略的商户
             $memberList = M('MemberStrategy')->where($where)->getField('userid', true);
             if (empty($memberList)) {
-                $memberList = [];
-                $memberWhere = ['id' => 1]; // 空结果，无商户满足条件
-            } else {
-                $memberWhere = ['id' => ['in', $memberList]];
+                $memberList = [0];
             }
+            $memberWhere = ['id' => ['in', $memberList]];
         } elseif ($hasStrategy === '0') {
             // 无策略的商户
             $memberWithStrategy = M('MemberStrategy')->where($where)->getField('userid', true);
@@ -535,15 +649,20 @@ class StrategyController extends BaseController
             $memberWhere = [];
         }
 
-        if ($currency !== '') {
-            $countryId = 0;
-            foreach ($country as $k => $v){
-                if($v['currency'] === $currency){
-                    $countryId = $v['id'];
-                }
+        // 国家列表
+        $country = M('Country')->where(['status' => 1])->select() ?: [];
+        $countryById = [];
+        $countryId = 0;
+        foreach ($country as $item) {
+            $countryById[intval($item['id'])] = $item;
+            if ($item['currency'] === $currency) {
+                $countryId = intval($item['id']);
             }
+        }
+        if ($currency !== '') {
             $memberWhere['country_id'] = $countryId;
         }
+        $this->assign('country', $country);
         $this->assign('currency', $currency);
 
         // 获取商户列表
@@ -562,21 +681,56 @@ class StrategyController extends BaseController
             ->order('id DESC')
             ->select();
 
-        // 获取商户策略配置
-        foreach ($members as $uk => $uv) {
-            $memberStrategy = M('MemberStrategy')->where(['userid' => $uv['id'], 'type' => $type])->find();
-            if ($memberStrategy && $memberStrategy['strategyid'] > 0) {
-                $strategy = M('Strategy')->find($memberStrategy['strategyid']);
-                $members[$uk]['strategy'] = $strategy;
-                $members[$uk]['strategy_status'] = $memberStrategy['status'];
-            } else {
-                $members[$uk]['strategy'] = null;
-                $members[$uk]['strategy_status'] = 0;
-            }
-
-            $members[$uk]['currency'] = $countriesById[$uv['country_id'] ?? '']['title'] ?? '';
+        // 批量装配商户的产品策略，避免列表页逐行查询。
+        $memberIds = [];
+        foreach ($members ?: [] as $member) {
+            $memberIds[] = intval($member['id']);
         }
-
+        $memberStrategies = empty($memberIds) ? [] : M('MemberStrategy')->where([
+            'userid' => ['in', $memberIds],
+            'type' => $type,
+            'productid' => ['gt', 0],
+        ])->order('productid ASC')->select();
+        $strategyIds = [];
+        $configuredProductIds = [];
+        foreach ($memberStrategies ?: [] as $memberStrategy) {
+            if (intval($memberStrategy['strategyid']) > 0) {
+                $strategyIds[] = intval($memberStrategy['strategyid']);
+                $configuredProductIds[] = intval($memberStrategy['productid']);
+            }
+        }
+        $strategyRows = empty($strategyIds) ? [] : M('Strategy')->where([
+            'id' => ['in', array_values(array_unique($strategyIds))],
+        ])->field('id,name')->select();
+        $productRows = empty($configuredProductIds) ? [] : M('Product')->where([
+            'id' => ['in', array_values(array_unique($configuredProductIds))],
+        ])->field('id,name')->select();
+        $strategyMap = [];
+        $productMap = [];
+        foreach ($strategyRows ?: [] as $strategy) {
+            $strategyMap[intval($strategy['id'])] = $strategy;
+        }
+        foreach ($productRows ?: [] as $product) {
+            $productMap[intval($product['id'])] = $product;
+        }
+        $memberConfigMap = [];
+        foreach ($memberStrategies ?: [] as $memberStrategy) {
+            $strategyId = intval($memberStrategy['strategyid']);
+            $productId = intval($memberStrategy['productid']);
+            if (isset($strategyMap[$strategyId], $productMap[$productId])) {
+                $memberConfigMap[intval($memberStrategy['userid'])][] = [
+                    'product' => $productMap[$productId],
+                    'strategy' => $strategyMap[$strategyId],
+                    'status' => intval($memberStrategy['status']),
+                ];
+            }
+        }
+        foreach ($members ?: [] as $key => $member) {
+            $memberId = intval($member['id']);
+            $members[$key]['strategy_configs'] = isset($memberConfigMap[$memberId]) ? $memberConfigMap[$memberId] : [];
+            $countryRow = isset($countryById[intval($member['country_id'])]) ? $countryById[intval($member['country_id'])] : null;
+            $members[$key]['currency'] = $countryRow ? $countryRow['title'] : '';
+        }
 
         $this->assign('type', $type);
         $this->assign('typename', $typename);
@@ -592,37 +746,33 @@ class StrategyController extends BaseController
      */
     public function batchAssign()
     {
-        // 国家列表
-        $country = (array) M('Country')->where(['status' => 1])->select();
-        $countriesById = array_column($country, null, 'id');
-
         $type = I('get.type', 1, 'intval');
         $currency = I('get.currency', C('DEFAULT_COUNTRY'), 'trim,string,strip_tags,htmlspecialchars');
+        $country = M('Country')->where(['status' => 1])->select() ?: [];
+        $countryById = [];
+        $countryId = 0;
+        foreach ($country as $item) {
+            $countryById[intval($item['id'])] = $item;
+            if ($item['currency'] === $currency) {
+                $countryId = intval($item['id']);
+            }
+        }
 
         // 获取商户列表（按国家筛选）
         $where = ['status' => 1];
         if ($currency !== '') {
-            $countryId = 0;
-            foreach ($country as $k => $v){
-                if($v['currency'] === $currency){
-                    $countryId = $v['id'];
-                }
-            }
             $where['country_id'] = $countryId;
         }
-        $this->assign('currency', $currency);
-        $userList = M('Member')->where($where)->order('id desc')->select();
-        foreach ($userList as $uk => $uv) {
-            $userList[$uk]['currency'] = $countriesById[$uv['country_id'] ?? '']['title'] ?? '';
+        $userList = M('Member')->where($where)->order('id desc')->select() ?: [];
+        foreach ($userList as $key => $member) {
+            $countryRow = isset($countryById[intval($member['country_id'])]) ? $countryById[intval($member['country_id'])] : null;
+            $userList[$key]['currency'] = $countryRow ? $countryRow['currency'] : '';
         }
-
-        // 获取策略列表
-        $strategies = M('Strategy')->where(['type' => $type, 'status' => 1, 'currency' => $currency])->order('id ASC')->select();
 
         $this->assign('type', $type);
         $this->assign('currency', $currency);
         $this->assign('country', $country);
-        $this->assign('strategies', $strategies);
+        $this->assign('products', $this->getBatchProducts($type, $currency));
         $this->assign('userList', $userList);
         $this->display();
     }
@@ -632,25 +782,21 @@ class StrategyController extends BaseController
      */
     public function batchAssignByAgency()
     {
-        // 国家列表
-        $country = M('Country')->where(['status' => 1])->select();
-
         $type = I('get.type', 1, 'intval');
         $currency = I('get.currency', C('DEFAULT_COUNTRY'), 'trim,string,strip_tags,htmlspecialchars');
+        $country = M('Country')->where(['status' => 1])->select() ?: [];
+        $countryId = 0;
+        foreach ($country as $item) {
+            if ($item['currency'] === $currency) {
+                $countryId = intval($item['id']);
+                break;
+            }
+        }
 
         // 获取包网列表（按国家筛选：只显示该国家有商户的包网）
         if ($currency !== '') {
-            $where = ['status' => 1];
-            $countryId = 0;
-            foreach ($country as $k => $v){
-                if($v['currency'] === $currency){
-                    $countryId = $v['id'];
-                }
-            }
-            $where['country_id'] = $countryId;
-
-            $memberAgencyIds = M('Member')->where($where)->getField('agency_id', true);
-            $memberAgencyIds = array_filter($memberAgencyIds);
+            $memberAgencyIds = M('Member')->where(['status' => 1, 'country_id' => $countryId])->getField('agency_id', true);
+            $memberAgencyIds = array_filter($memberAgencyIds ?: []);
             if (empty($memberAgencyIds)) {
                 $memberAgencyIds = [0];
             }
@@ -659,14 +805,10 @@ class StrategyController extends BaseController
             $agency = M('Agency')->select();
         }
 
-        // 获取策略列表
-        $strategies = M('Strategy')->where(['type' => $type, 'status' => 1])->order('id ASC')->select();
-
-
         $this->assign('type', $type);
         $this->assign('currency', $currency);
         $this->assign('country', $country);
-        $this->assign('strategies', $strategies);
+        $this->assign('products', $this->getBatchProducts($type, $currency));
         $this->assign('agency', $agency);
         $this->display();
     }
@@ -682,76 +824,23 @@ class StrategyController extends BaseController
 
         $ids = I('post.ids', '', 'trim');
         $type = I('post.type', 1, 'intval');
-        $strategyid = I('post.strategyid', 0, 'intval');
         $status = I('post.status', 1, 'intval');
 
         if (empty($ids)) {
             $this->error('请选择商户');
         }
 
-        // 解析用户ID列表
-        $useridArr = array_filter(array_map('intval', explode(',', $ids)));
+        $useridArr = array_values(array_unique(array_filter(array_map('intval', explode(',', $ids)))));
         if (empty($useridArr)) {
             $this->error('商户ID格式不正确');
         }
 
-        // 验证策略
-        if ($strategyid > 0) {
-            $strategy = M('Strategy')->where(['id' => $strategyid, 'type' => $type, 'status' => 1])->find();
-            if (!$strategy) {
-                $this->error('策略不存在或已禁用');
-            }
-        }
-
-        $successCount = 0;
-        $existCount = 0;
-        $skipCount = 0;
-        $db = M();
-        $db->startTrans();
-
         try {
-            foreach ($useridArr as $userid) {
-                // 检查商户国家是否与策略匹配
-                if ($strategyid > 0) {
-                    $member_country = M('Member')->alias('m')->join('pay_country ON m.country_id=pay_country.id')->where(['m.id' => $userid])->find();
-                    if (!$member_country || $member_country['currency'] !== $strategy['currency']) {
-                        $skipCount++;
-                        continue;
-                    }
-                }
-
-                // 检查是否已存在配置
-                $exist = M('MemberStrategy')->where(['userid' => $userid, 'type' => $type])->find();
-
-                if ($exist) {
-                    M('MemberStrategy')->where(['userid' => $userid, 'type' => $type])->save([
-                        'strategyid' => $strategyid,
-                        'status' => $status,
-                        'updatetime' => date('Y-m-d H:i:s'),
-                    ]);
-                    $existCount++;
-                } else {
-                    M('MemberStrategy')->add([
-                        'userid' => $userid,
-                        'type' => $type,
-                        'strategyid' => $strategyid,
-                        'status' => $status,
-                        'createtime' => date('Y-m-d H:i:s'),
-                    ]);
-                    $successCount++;
-                }
-
-                // 清除缓存
-                $this->connectRedis()->del('MemberStrategy_' . $userid . '_' . $type);
-            }
-
-            $db->commit();
-
-            UserLogService::HTwrite(1, '批量分配策略', "批量分配策略：类型={$type}，策略ID={$strategyid}，新增={$successCount}，更新={$existCount}，跳过={$skipCount}");
-
-            $this->success("操作成功：新增 {$successCount} 条，更新 {$existCount} 条，跳过 {$skipCount} 条（国家不匹配）");
+            $assignments = $this->readBatchProductAssignments($type);
+            $result = $this->applyBatchProductAssignments($useridArr, $type, $assignments, $status);
+            UserLogService::HTwrite(1, '批量分配产品策略', "批量分配产品策略：类型={$type}，产品数=" . count($assignments) . "，新增={$result['inserted']}，更新={$result['updated']}，清除={$result['deleted']}，跳过={$result['skipped']}");
+            $this->success($this->formatBatchAssignResult($result));
         } catch (\Exception $e) {
-            $db->rollback();
             $this->error('操作失败：' . $e->getMessage());
         }
     }
@@ -768,85 +857,254 @@ class StrategyController extends BaseController
 
         $ids = I('post.ids', '', 'trim');
         $type = I('post.type', 1, 'intval');
-        $strategyid = I('post.strategyid', 0, 'intval');
         $status = I('post.status', 1, 'intval');
+        $currency = I('post.currency', '', 'trim,string,strip_tags,htmlspecialchars');
 
         if (empty($ids)) {
             $this->error('请选择包网');
         }
 
-        // 解析包网ID列表
-        $agencyArr = array_filter(array_map('intval', explode(',', $ids)));
+        $agencyArr = array_values(array_unique(array_filter(array_map('intval', explode(',', $ids)))));
         if (empty($agencyArr)) {
             $this->error('包网ID格式不正确');
         }
 
-        // 验证策略
-        if ($strategyid > 0) {
-            $strategy = M('Strategy')->where(['id' => $strategyid, 'type' => $type, 'status' => 1])->find();
-            if (!$strategy) {
-                $this->error('策略不存在或已禁用');
-            }
+        $memberWhere = ['agency_id' => ['in', $agencyArr], 'status' => 1];
+        if ($currency !== '') {
+            $memberWhere['country_id'] = $this->countryIdForCurrency($currency);
         }
-
-        // 获取包网下的所有商户
-        $members = M('Member')->where(['agency_id' => ['in', $agencyArr], 'status' => 1])->select();
+        $members = M('Member')->where($memberWhere)->field('id')->select();
         if (empty($members)) {
             $this->error('所选包网下没有有效商户');
         }
 
-        $successCount = 0;
-        $existCount = 0;
-        $skipCount = 0;
-        $db = M();
-        $db->startTrans();
+        $useridArr = [];
+        foreach ($members as $member) {
+            $useridArr[] = intval($member['id']);
+        }
 
         try {
-            foreach ($members as $member) {
-                $userid = $member['id'];
-
-                // 检查商户国家是否与策略匹配
-                if ($strategyid > 0) {
-                    if ($member['currency'] !== $strategy['currency']) {
-                        $skipCount++;
-                        continue;
-                    }
-                }
-
-                // 检查是否已存在配置
-                $exist = M('MemberStrategy')->where(['userid' => $userid, 'type' => $type])->find();
-
-                if ($exist) {
-                    M('MemberStrategy')->where(['userid' => $userid, 'type' => $type])->save([
-                        'strategyid' => $strategyid,
-                        'status' => $status,
-                        'updatetime' => date('Y-m-d H:i:s'),
-                    ]);
-                    $existCount++;
-                } else {
-                    M('MemberStrategy')->add([
-                        'userid' => $userid,
-                        'type' => $type,
-                        'strategyid' => $strategyid,
-                        'status' => $status,
-                        'createtime' => date('Y-m-d H:i:s'),
-                    ]);
-                    $successCount++;
-                }
-
-                // 清除缓存
-                $this->connectRedis()->del('MemberStrategy_' . $userid . '_' . $type);
-            }
-
-            $db->commit();
-
-            UserLogService::HTwrite(1, '按包网批量分配策略', "按包网批量分配策略：类型={$type}，策略ID={$strategyid}，包网数=" . count($agencyArr) . "，商户新增={$successCount}，商户更新={$existCount}，跳过={$skipCount}");
-
-            $this->success("操作成功：新增 {$successCount} 条，更新 {$existCount} 条，跳过 {$skipCount} 条（国家不匹配）");
+            $assignments = $this->readBatchProductAssignments($type);
+            $result = $this->applyBatchProductAssignments($useridArr, $type, $assignments, $status);
+            UserLogService::HTwrite(1, '按包网批量分配产品策略', "按包网批量分配产品策略：类型={$type}，产品数=" . count($assignments) . "，包网数=" . count($agencyArr) . "，新增={$result['inserted']}，更新={$result['updated']}，清除={$result['deleted']}，跳过={$result['skipped']}");
+            $this->success($this->formatBatchAssignResult($result));
         } catch (\Exception $e) {
-            $db->rollback();
             $this->error('操作失败：' . $e->getMessage());
         }
+    }
+
+    private function getBatchProducts($type, $currency)
+    {
+        $products = M('Product')->where(['status' => 1])->field('id,name,code,paytype')->order('id DESC')->select();
+        $products = $products ?: [];
+
+        $productIds = [];
+        $productMap = [];
+        foreach ($products as $product) {
+            $productId = intval($product['id']);
+            $productIds[] = $productId;
+            $productMap[$productId] = $product;
+        }
+
+        $strategyWhere = [
+            'productid' => ['in', $productIds],
+            'type' => intval($type),
+            'status' => 1,
+        ];
+        if ($currency !== '') {
+            $strategyWhere['currency'] = $currency;
+        }
+        $strategies = empty($productIds) ? [] : M('Strategy')->where($strategyWhere)->field('id,name,productid,currency')->order('id ASC')->select();
+        $strategyMap = [];
+        foreach ($strategies ?: [] as $strategy) {
+            $productId = intval($strategy['productid']);
+            if (isset($productMap[$productId])) {
+                $strategyMap[$productId][] = $strategy;
+            }
+        }
+
+        foreach ($products as $key => $product) {
+            $productId = intval($product['id']);
+            $products[$key]['strategies'] = isset($strategyMap[$productId]) ? $strategyMap[$productId] : [];
+        }
+        return $products;
+    }
+
+    private function readBatchProductAssignments($type)
+    {
+        if (!in_array(intval($type), [1, 2], true)) {
+            throw new \InvalidArgumentException('策略类型错误');
+        }
+
+        $productIds = I('post.productids/a', []);
+        $strategyIds = I('post.strategyids/a', []);
+        $productIds = array_values(array_unique(array_filter(array_map('intval', (array) $productIds))));
+        if (empty($productIds)) {
+            throw new \InvalidArgumentException('请至少选择一个产品');
+        }
+
+        $products = M('Product')->where([
+            'id' => ['in', $productIds],
+            'status' => 1,
+        ])->field('id,name,paytype')->select();
+        $productMap = [];
+        foreach ($products ?: [] as $product) {
+            $productMap[intval($product['id'])] = $product;
+        }
+        foreach ($productIds as $productId) {
+            if (!isset($productMap[$productId])) {
+                throw new \InvalidArgumentException('所选产品不存在或已关闭：' . $productId);
+            }
+            if (!array_key_exists($productId, (array) $strategyIds) || trim((string) $strategyIds[$productId]) === '') {
+                throw new \InvalidArgumentException('请选择产品“' . $productMap[$productId]['name'] . '”的策略或清除操作');
+            }
+        }
+
+        $selectedStrategyIds = [];
+        foreach ($productIds as $productId) {
+            $strategyId = intval($strategyIds[$productId]);
+            if ($strategyId > 0) {
+                $selectedStrategyIds[] = $strategyId;
+            }
+        }
+        $strategies = empty($selectedStrategyIds) ? [] : M('Strategy')->where([
+            'id' => ['in', array_values(array_unique($selectedStrategyIds))],
+            'type' => intval($type),
+            'status' => 1,
+        ])->field('id,name,productid,currency')->select();
+        $strategyMap = [];
+        foreach ($strategies ?: [] as $strategy) {
+            $strategyMap[intval($strategy['id'])] = $strategy;
+        }
+
+        $assignments = [];
+        foreach ($productIds as $productId) {
+            $strategyId = intval($strategyIds[$productId]);
+            $strategy = $strategyId > 0 && isset($strategyMap[$strategyId]) ? $strategyMap[$strategyId] : null;
+            if ($strategyId > 0 && (!$strategy || intval($strategy['productid']) !== $productId)) {
+                throw new \InvalidArgumentException('产品“' . $productMap[$productId]['name'] . '”的策略无效或不匹配');
+            }
+            $assignments[$productId] = [
+                'product' => $productMap[$productId],
+                'strategy' => $strategy,
+            ];
+        }
+        return $assignments;
+    }
+
+    private function applyBatchProductAssignments($useridArr, $type, $assignments, $status)
+    {
+        $useridArr = array_values(array_unique(array_filter(array_map('intval', (array) $useridArr))));
+        $productIds = array_keys($assignments);
+        $members = empty($useridArr) ? [] : M('Member')->where([
+            'id' => ['in', $useridArr],
+            'status' => 1,
+        ])->field('id,country_id')->select();
+        $memberMap = [];
+        foreach ($members ?: [] as $member) {
+            $memberMap[intval($member['id'])] = $member;
+        }
+        $countryCurrencyMap = [];
+        foreach (M('Country')->where(['status' => 1])->field('id,currency')->select() ?: [] as $country) {
+            $countryCurrencyMap[intval($country['id'])] = $country['currency'];
+        }
+
+        $mappingModel = intval($type) === 1 ? M('ProductUser') : M('UserPayForAnother');
+        $openedRows = empty($memberMap) ? [] : $mappingModel->where([
+            'userid' => ['in', array_keys($memberMap)],
+            'pid' => ['in', $productIds],
+            'status' => 1,
+        ])->field('userid,pid')->select();
+        $openedMap = [];
+        foreach ($openedRows ?: [] as $opened) {
+            $openedMap[intval($opened['userid']) . '_' . intval($opened['pid'])] = true;
+        }
+
+        $existingRows = empty($memberMap) ? [] : M('MemberStrategy')->where([
+            'userid' => ['in', array_keys($memberMap)],
+            'productid' => ['in', $productIds],
+            'type' => intval($type),
+        ])->select();
+        $existingMap = [];
+        foreach ($existingRows ?: [] as $existing) {
+            $existingMap[intval($existing['userid']) . '_' . intval($existing['productid'])] = $existing;
+        }
+
+        $result = ['inserted' => 0, 'updated' => 0, 'deleted' => 0, 'skipped' => 0];
+        $status = intval($status) === 1 ? 1 : 0;
+        $changed = [];
+        $db = M();
+        $db->startTrans();
+        try {
+            foreach ($useridArr as $userid) {
+                if (!isset($memberMap[$userid])) {
+                    $result['skipped'] += count($assignments);
+                    continue;
+                }
+                foreach ($assignments as $productId => $assignment) {
+                    $key = $userid . '_' . $productId;
+                    $strategy = $assignment['strategy'];
+                    if (!$strategy) {
+                        if (isset($existingMap[$key])) {
+                            $saved = M('MemberStrategy')->where(['id' => $existingMap[$key]['id']])->delete();
+                            if ($saved === false) {
+                                throw new \RuntimeException('清除产品策略失败');
+                            }
+                            $result['deleted']++;
+                            $changed[$key] = [$userid, $productId];
+                        }
+                        continue;
+                    }
+
+                    $countryId = intval($memberMap[$userid]['country_id']);
+                    if (!isset($countryCurrencyMap[$countryId]) || $countryCurrencyMap[$countryId] !== $strategy['currency'] || !isset($openedMap[$key])) {
+                        $result['skipped']++;
+                        continue;
+                    }
+
+                    if (isset($existingMap[$key])) {
+                        $saved = M('MemberStrategy')->where(['id' => $existingMap[$key]['id']])->save([
+                            'strategyid' => intval($strategy['id']),
+                            'type' => intval($type),
+                            'status' => $status,
+                            'updatetime' => date('Y-m-d H:i:s'),
+                        ]);
+                        if ($saved === false) {
+                            throw new \RuntimeException('更新产品策略失败');
+                        }
+                        $result['updated']++;
+                    } else {
+                        $saved = M('MemberStrategy')->add([
+                            'userid' => $userid,
+                            'productid' => $productId,
+                            'strategyid' => intval($strategy['id']),
+                            'type' => intval($type),
+                            'status' => $status,
+                            'createtime' => date('Y-m-d H:i:s'),
+                        ]);
+                        if ($saved === false) {
+                            throw new \RuntimeException('新增产品策略失败');
+                        }
+                        $result['inserted']++;
+                    }
+                    $changed[$key] = [$userid, $productId];
+                }
+            }
+            $db->commit();
+        } catch (\Exception $e) {
+            $db->rollback();
+            throw $e;
+        }
+
+        foreach ($changed as $item) {
+            $this->clearMemberStrategyRedisCache($item[0], $item[1], $type);
+        }
+        return $result;
+    }
+
+    private function formatBatchAssignResult($result)
+    {
+        return "操作成功：新增 {$result['inserted']} 条，更新 {$result['updated']} 条，清除 {$result['deleted']} 条，跳过 {$result['skipped']} 条（产品未开通或国家不匹配）";
     }
 
     /**
@@ -858,6 +1116,7 @@ class StrategyController extends BaseController
 
         $type = I('get.type', '');
         $userid = I('get.userid', 0, 'intval');
+        $productId = I('get.productid', 0, 'intval');
         $startDate = I('get.startdate', '');
         $endDate = I('get.enddate', '');
         $outTradeNo = I('get.out_trade_no', '', 'strip_tags,htmlspecialchars');
@@ -868,6 +1127,9 @@ class StrategyController extends BaseController
         }
         if ($userid > 0) {
             $where['userid'] = $userid -10000;
+        }
+        if ($productId > 0) {
+            $where['productid'] = $productId;
         }
         if (!empty($startDate)) {
             $where['createtime'] = ['egt', $startDate . ' 00:00:00'];
@@ -909,10 +1171,13 @@ class StrategyController extends BaseController
             } else {
                 $list[$k]['strategy_name'] = '-';
             }
+            $product = !empty($v['productid']) ? M('Product')->field('id,name')->find($v['productid']) : null;
+            $list[$k]['product_name'] = $product ? $product['name'] : '-';
         }
 
         $this->assign('type', $type);
         $this->assign('userid', $userid);
+        $this->assign('productid', $productId);
         $this->assign('startdate', $startDate);
         $this->assign('enddate', $endDate);
         $this->assign('out_trade_no', $outTradeNo);
@@ -929,14 +1194,16 @@ class StrategyController extends BaseController
     {
         if (IS_POST) {
             $strategyId = I('post.strategyid', 0, 'intval');
-            $type = I('post.type', 0, 'intval');
-
             try {
                 $redis = $this->connectRedis();
+                if (!$redis) {
+                    $this->ajaxReturn(['status' => 0, 'msg' => 'Redis不可用，当前路由已自动使用数据库']);
+                }
 
                 if ($strategyId > 0) {
                     $redis->del('StrategyInfo_' . $strategyId);
-                    $redis->del('StrategyTier_' . $strategyId . '_' . $type);
+                    $redis->del('StrategyTier_' . $strategyId . '_1');
+                    $redis->del('StrategyTier_' . $strategyId . '_2');
                     $this->ajaxReturn(['status' => 1, 'msg' => '策略缓存已清除']);
                 } else {
                     // 清除所有策略相关缓存
@@ -956,23 +1223,65 @@ class StrategyController extends BaseController
         }
     }
 
+    private function memberCurrency($member)
+    {
+        $countryId = isset($member['country_id']) ? intval($member['country_id']) : 0;
+        if ($countryId <= 0) {
+            return '';
+        }
+        $currency = M('Country')->where(['id' => $countryId, 'status' => 1])->getField('currency');
+        return $currency ?: '';
+    }
+
+    private function countryIdForCurrency($currency)
+    {
+        if ($currency === '') {
+            return 0;
+        }
+        $countryId = M('Country')->where(['currency' => $currency, 'status' => 1])->getField('id');
+        return intval($countryId);
+    }
+
+    private function clearMemberStrategyRedisCache($userid, $productId, $type)
+    {
+        try {
+            $redis = $this->connectRedis();
+            if ($redis) {
+                $redis->del('MemberStrategy_' . intval($userid) . '_' . intval($productId) . '_' . intval($type));
+            }
+        } catch (\Exception $e) {
+        }
+    }
+
+    private function clearStrategyRedisCache($strategyId)
+    {
+        try {
+            $redis = $this->connectRedis();
+            if ($redis) {
+                $redis->del('StrategyInfo_' . intval($strategyId));
+                $redis->del('StrategyTier_' . intval($strategyId) . '_1');
+                $redis->del('StrategyTier_' . intval($strategyId) . '_2');
+            }
+        } catch (\Exception $e) {
+        }
+    }
+
     /**
      * 连接Redis
      */
-    // 策略类型可能变化，代收和代付的档位缓存都需要失效。
-    private function invalidateStrategyCache($strategyId)
-    {
-        $redis = $this->connectRedis();
-        $redis->del('StrategyInfo_' . intval($strategyId));
-        $redis->del('StrategyTier_' . intval($strategyId) . '_1');
-        $redis->del('StrategyTier_' . intval($strategyId) . '_2');
-    }
-
     private function connectRedis()
     {
-        $redis = new \Redis();
-        $redis->connect(C('REDIS_HOST'), C('REDIS_PORT'));
-        $redis->auth(C('REDIS_PWD'));
-        return $redis;
+        try {
+            $redis = new \Redis();
+            if (!$redis->connect(C('REDIS_HOST'), C('REDIS_PORT'))) {
+                return null;
+            }
+            if (C('REDIS_PWD') && !$redis->auth(C('REDIS_PWD'))) {
+                return null;
+            }
+            return $redis;
+        } catch (\Exception $e) {
+            return null;
+        }
     }
 }

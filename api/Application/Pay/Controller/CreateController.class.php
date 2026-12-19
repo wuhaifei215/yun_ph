@@ -338,13 +338,25 @@ class CreateController extends PayController
         $m_Channel            = M('Channel');
 
         // ================== 策略路由 (优先执行) ==================
-        // 如果商户配置了策略，根据金额档位分配通道
+        // 按商户、产品和金额档位分配通道。
         $strategyService = new \Common\Service\StrategyRouteService();
+        $hasProductStrategy = (bool) $strategyService->getMemberStrategyByProduct(
+            $this->memberid,
+            $this->bankcode,
+            1
+        );
+        $currency = I('request.pay_currency', '', 'string,strip_tags,htmlspecialchars');
+        // 菲律宾接口兼容旧请求值 PH；策略使用 ISO 币种 PHP。
+        if ($currency === 'PH') {
+            $currency = 'PHP';
+        }
         $strategyChannel = $strategyService->routeChannel(
             $this->memberid,      // 商户ID
+            $this->bankcode,      // 代收产品ID
             $this->pay_amount,    // 交易金额
             1,                    // 1:代收
-            $this->orderid        // 订单号
+            $this->orderid,       // 订单号
+            $currency             // 币种
         );
 
         if ($strategyChannel && isset($strategyChannel['id'])) {
@@ -366,6 +378,9 @@ class CreateController extends PayController
                     }
                 }
             }
+        }
+        if ($hasProductStrategy) {
+            $this->showmessage('当前产品策略暂无可用通道');
         }
         // ================== 策略路由结束 ==================
 

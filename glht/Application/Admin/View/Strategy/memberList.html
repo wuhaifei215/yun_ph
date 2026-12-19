@@ -25,7 +25,7 @@
                         <h5><{$typename}>商户策略分配</h5>
                         <div class="row">
                             <div class="col-sm-2 pull-right">
-                                <a href="<{:U("batchAssign",['type'=>$type, 'currency'=>$currency])}>" class="layui-btn layui-btn-sm">批量分配</a>
+                                <a href="<{:U('batchAssign',['type'=>$type,'currency'=>$currency])}>" class="layui-btn layui-btn-sm">用户多产品策略配置</a>
                             </div>
                         </div>
                     </div>
@@ -62,8 +62,7 @@
                                         <th>商户编号</th>
                                         <th>商户用户名</th>
                                         <th>国家</th>
-                                        <th>策略名称</th>
-                                        <th>状态</th>
+                                        <th>产品策略</th>
                                         <th>操作</th>
                                     </tr>
                                 </thead>
@@ -72,19 +71,21 @@
                                     <tr>
                                         <td><{$m.id|shanghubianhao=###}></td>
                                         <td><{$m.username|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
-                                        <td><{$m.currency}></td>
+                                        <td><{$m.currency|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
                                         <td>
-                                            <if condition="$m['strategy']">
-                                                <span class="text-navy"><{$m['strategy']['name']}></span>
+                                            <if condition="$m['strategy_configs']">
+                                                <volist name="m['strategy_configs']" id="config">
+                                                    <div style="margin-bottom:4px;">
+                                                        <strong><{$config.product.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></strong>：<span class="text-navy"><{$config.strategy.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></span>
+                                                        <if condition="$config['status'] eq 1">
+                                                            <span class="label label-primary">启用</span>
+                                                        <else/>
+                                                            <span class="label label-default">禁用</span>
+                                                        </if>
+                                                    </div>
+                                                </volist>
                                             <else/>
                                                 <span class="text-muted">未分配</span>
-                                            </if>
-                                        </td>
-                                        <td>
-                                            <if condition="$m['strategy_status'] eq 1">
-                                                <span class="layui-btn layui-btn-xs layui-btn-normal">启用</span>
-                                            <else/>
-                                                <span class="layui-btn layui-btn-xs layui-btn-danger">禁用</span>
                                             </if>
                                         </td>
                                         <td>
@@ -95,7 +96,7 @@
                                     </tr>
                                 </volist>
                                 <if condition="empty($list)">
-                                    <tr><td colspan="6" class="text-center">暂无数据</td></tr>
+                                    <tr><td colspan="5" class="text-center">暂无数据</td></tr>
                                 </if>
                                 </tbody>
                             </table>
@@ -121,7 +122,7 @@
                 fix: false,
                 maxmin: true,
                 shadeClose: true,
-                area: ['600px', '450px'],
+                area: ['760px', '650px'],
                 shade: 0.4,
                 title: "商户策略分配",
                 content: url

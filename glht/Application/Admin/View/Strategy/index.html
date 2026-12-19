@@ -36,6 +36,16 @@
                         <form method="get" action="<{:U('index')}>" class="form-inline" style="margin-bottom: 15px;">
                             <input type="hidden" name="type" value="<{$type}>">
                             <div class="form-group">
+                                <label>产品：</label>
+                                <select name="product_id" class="form-control">
+                                    <option value="0">全部</option>
+                                    <volist name="products" id="product">
+                                    <option value="<{$product.id}>" <if condition="$productId eq $product['id']">selected</if>><{$product.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}> [<{$product.id}>]</option>
+                                    </volist>
+                                </select>
+                            </div>
+                            &nbsp;&nbsp;
+                            <div class="form-group">
                                 <label>国家：</label>
                                 <select name="currency" class="form-control">
                                     <option value="">全部</option>
@@ -54,7 +64,7 @@
                                 </select>
                             </div>
                             <button type="submit" class="layui-btn">筛选</button>
-                            <a href="<{:U("memberList",["currency"=>$currency,"type"=> $type])}>" class="layui-btn layui-btn-normal">商户策略分配</a>
+                            <a href="<{:U('memberList',['type'=>$type,'currency'=>$currency])}>" class="layui-btn layui-btn-normal">商户策略分配</a>
                         </form>
 
                         <div class="table-responsive">
@@ -63,6 +73,7 @@
                                     <tr>
                                         <th>编号</th>
                                         <th>策略名称</th>
+                                        <th>产品</th>
                                         <th>国家</th>
                                         <th>类型</th>
                                         <th>档位数量</th>
@@ -76,28 +87,31 @@
                                 <volist name="list" id="p">
                                     <tr>
                                         <td><{$p.id}></td>
-                                        <td><{$p.name}></td>
+                                        <td><{$p.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></td>
+                                        <td><if condition="$p['product']"><{$p.product.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}> [<{$p.product.id}>/<{$p.product.code|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>]<else/><span class="text-muted">历史配置</span></if></td>
                                         <td><{$p.currency}></td>
                                         <td><{$typeMap[$p['type']]}></td>
                                         <td><{$p.tier_count}></td>
                                         <td><{$p.member_count}></td>
                                         <td>
                                             <div class="layui-form">
-                                                <input type="checkbox" <if condition="$p['status']">checked</if> name="status" value="1" data-id="<{$p.id}>" data-name="<{$p.name}>" data-currency="<{$p.currency}>" lay-skin="switch" lay-filter="switchStatus" lay-text="开启|关闭">
+                                                <if condition="$p['productid']">
+                                                <input type="checkbox" <if condition="$p['status']">checked</if> name="status" value="1" data-id="<{$p.id}>" data-name="<{$p.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" data-productid="<{$p.productid}>" data-currency="<{$p.currency}>" lay-skin="switch" lay-filter="switchStatus" lay-text="开启|关闭">
+                                                <else/><span class="text-muted">历史配置</span></if>
                                             </div>
                                         </td>
                                         <td><{$p.createtime}></td>
                                         <td>
                                             <div class="layui-btn-group">
                                                 <a href="<{:U('tierList?strategyid='.$p[id])}>" class="layui-btn layui-btn-small">档位管理</a>
-                                                <button class="layui-btn layui-btn-small" onclick="editStrategy('<{:U("edit",["id"=>$p["id"],"type"=> $type])}>')">编辑</button>
+                                                <button class="layui-btn layui-btn-small" onclick="editStrategy('<{:U('edit?id='.$p[id].'&type='.$type)}>')">编辑</button>
                                                 <button class="layui-btn layui-btn-small layui-btn-danger" onclick="delStrategy('<{:U('del')}>', <{$p.id}>, <{$p.member_count}>)">删除</button>
                                             </div>
                                         </td>
                                     </tr>
                                 </volist>
                                 <if condition="empty($list)">
-                                    <tr><td colspan="9" class="text-center">暂无数据</td></tr>
+                                     <tr><td colspan="10" class="text-center">暂无数据</td></tr>
                                 </if>
                                 </tbody>
                             </table>
@@ -124,11 +138,12 @@
             var id = $(this).attr('data-id'),
             status = this.checked ? 1 : 0,
             name = $(this).attr('data-name'),
+            productid = $(this).attr('data-productid'),
             currency = $(this).attr('data-currency');
             $.ajax({
                 url:"<{:U('edit')}>",
                 type:'post',
-                data:{id: id, name: name, currency: currency, type: <{$type}>, status: status},
+                data:{id: id, name: name, productid: productid, currency: currency, type: <{$type}>, status: status},
                 success:function(res){
                     if(res.status == 1){
                         layer.tips('状态已更新', data.othis);
@@ -146,7 +161,7 @@
                 fix: false,
                 maxmin: true,
                 shadeClose: true,
-                area: ['500px', '380px'],
+                area: ['500px', '680px'],
                 shade: 0.4,
                 title: "添加策略",
                 content: "<{:U('edit?type='.$type)}>"
@@ -160,7 +175,7 @@
             fix: false,
             maxmin: true,
             shadeClose: true,
-            area: ['500px', '380px'],
+            area: ['500px', '680px'],
             shade: 0.4,
             title: "编辑策略",
             content: url

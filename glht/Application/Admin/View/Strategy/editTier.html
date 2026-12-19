@@ -18,7 +18,7 @@
             <div class="col-sm-12">
                 <div class="ibox float-e-margins">
                     <div class="ibox-title">
-                        <h5><if condition="isset($info)">编辑<else/>添加</if>档位 - <{$strategy.name}></h5>
+                        <h5><if condition="isset($info)">编辑<else/>添加</if>档位 - <{$strategy.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}> - <{$product.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}></h5>
                     </div>
                     <div class="ibox-content">
                         <form class="form-horizontal" method="post" action="<{:U('editTier')}>" id="tierForm">
@@ -28,7 +28,7 @@
                             <div class="form-group">
                                 <label class="col-sm-2 control-label">档位名称</label>
                                 <div class="col-sm-4">
-                                    <input type="text" name="tier_name" class="form-control" value="<{$info['tier_name']|default=''}>" placeholder="如：小额档、中额档">
+                                    <input type="text" name="tier_name" class="form-control" value="<{$info['tier_name']|default=''|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>" placeholder="如：小额档、中额档">
                                 </div>
                                 <label class="col-sm-2 control-label">排序</label>
                                 <div class="col-sm-4">
@@ -52,14 +52,15 @@
                                 <label class="col-sm-2 control-label">状态</label>
                                 <div class="col-sm-4">
                                     <div class="layui-form">
-                                        <input type="checkbox" name="status" value="1" <if condition="isset($info)"><if condition="$info['status'] eq 1">checked</if><else/>checked</if> lay-skin="switch" lay-text="开启|关闭">
+                                        <input type="hidden" name="status" id="statusValue" value="1">
+                                        <input type="checkbox" id="statusSwitch" value="1" <if condition="isset($info)"><if condition="$info['status'] eq 1">checked</if><else/>checked</if> lay-skin="switch" lay-text="开启|关闭">
                                     </div>
                                 </div>
                             </div>
 
                             <div class="hr-line-dashed"></div>
                             <h4>通道配置</h4>
-                            <p class="text-muted">配置该档位使用的支付通道，支持多通道加权随机</p>
+                            <p class="text-muted">仅显示与产品“<{$product.name|htmlspecialchars=###,ENT_QUOTES,'UTF-8'}>”支付类型一致的有效通道，支持多通道加权随机</p>
 
                             <div id="channelList">
                                 <volist name="channels" id="ch">
@@ -87,7 +88,7 @@
                                     </div>
                                 </volist>
                                 <if condition="empty($channels)">
-                                    <div class="alert alert-warning">暂无可用通道，请先在通道管理中添加通道</div>
+                                    <div class="alert alert-warning">当前产品暂无可用通道，请先在通道管理中配置相同产品类型的通道</div>
                                 </if>
                             </div>
 
@@ -151,6 +152,7 @@
 
             $('#channelIds').val(channelIds.join(','));
             $('#weights').val(weights.join(','));
+            $('#statusValue').val($('#statusSwitch').prop('checked') ? '1' : '0');
 
             $.ajax({
                 url: "<{:U('editTier')}>",

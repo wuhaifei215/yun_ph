@@ -254,14 +254,17 @@ class CreateDFController extends Controller
         // 获取代付金额和订单号
         $money = I("request.money", 0, 'floatval');
         $out_trade_no = I("request.out_trade_no", '', 'string,strip_tags,htmlspecialchars');
+        $currency = I('request.currency', '', 'string,strip_tags,htmlspecialchars');
 
         if ($money > 0) {
             $strategyService = new \Common\Service\StrategyRouteService();
             $strategyChannel = $strategyService->routeChannel(
                 $userid,              // 商户ID
+                $this->bankcode,      // 代付产品ID
                 $money,              // 代付金额
                 2,                   // 2:代付
-                $out_trade_no        // 订单号
+                $out_trade_no,       // 订单号
+                $currency            // 币种
             );
 
             if ($strategyChannel && isset($strategyChannel['id'])) {

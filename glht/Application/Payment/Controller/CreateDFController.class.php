@@ -5,6 +5,7 @@
 namespace Payment\Controller;
 
 require_once dirname(__DIR__, 4) . '/shared/ChannelConfigCache.php';
+require_once dirname(__DIR__, 4) . '/api/Application/Common/Service/StrategyRouteService.class.php';
 use YunPh\Cache\ChannelConfigCache;
 
 use Think\Controller;
@@ -222,6 +223,33 @@ class CreateDFController extends Controller
             $this->showmessage('bankcode error');
         }
         $userid = $this->memberid - 10000;
+
+        // 优先按商户、产品和金额使用代付策略；失败时继续原有通道配置。
+        $money = I("request.money", 0, 'floatval');
+        $out_trade_no = I("request.out_trade_no", '', 'string,strip_tags,htmlspecialchars');
+        $currency = I('request.currency', '', 'string,strip_tags,htmlspecialchars');
+        if ($money > 0) {
+            $strategyService = new \Common\Service\StrategyRouteService();
+            $strategyChannel = $strategyService->routeChannel(
+                $userid,
+                $this->bankcode,
+                $money,
+                2,
+                $out_trade_no,
+                $currency
+            );
+
+            if ($strategyChannel && isset($strategyChannel['id'])) {
+                $info = ChannelConfigCache::get($this->redis, 'PayForAnother', ['id' => $strategyChannel['id']]);
+                if ($info && is_file(APP_PATH . 'Payment/Controller/' . $info['code'] . 'Controller.class.php')) {
+                    $this->userPayForAnother = $info;
+                    $this->userPayForAnother['channelId'] = $info['id'];
+                    $this->userPayForAnother['_isStrategyRoute'] = true;
+                    return;
+                }
+            }
+        }
+
         $userPayForAnother = ChannelConfigCache::get($this->redis, 'UserPayForAnother', ['pid' => $this->bankcode, 'userid' => $userid]);
         $this->userPayForAnother = $userPayForAnother;
         //用户未分配
