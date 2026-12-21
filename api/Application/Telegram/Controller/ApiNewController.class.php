@@ -300,9 +300,9 @@ class ApiNewController extends Controller
         // 图片的订单号取自消息说明，纯文字消息直接取正文。
         $isImageDocument = strpos($document['mime_type'] ?? '', 'image/') === 0;
         $autoOrderId = trim(($photo || $isImageDocument) ? $caption : $text);
-        // 斜杠命令走原有分支，其余文本按字符数和是否含汉字判断。
+        // 斜杠命令走原有分支；含汉字或 @ 用户的文本不触发自动查单。
         if (!empty($incoming['from']['is_bot']) || strpos($autoOrderId, '/') === 0
-            || !preg_match('/\A[^\p{Han}]{10,}\z/u', $autoOrderId)) {
+            || !preg_match('/\A[^\p{Han}@]{10,}\z/u', $autoOrderId)) {
             $autoOrderId = null;
         }
         if($photo){
@@ -357,7 +357,7 @@ class ApiNewController extends Controller
             $message .= $this->title . "，7*24小时服务\r\n 可以帮助您查询余额，收款订单详情、出款订单详情\r\n ";
             $message .= "输入 /show 可查看群组信息及提示，无需再添加其他参数\r\n ";
             $message .= "输入 /balance 可查询当前账户的查询余额，无需再添加其他参数\r\n ";
-            $message .= "单独发送订单号，或把订单号写在图片说明里，可查询今天和昨天的代收、代付订单（至少10个字符，不含中文）\r\n ";
+            $message .= "单独发送订单号，或把订单号写在图片说明里，可查询今天和昨天的代收、代付订单（至少10个字符，不含中文及@）\r\n ";
             $message .= "输入 /ds 可查询收款订单详情，格式：/ds 订单号1 订单号2 或 /ds 订单号1\n订单号2（最多10个）；例如:/ds 928271637212 928271637213\r\n ";
             $message .= "输入 /df 可查询出款订单详情，格式：/df 订单号1 订单号2 或 /df 订单号1\n订单号2（最多10个）；例如:/df 928271637212 928271637213\r\n ";
             // $message .= "输入 /pz 可查询出款凭证，后面+空格+订单号；例如:/pz 928271637212\r\n ";
