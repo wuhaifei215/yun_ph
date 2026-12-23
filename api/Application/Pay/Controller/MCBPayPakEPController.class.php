@@ -95,9 +95,11 @@ class MCBPayPakEPController extends PayController
             $message = '签名校验失败';
         } else {
             $state = isset($data['orderState']) ? (string)$data['orderState'] : '';
-            // 按业务要求不做金额一致性校验，0/8均使用本地订单现有账务结算。
-            if (in_array($state, ['0', '8'], true)) {
-                if (in_array((string)$order['pay_status'], ['1', '2'], true)) {
+            if ($state === '0') {
+                if (!$this->sameOrderAmount($data['amount'] ?? null, $order['pay_amount'])) {
+                    $message = '回调金额与本地订单不一致：amount=' . json_encode($data['amount'] ?? null)
+                        . '，pay_amount=' . $order['pay_amount'];
+                } elseif (in_array((string)$order['pay_status'], ['1', '2'], true)) {
                     $reply = 'success';
                 } else {
                     $updated = $this->EditMoney($orderid, $this->code, 0, isset($data['refNo']) ? $data['refNo'] : '');
@@ -108,6 +110,8 @@ class MCBPayPakEPController extends PayController
                         $message = '本地订单入账未完成，等待重试';
                     }
                 }
+            } elseif ($state === '8') {
+                $message = '订单金额变动，需人工核账';
             } elseif ($state === '1') {
                 $reply = 'success';
             } else {
@@ -138,10 +142,18 @@ class MCBPayPakEPController extends PayController
             && $this->verifySign($data, $order['key'])
             && isset($data['orderNo'], $data['merchNo'], $data['orderState'])
             && (string)$data['orderNo'] === (string)$orderid && (string)$data['merchNo'] === (string)$order['memberid']
-            && in_array((string)$data['orderState'], ['0', '8'], true)) {
+            && (string)$data['orderState'] === '0'
+            && $this->sameOrderAmount($data['amount'] ?? null, $order['pay_amount'])) {
             return 1;
         }
         return $http['body'] !== '' ? $http['body'] : '查询失败，订单状态未知';
+    }
+
+    private function sameOrderAmount($received, $expected)
+    {
+        return is_numeric($received)
+            && preg_match('/^\d+(?:\.\d{1,4}0*)?\z/', (string)$received)
+            && bccomp((string)$received, (string)$expected, 4) == 0;
     }
 
     private function buildPayResult($response, array $http, $orderid, array $order, $site)
