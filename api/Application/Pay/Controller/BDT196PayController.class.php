@@ -138,10 +138,11 @@ class BDT196PayController extends PayController
         if ($sign == $result["sign"]) {
             if($result['returncode'] == '00'){     //状态 00成功 01失败
                 $applyAmount = $result['applyamount'] ?? null;
-                $applyAmount = is_numeric($applyAmount) ? (float) $applyAmount : null;
-                $orderAmount = (float) $orderList['pay_amount'];
-                if ($applyAmount === null || !is_finite($applyAmount) || $applyAmount <= 0 || $applyAmount !== $orderAmount) {
-                    $amountError = "结算金额异常: applyamount=" . ($applyAmount ?? '无效') . ", pay_amount=" . $orderList['pay_amount'];
+                if (!is_numeric($applyAmount)
+                    || !preg_match('/^\d+(?:\.\d{1,4}0*)?\z/', (string) $applyAmount)
+                    || bccomp((string) $applyAmount, '0', 4) <= 0
+                    || bccomp((string) $applyAmount, (string) $orderList['pay_amount'], 4) != 0) {
+                    $amountError = "结算金额异常: applyamount=" . json_encode($applyAmount, JSON_UNESCAPED_UNICODE) . ", pay_amount=" . $orderList['pay_amount'];
                     log_place_order($this->code . '_notifyurl', $orderid . "----结算金额异常", $amountError);
                     $json_result = "fail";
                 } else {
