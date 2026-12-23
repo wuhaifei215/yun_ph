@@ -141,13 +141,24 @@ class InrWake3TPayController extends PayController
         $sign = $this->get_sign($res_data, $orderList['key']);
         if ($sign == $res_data["sign"]) {
             if($res_data['trade_status'] == 1){     //交易状态:1成功,-1处理中,2失败
-                $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
-                if ($re !== false) {
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
-                }else{
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+                if (!isset($res_data['real_amount'])
+                    || !is_numeric($res_data['real_amount'])
+                    || !preg_match('/^\d+(?:\.\d{1,4})?\z/', (string) $res_data['real_amount'])
+                    || bccomp((string) $res_data['real_amount'], (string) $orderList['pay_amount'], 4) != 0) {
+                    log_place_order($this->code . '_notifyurl', $orderid . "----实际到账金额异常", json_encode([
+                        'real_amount' => $res_data['real_amount'] ?? null,
+                        'pay_amount' => $orderList['pay_amount'],
+                    ], JSON_UNESCAPED_UNICODE));    //日志
+                    $json_result = "amount error";
+                } else {
+                    $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
+                    if ($re !== false) {
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
+                    }else{
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+                    }
+                    $json_result = "success";
                 }
-                $json_result = "success";
             }else{
                 log_place_order($this->code . '_notifyurl', $orderid . "----订单状态异常", $res_data['trade_status']);    //日志
                 $json_result = "status error:" . $res_data['trade_status'];
