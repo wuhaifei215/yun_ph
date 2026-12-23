@@ -133,16 +133,28 @@ class H88PayMaya222Controller extends PayController
         $sign = $this->sign($result, $orderList['key']);
         if ($sign == $result["sign"]) {
             if($result['state'] == 1){     //订单状态 1支付成功，其他失败
-                $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
-                if ($re !== false) {
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
-                }else{
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+                $money = $result['money'] ?? null;
+                if (!is_numeric($money)
+                    || !preg_match('/^\d+(?:\.\d{1,4})?\z/', (string) $money)
+                    || bccomp((string) $money, (string) $orderList['pay_amount'], 4) != 0) {
+                    log_place_order($this->code . '_notifyurl', $orderid . "----实际到账金额异常", json_encode([
+                        'money' => $money,
+                        'pay_amount' => $orderList['pay_amount'],
+                    ], JSON_UNESCAPED_UNICODE));    //日志
+                    $json_result = "amount error";
+                } else {
+                    $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
+                    if ($re !== false) {
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
+                    }else{
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+                    }
+                    $json_result = "success";
                 }
             }else{
                 log_place_order($this->code . '_notifyurl', $orderid . "----订单状态异常", $result['state']);    //日志
+                $json_result = "success";
             }
-            $json_result = "success";
         } else {
             log_place_order($this->code . '_notifyurl', $orderid . "----签名错误，加密后", $sign);    //日志
             $json_result = "签名错误";
