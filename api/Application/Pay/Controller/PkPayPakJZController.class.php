@@ -170,7 +170,7 @@ class PkPayPakJZController extends PayController
         if (($response['state'] ?? null) !== 'SUCCEEDED') {
             return '上游订单未确认支付成功';
         }
-        if (array_key_exists('settled_pkr', $response) && !self::sameAmount($response['settled_pkr'], $order['pay_amount'])) {
+        if (!isset($response['settled_pkr']) || !self::sameAmount($response['settled_pkr'], $order['pay_amount'])) {
             return '上游实付金额与本地订单不一致，请核账';
         }
         return 1;
@@ -367,7 +367,7 @@ HTML;
         if ($state !== 'SUCCEEDED') {
             return 'success';
         }
-        if (array_key_exists('settled_pkr', $payload) && !self::sameAmount($payload['settled_pkr'], $order['pay_amount'])) {
+        if (!isset($payload['settled_pkr']) || !self::sameAmount($payload['settled_pkr'], $order['pay_amount'])) {
             return '上游实付金额与本地订单不一致，请核账';
         }
         if (in_array((string)$order['pay_status'], ['1', '2'], true)) {
