@@ -131,14 +131,28 @@ class WinPayPakController extends PayController
             return;
         }
 
+        $json_result = "000000";
         $sign = $this->sign($result, $orderList['key']);
         if ($sign == $result["sign"]) {
             if($result['orderStatus'] == '01'){     //订单状态 01:成功 02:失败 04:处理中07:已退款
-                $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
-                if ($re !== false) {
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
-                }else{
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+                $payAmt = $result['payAmt'] ?? null;
+                $expectedPayAmt = bcmul((string) $orderList['pay_amount'], '100', 2);
+                if (!is_numeric($payAmt)
+                    || !preg_match('/^\d+(?:\.\d{1,2})?\z/', (string) $payAmt)
+                    || bccomp((string) $payAmt, $expectedPayAmt, 2) != 0) {
+                    log_place_order($this->code . '_notifyurl', $orderid . "----实际到账金额异常", json_encode([
+                        'payAmt' => $payAmt,
+                        'pay_amount' => $orderList['pay_amount'],
+                        'expected_payAmt' => $expectedPayAmt,
+                    ], JSON_UNESCAPED_UNICODE));    //日志
+                    $json_result = "amount error";
+                } else {
+                    $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
+                    if ($re !== false) {
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
+                    }else{
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+                    }
                 }
             }else{
                 log_place_order($this->code . '_notifyurl', $orderid . "----订单状态异常", $result['orderStatus']);    //日志
@@ -146,7 +160,6 @@ class WinPayPakController extends PayController
         } else {
             log_place_order($this->code . '_notifyurl', $orderid . "----签名错误，加密后", $sign);    //日志
         }
-        $json_result = "000000";
         echo $json_result;
         try{
             logApiAddNotify($orderid, 0, $_REQUEST, $json_result);
