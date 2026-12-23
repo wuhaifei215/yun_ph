@@ -125,17 +125,32 @@ class InrNewNinePayController extends PayController
         
         $sign = $this->get_sign($res_data,$orderList['key']);
         if ($sign == $res_data["sign"]) {
-            if($res_data['orderState'] === "0"){     //订单状态（”0”-成功，”1”-失败，”2”-处理中）
-                $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
-                if ($re !== false) {
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
-                }else{
-                    log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+            $orderState = $res_data['orderState'] ?? '';
+            if ($orderState === "0" || $orderState === "8") { // 0:成功，8:成功但金额变动
+                $amountField = $orderState === "8" ? 'realPrice' : 'amount';
+                $receivedAmount = $res_data[$amountField] ?? null;
+                if (!is_numeric($receivedAmount)
+                    || !preg_match('/^\d+(?:\.\d{1,4})?\z/', (string) $receivedAmount)
+                    || bccomp((string) $receivedAmount, (string) $orderList['pay_amount'], 4) != 0) {
+                    log_place_order($this->code . '_notifyurl', $orderid . "----实际到账金额异常", json_encode([
+                        'orderState' => $orderState,
+                        $amountField => $receivedAmount,
+                        'pay_amount' => $orderList['pay_amount'],
+                    ], JSON_UNESCAPED_UNICODE));    //日志
+                    $json_result = "amount error";
+                } else {
+                    $re = $this->EditMoney($orderList['pay_orderid'], $this->code, 0);
+                    if ($re !== false) {
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "成功");    //日志
+                    }else{
+                        log_place_order($this->code . '_notifyurl', $orderid . "----回调上游", "失败");    //日志
+                    }
+                    $json_result = "success";
                 }
             }else{
-                log_place_order($this->code . '_notifyurl', $orderid . "----订单状态异常", $res_data['orderState']);    //日志
+                log_place_order($this->code . '_notifyurl', $orderid . "----订单状态异常", $orderState);    //日志
+                $json_result = "success";
             }
-            $json_result = "success";
         } else {
             log_place_order($this->code . '_notifyurl', $orderid . "----签名错误，加密后", $sign);    //日志
             $json_result = "sign error";
