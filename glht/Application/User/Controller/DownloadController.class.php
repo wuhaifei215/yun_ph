@@ -3,6 +3,8 @@ namespace User\Controller;
 
 require_once dirname(__DIR__, 4) . '/shared/ExportTask.php';
 use YunPh\Security\ExportTask;
+require_once dirname(__DIR__, 4) . '/shared/ExportArchive.php';
+use YunPh\Security\ExportArchive;
 use Think\Page;
 
 class DownloadController extends UserController
@@ -51,6 +53,10 @@ class DownloadController extends UserController
     {
         $redis = $this->redis_connect();
         $uid = ExportTask::positiveId($this->fans['memberid']);
+        if (IS_POST && isset($_POST['export_key'])) {
+            (new ExportArchive())->download($redis, 'user', $uid);
+            return;
+        }
         $key = 'downList_user_' . $uid;
         //获取列表的所有元素
         $downList = $redis->lRange($key, 0, -1);
@@ -59,9 +65,17 @@ class DownloadController extends UserController
         // $redis->delete($key);
         $list = [];
         foreach ($downList as $v){
+            if (!ExportArchive::ownedKey($v, 'user', $uid)) { continue; }
             $list_msg = $redis->get($v);
             if(!empty($list_msg)){
-                $list[] =  json_decode($list_msg,true);
+                $job = json_decode($list_msg, true);
+                if (!is_array($job)) { continue; }
+                $job['export_key'] = $v;
+                if (($job['version'] ?? null) !== 2 || ($job['time'] ?? 0) < time() - ExportTask::TTL) {
+                    $job['status'] = -1;
+                    $job['error'] = '任务已失效，请重新导出';
+                }
+                $list[] = $job;
                 // $redis->rPush($key, $v);
             }
         }

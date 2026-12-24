@@ -68,7 +68,7 @@
 										</td>
                                         <td >
 											<div class="layui-btn-group">
-                                              <a href="javascript:;" class="layui-btn layui-btn-small" onclick="checkMoney('<{:U("Payment/". $v['code'] ."/queryBalance")}>',<{$v['id']}>)">查询余额</a>
+                                              <a href="javascript:;" class="layui-btn layui-btn-small" onclick="checkMoney(<{$v['id']}>)">查询余额</a>
                                               <a href="<{:U('PayForAnother/extendFields', array('id' => $v[id]))}>" class="layui-btn layui-btn-small">扩展字段</a>
                                               <button class="layui-btn layui-btn-small" onclick="admin_control('编辑代付风控----<{$v['title']|security_js_string}>','<{:U('PayForAnother/editControl',array('id' => $v[id]))}>')">代付风控</button>
 
@@ -194,11 +194,11 @@ function admin_del(obj,id){
 		});
 	});
 }
-function checkMoney(url,id){
+function checkMoney(id){
     $.ajax({
         'type':'post',
-        'url':url,
-        'data':'id='+id,
+        'url':"<{:U('PayForAnother/index')}>",
+        'data':{id:id, balance_query:1, balance_token:'<{$balanceToken}>'},
         success:function(res){
             if(res['status'] == 1){
                 layer.open({

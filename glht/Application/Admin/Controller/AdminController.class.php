@@ -27,7 +27,8 @@ class AdminController extends BaseController
             if (parse_url($_SERVER['HTTP_REFERER'], PHP_URL_HOST) !== C('DOMAIN')) {
                 $this->ajaxReturn(['status' => 0, 'msg' => 'Denied']);
             }
-            $data=I("post.");
+            // 管理员表单不能设置或重置二次验证密钥。
+            $data = array_intersect_key(I('post.'), array_flip(['username', 'groupid', 'password', 'reppassword']));
             if(!$data["username"]){
                 $this->ajaxReturn(['status'=>0,'msg'=>'请输入用户名!']);
             }
@@ -98,7 +99,7 @@ class AdminController extends BaseController
             if (parse_url($_SERVER['HTTP_REFERER'], PHP_URL_HOST) !== C('DOMAIN')) {
                 $this->ajaxReturn(['status' => 0, 'msg' => 'Denied']);
             }
-            $data=I("post.");
+            $data = array_intersect_key(I('post.'), array_flip(['id', 'username', 'groupid', 'epassword', 'ereppassword']));
             if(!$data['id']){
                 $this->ajaxReturn(['status'=>'error','msg'=>'管理员不存在!']);
             }

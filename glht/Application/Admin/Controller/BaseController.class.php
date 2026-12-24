@@ -78,8 +78,6 @@ class BaseController extends Controller{
                 &&!(CONTROLLER_NAME == 'Login' && ACTION_NAME == 'index')
                 &&!(CONTROLLER_NAME == 'Login' && ACTION_NAME == 'loginout')
                 &&!(CONTROLLER_NAME == 'Login' && ACTION_NAME == 'verifycode')
-                &&!(CONTROLLER_NAME == 'Auth' && ACTION_NAME == 'unbindGoogle')
-                &&!(CONTROLLER_NAME == 'Auth' && ACTION_NAME == 'unbindGoogleSend')
             ) {
                 if(IS_AJAX){
                     $this->error('请进行谷歌身份验证', 'Auth/google');

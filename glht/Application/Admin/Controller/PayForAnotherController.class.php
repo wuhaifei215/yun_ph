@@ -9,10 +9,45 @@ class PayForAnotherController extends BaseController{
         //分类 类型
         $paytypes = C('PAYTYPES');
         $this->assign('paytypes', $paytypes);
+        $token = session('payout_balance_token');
+        if (!$token) {
+            $token = bin2hex(random_bytes(32));
+            session('payout_balance_token', $token);
+        }
+        $this->assign('balanceToken', $token);
     }
 
 
+    // 余额查询沿用列表页的后台登录、二次验证和权限检查，通道由服务端根据 ID 确定。
+    private function showChannelBalance()
+    {
+        $token = session('payout_balance_token');
+        $submitted = $_POST['balance_token'] ?? null;
+        if (!is_string($token) || strlen($token) !== 64 || !is_string($submitted) || !hash_equals($token, $submitted)) {
+            http_response_code(403);
+            return $this->ajaxReturn(['status' => 0, 'msg' => '页面已失效，请刷新后重试']);
+        }
+
+        $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$id) {
+            return $this->ajaxReturn(['status' => 0, 'msg' => '无效的代付通道']);
+        }
+        $code = D('PayForAnother')->where(['id' => $id])->getField('code');
+        if (!is_string($code) || !preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $code)) {
+            return $this->ajaxReturn(['status' => 0, 'msg' => '代付通道不存在']);
+        }
+
+        $channel = A('Payment/' . $code);
+        if (!$channel || !method_exists($channel, 'queryBalance') || !is_callable([$channel, 'queryBalance'])) {
+            return $this->ajaxReturn(['status' => 0, 'msg' => '该通道不支持余额查询']);
+        }
+        $channel->queryBalance();
+    }
+
 	public function index(){
+        if (IS_POST && isset($_POST['balance_query'])) {
+            return $this->showChannelBalance();
+        }
 		$pfa_model = D('PayForAnother');
 		$count = $pfa_model->count();
 		$page = new Page($count, 15);

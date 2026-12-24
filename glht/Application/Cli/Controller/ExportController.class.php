@@ -4,6 +4,8 @@ namespace Cli\Controller;
 
 require_once dirname(__DIR__, 4) . '/shared/ExportTask.php';
 use YunPh\Security\ExportTask;
+require_once dirname(__DIR__, 4) . '/shared/ExportArchive.php';
+use YunPh\Security\ExportArchive;
 
 use \think\Controller;
 use Think\Log;
@@ -16,7 +18,6 @@ class ExportContinue extends \RuntimeException { }
  */
 class ExportController extends Controller
 {
-    public $_site='';
     protected $exportDeadline = 0;
     protected $exportTaskToken = '';
     protected $exportTempDir = '';
@@ -41,7 +42,6 @@ class ExportController extends Controller
                 @fclose($handle);
             }
         }
-        $this->_site= 'https://' . C("DOMAIN") . '/';
         ini_set('default_charset', 'UTF-8');
         ini_set('memory_limit', '512M');
     }
@@ -131,7 +131,7 @@ class ExportController extends Controller
                 throw new \RuntimeException('导出未生成有效文件');
             }
             $job['status'] = 2;
-            $job['url'] = $result === 'noData' ? 'noData' : $this->_site . $result;
+            $job['url'] = $result === 'noData' ? 'noData' : 'private';
             $job['finished_at'] = time();
             $this->saveExportJob($redis, $downKey, $job);
         } catch (ExportContinue $e) {
@@ -570,10 +570,7 @@ LUA;
             unset($where['successtime']);
         }
 
-        $file_path = "./Uploads/download/". date('Ymd', $this->exportJob['time']) ."/" ;
-        @mkdirs($file_path, 0750);
-        @chmod($file_path, 0750);
-        $fileName = $file_path . $uid . '_order' . $this->exportJob['time'] . '_' . $this->exportTaskToken;
+        $fileName = (new ExportArchive())->outputBase($this->exportKey, $this->exportJob);
         $title = ['外部订单号', '系统订单号', '商户编号', '商户用户名', '交易金额', '手续费', '实际金额', '提交时间', '成功时间', '状态', '通道'];
         $filed = "id,out_trade_id,pay_orderid,pay_memberid,pay_amount,pay_poundage,pay_actualamount,pay_applydate,pay_successdate,pay_bankname,pay_zh_tongdao,memberid,pay_status";
 
@@ -824,10 +821,7 @@ LUA;
             unset($where['successtime']);
         }
 
-        $file_path = "./Uploads/download/". date('Ymd', $this->exportJob['time']) ."/" ;
-        @mkdirs($file_path, 0750);
-        @chmod($file_path, 0750);
-        $fileName = $file_path . $uid . '_dforder' . $this->exportJob['time'] . '_' . $this->exportTaskToken;
+        $fileName = (new ExportArchive())->outputBase($this->exportKey, $this->exportJob);
 
         if($type==3){
             $title = array('商户编号', '系统订单号', '外部订单号', '结算金额', '手续费', '到账金额', '银行名称', '支行名称', '银行卡号', '开户名', '申请时间', '处理时间', '状态', "备注","通道");
@@ -957,10 +951,7 @@ LUA;
             unset($where['createtime']);
         }
 
-        $file_path = "./Uploads/download/". date('Ymd', $this->exportJob['time']) ."/" ;
-        @mkdirs($file_path, 0750);
-        @chmod($file_path, 0750);
-        $fileName = $file_path . $uid . '_change' . $this->exportJob['time'] . '_' . $this->exportTaskToken;
+        $fileName = (new ExportArchive())->outputBase($this->exportKey, $this->exportJob);
 
         $title = array('订单号', '外部订单号', '商户号', '用户名', '类型', '原金额', '变动金额', '变动后金额', '变动时间', '备注');
         $filed = 'id,transid,orderid,userid,lx,ymoney,money,gmoney,datetime,contentstr';
@@ -1081,10 +1072,7 @@ LUA;
             unset($where['createtime']);
         }
 
-        $file_path = "./Uploads/download/". date('Ymd', $this->exportJob['time']) ."/" ;
-        @mkdirs($file_path, 0750);
-        @chmod($file_path, 0750);
-        $fileName = $file_path . $uid . '_utrOrder' . $this->exportJob['time'] . '_' . $this->exportTaskToken;
+        $fileName = (new ExportArchive())->outputBase($this->exportKey, $this->exportJob);
 
         $utrModel = M('Utr');
         $title = [

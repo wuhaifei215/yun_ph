@@ -59,7 +59,7 @@
                                         </td>
                                         <td>
                                             <div class="layui-btn-group">
-                                                <button class="layui-btn layui-btn-small" onclick="checkMoney('<{:U("Payment/". $channel['code'] ."/queryBalance")}>',<{$p['id']}>)">查询余额</button>
+                                                <button class="layui-btn layui-btn-small" onclick="checkMoney(<{$channel['id']}>)">查询余额</button>
                                                 <button class="layui-btn layui-btn-small" onclick="admin_edit('编辑通道账户','<{:U('PayForAnother/editAccount',array('aid'=>$p[id]))}>')">编辑</button>
                                                 <button class="layui-btn layui-btn-small" onclick="admin_edit('编辑风控','<{:U('PayForAnother/editAccountControl',array('aid'=>$p[id]))}>')">风控</button>
                                                 <button class="layui-btn layui-btn-small" onclick="admin_del(this,'<{:$p[id]}>')">删除</button>
@@ -156,11 +156,11 @@ function admin_del(obj,id){
         });
     });
 }
-function checkMoney(url,id){
+function checkMoney(id){
     $.ajax({
         'type':'post',
-        'url':url,
-        'data':'id='+id,
+        'url':"<{:U('PayForAnother/index')}>",
+        'data':{id:id, balance_query:1, balance_token:'<{$balanceToken}>'},
         success:function(res){
             if(res['status'] == 1){
                 layer.open({

@@ -254,8 +254,9 @@ class AuthController extends BaseController
                     $this->error("验证码错误");
                 } else {
                     $re = M('admin')->where(array('id'=>$uid,'google_secret_key'=>array('eq','')))->save(['google_secret_key'=>$google_secret_key]);
-                    if(FALSE !== $re) {
-                        session('google_auth', $code);
+                    // 仅在当前管理员首次绑定成功并实际写入一条记录后通过验证。
+                    if ($re === 1) {
+                        session('google_auth', true);
                         session('google_secret_key', null);
                         $this->success("绑定成功",'/' . C("HOUTAINAME"));
                     } else {
@@ -277,74 +278,11 @@ class AuthController extends BaseController
                     $this->error("身份验证码错误");
                 } else {
                     clear_auth_error($uid,5);
-                    session('google_auth', $code);
+                    session('google_auth', true);
                     $this->success("验证通过，正在进入系统...", '/' . C("HOUTAINAME"));
                 }
             }
 
         }
     }
-
-    /**
-     * 解绑谷歌身份验证
-     */
-    public function unbindGoogle()
-    {
-        $uid = session('admin_auth')['uid'];
-        if(IS_POST) {
-            UserLogService::HTwrite(3, '解绑谷歌身份验证', '解绑谷歌身份验证');
-            //验证短信验证码
-            $code        = I('request.code');
-            $sms_is_open = smsStatus();
-            if ($sms_is_open) {
-                $res = check_auth_error($uid, 3);
-                if(!$res['status']) {
-                    $this->error($res['msg']);
-                }
-                if (session('send.unbindGoogle') == $code && $this->checkSessionTime('unbindGoogle', $code)) {
-                    clear_auth_error($uid,3);
-                    session('send', null);
-                } else {
-                    log_auth_error($uid,3);
-                    $this->ajaxReturn(['status' => 0, 'msg' => '短信验证码错误']);
-                }
-            }
-            $re = M('Admin')->where(array('id'=>$uid))->save(['google_secret_key'=>'']);
-            if(FALSE !== $re) {
-                session('google_auth', null);
-                UserLogService::HTwrite(3, '解绑谷歌身份验证成功', '解绑谷歌身份验证成功');
-                $this->ajaxReturn(["status"=>1, "msg"=>"解绑成功"]);
-            } else {
-                UserLogService::HTwrite(3, '解绑谷歌身份验证失败', '解绑谷歌身份验证失败');
-                $this->ajaxReturn(["status"=>0, "msg"=>"解绑失败，请稍后重试"]);
-            }
-        } else {
-            //查询是否开启短信验证
-            $sms_is_open = smsStatus();
-            if ($sms_is_open) {
-                $this->assign('sendUrl', U('Auth/unbindGoogleSend'));
-            }
-            $user = M('Admin')->where(array('id'=>$uid))->find();
-            $this->assign('mobile', $user['mobile']);
-            $this->assign('sms_is_open', $sms_is_open);
-            $this->display();
-        }
-    }
-
-    /**
-     * 解绑谷歌身份验证器验证码
-     */
-    public function unbindGoogleSend()
-    {
-        UserLogService::HTwrite(3, '解绑谷歌身份验证器验证码', '解绑谷歌身份验证器验证码');
-        $uid = session('admin_auth')['uid'];
-        $user = M('admin')->where(['id'=>$uid])->find();
-        $mobile = $user['mobile'];
-        if (!$mobile) {
-            $this->ajaxReturn(['status' => 0, 'msg' => '您未绑定手机号码！']);
-        }
-        $res = $this->send('unbindGoogle', $mobile, '解绑谷歌身份验证器');
-        $this->ajaxReturn(['status' => $res['code']]);
-    }
-
 }

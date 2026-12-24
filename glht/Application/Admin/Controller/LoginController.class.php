@@ -68,35 +68,24 @@ class LoginController extends Controller
                 // 登录记录
                 $rows['userid'] = $info['id'];
                 $rows['logindatetime'] = date("Y-m-d H:i:s");
-                $IpLocation = new \Org\Net\IpLocation('UTFWry.dat'); // 实例化类 参数表示IP地址库文件
-                file_put_contents('./Data/LogServer.log', "【" . date('Y-m-d H:i:s') . "】\r\n" . $username . "----server：" . json_encode($_SERVER) . "\r\n\r\n", FILE_APPEND);
-                // if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && $_SERVER['HTTP_X_FORWARDED_FOR']) {
-                //     // 使用透明代理、欺骗性代理的情况
-                //     $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-                // } elseif (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                //     $ip = $_SERVER['REMOTE_ADDR'];
-                // } else {
-                //     $ip = get_client_ip();
-                // }
-                if (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR']) {
-                    $ip = $_SERVER['REMOTE_ADDR'];
-                } else {
-                    $ip = getRealIp();
+                // 白名单和登录审计只使用 Web 服务器提供的连接地址。
+                $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+                $loginServer = array_intersect_key($_SERVER, array_flip([
+                    'REMOTE_ADDR', 'REQUEST_METHOD', 'REQUEST_TIME',
+                ]));
+                file_put_contents('./Data/LogServer.log', "【" . date('Y-m-d H:i:s') . "】\r\n" . str_replace(["\r", "\n"], '', $username) . "----server：" . json_encode($loginServer) . "\r\n\r\n", FILE_APPEND | LOCK_EX);
+                $loginIp = M('Websiteconfig')->where(['id' => 1])->getField('login_ip');
+                if (!self::isLoginIpAllowed($ip, $loginIp)) {
+                    return $this->ajaxReturn(['errorno' => 1, 'msg' => '登录失败，IP ERROR', 'url' => '']);
                 }
-                
-                $location = $IpLocation->getlocation($ip); // 获取某个IP地址所在的位置
-                $Websiteconfig = M('Websiteconfig');
-                $loginIp = $Websiteconfig->where(['id' => 1])->getField('login_ip');
 
-                if (trim($loginIp)) {
-                    $arrayip = explode("\r\n", $loginIp);
-                    $ipregexp = implode('|', str_replace(array('*', '.'), array('\d+', '\.'), $arrayip));
-                    if (!preg_match("/^(" . $ipregexp . ")$/", $ip)) {
-                        $this->ajaxReturn(['errorno' => 1, 'msg' => '登录失败，IP ERROR', 'url' => '']);
-                    }
+                // UTFWry 地址库仅支持 IPv4，登录记录始终保留通过校验的原地址。
+                $location = [];
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                    $location = (new \Org\Net\IpLocation('UTFWry.dat'))->getlocation($ip);
                 }
-                $rows['loginip'] = $location['ip'];
-                $rows['loginaddress'] = $location['country'];
+                $rows['loginip'] = $ip;
+                $rows['loginaddress'] = $location['country'] ?? '未知';
                 $rows['type'] = 1;
                 M("Loginrecord")->add($rows);
                 $session_random = randpw(32);
@@ -112,6 +101,9 @@ class LoginController extends Controller
 
                 //登录后重置session_id
                 session_regenerate_id(true);
+                // 每次登录均需重新完成当前账号的二次验证。
+                session('google_auth', null);
+                session('google_secret_key', null);
                 session('admin_auth', $admin_indo);
                 //session auth
                 ksort($admin_indo); //排序
@@ -146,8 +138,8 @@ class LoginController extends Controller
                 }
                 //如果异地登录就发送通知信息
                 $sms_is_open = smsStatus();
-                $product = ['time' => date('Y-m-d H:i:s'), 'address' => $location[1] . $location[2]];
-                if ($localCountry && !in_array($location['country'], $localCountry) && $info['mobile'] && $sms_is_open) {
+                $product = ['time' => date('Y-m-d H:i:s'), 'address' => $rows['loginaddress'] . ($location['area'] ?? '')];
+                if ($localCountry && !in_array($rows['loginaddress'], $localCountry) && $info['mobile'] && $sms_is_open) {
                     $this->sendStr('loginWarning', $info['mobile'], $product);
                 }
                 $siteconfig = M("Websiteconfig")->find();
@@ -163,11 +155,46 @@ class LoginController extends Controller
         }
     }
 
+    private static function isLoginIpAllowed($ip, $allowlist)
+    {
+        if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP)) {
+            return false;
+        }
+        if ($allowlist === null || (is_string($allowlist) && trim($allowlist) === '')) {
+            return true;
+        }
+        if (!is_string($allowlist)) {
+            return false;
+        }
+
+        // 每行一个地址，星号仅匹配一个完整的 IPv4 地址段。
+        $packed = inet_pton($ip);
+        $octets = strlen($packed) === 4 ? explode('.', $ip) : [];
+        foreach (preg_split('/\r\n|\r|\n/', $allowlist) as $rule) {
+            $rule = trim($rule);
+            if (filter_var($rule, FILTER_VALIDATE_IP) && inet_pton($rule) === $packed) {
+                return true;
+            }
+            $parts = explode('.', $rule);
+            if (!$octets || count($parts) !== 4) {
+                continue;
+            }
+            foreach ($parts as $i => $part) {
+                if ($part !== '*' && $part !== $octets[$i]) {
+                    continue 2;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
     //退出登录
     public function loginout()
     {
         session('admin_auth', null);
         session('google_auth', null);
+        session('google_secret_key', null);
         $this->success('正在退出...', '/' . C("LOGINNAME"));
     }
 

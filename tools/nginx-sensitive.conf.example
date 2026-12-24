@@ -1,0 +1,13 @@
+# 在各站点 server 内、现有 rewrite 和 return 之前 include 本文件。
+# 保留原有 PHP、伪静态、证书和其他访问控制配置。
+# 新版下载中心使用 POST 到 Download/index。启用前请同步升级 Web 和 CLI，
+# 并确认它们可共享读取项目根目录下的 private-exports（CLI 需写权限）。
+# 此规则也会禁止 /Uploads/demo.zip 等静态压缩包链接。
+
+if ($uri ~* "^/(Data|Runtime|Application|core|shell|update|backup|tzm|gmtest|ceshi|web|ls|cert|Uploads/download|private-exports|Public/ueditor/php)(/|$)") {
+    return 403;
+}
+
+if ($uri ~* "\.(log|sql|sh|bak|zip|rar|7z|tar|gz|tgz|bz2|xz|old|dump|partial)(/|$)") {
+    return 403;
+}

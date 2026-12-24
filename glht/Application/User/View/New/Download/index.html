@@ -47,7 +47,7 @@
                             <volist name="list" key="k" id="vo">
                                 <tr role="row">
                                     <td><{$key+1}></td>
-                                    <td><{$vo.name}></td>
+                                    <td><{$vo.name|htmlspecialchars}></td>
                                     <td><{$vo.type|downType=###}></td>
                                     <!--<td><{$vo.down_url}></td>-->
                                     <!--<td><{$vo.where|http_build_query}></td>-->
@@ -55,8 +55,12 @@
                                   <td>
                                     <if condition="$vo['status'] eq -1">
                                         <span style="color:#ed5565;"><{$vo.error|htmlspecialchars}></span>
-                                    <elseif condition="($vo['status'] eq 2 || $vo['status'] eq 1) && !empty($vo['url']) && $vo['url'] neq 'noData'"/>
-                                        <a class="layui-btn layui-btn-warm layui-btn-small" href="<{$vo.url|htmlspecialchars}>">下载</a>
+                                    <elseif condition="$vo['status'] eq 2 && !empty($vo['url']) && $vo['url'] neq 'noData'"/>
+                                        <form method="post" action="<{:U('Download/index')}>">
+                                            <input type="hidden" name="export_key" value="<{$vo.export_key|htmlspecialchars}>">
+                                            <input type="hidden" name="export_token" value="<{$exportCsrfToken}>">
+                                            <button type="submit" class="layui-btn layui-btn-warm layui-btn-small">下载</button>
+                                        </form>
                                     <elseif condition="isset($vo['url']) && $vo['url'] eq 'noData'"/>
                                         <span>没有符合条件的数据</span>
                                     <elseif condition="isset($vo['processed_rows']) && $vo['processed_rows'] gt 0"/>
