@@ -11,3 +11,9 @@ if ($uri ~* "^/(Data|Runtime|Application|core|shell|update|backup|tzm|gmtest|ces
 if ($uri ~* "\.(log|sql|sh|bak|zip|rar|7z|tar|gz|tgz|bz2|xz|old|dump|partial)(/|$)") {
     return 403;
 }
+
+# 规则 7  禁止上传目录和公共静态资源目录执行 PHP 类脚本。
+# 放在 server 内，位于伪静态 rewrite 和其他跳转规则之前。
+if ($uri ~* "^/(Uploads|Upload|Public)/.*\.(php[0-9]*|phtml|phar)(/|$)") {
+    return 403;
+}
